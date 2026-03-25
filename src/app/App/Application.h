@@ -130,7 +130,6 @@ protected:
     std::vector<const char*>              validationLayers{"VK_LAYER_KHRONOS_validation"};
     std::unique_ptr<Window>               window{nullptr};
     std::unique_ptr<RenderContext>        renderContext{nullptr};
-    std::unique_ptr<Device>               device{nullptr};
     std::shared_ptr<Camera>               camera;
 
     std::unique_ptr<Scene> scene;
@@ -163,9 +162,9 @@ protected:
     } imageSave;
 
     bool saveCamera{false};
-
+    
     void handleMouseMove(float x, float y);
-
+    
 protected:
     bool sceneFirstLoad{true};
     RTConfing config;
@@ -173,14 +172,16 @@ protected:
     bool mEditorLayoutInitialized{false};
     RenderGraphProfileView mRenderGraphProfile{};
     std::vector<float> mRenderGraphFrameHistory{};
+    bool mViewportHovered{false};
+    bool mViewportFocused{false};
 
-private:
     std::string               mPresentTexture = RENDER_VIEW_PORT_IMAGE_NAME;
     std::vector<std::string>  mCurrentTextures{RENDER_VIEW_PORT_IMAGE_NAME};
     const char*               mAppName;
     std::unique_ptr<PassBase> mPostProcessPass{};
     //Camera related  variable end
     VkFence   fence{VK_NULL_HANDLE};
+    std::unique_ptr<Device>               device{nullptr};
 #ifdef NOEBUG
     const bool enableValidationLayers = false;
 #else

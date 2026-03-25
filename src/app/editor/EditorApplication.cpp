@@ -8,6 +8,8 @@
 namespace {
 std::string getCornellBoxPath(const RTConfing& config) {
     const std::string candidates[] = {
+        "resources/cornellBox.gltf",
+        "./resources/cornellBox.gltf",
         FileUtils::getResourcePath("cornellBox.gltf"),
         FileUtils::getResourcePath("/cornellBox.gltf"),
         config.getScenePath(),
@@ -70,6 +72,13 @@ void EditorApplication::initializeRendererMetadata() {
     for (const auto& descriptor : getRendererRegistry()) {
         mRendererNames.emplace_back(std::string(descriptor.name));
     }
+
+    for (int i = 0; i < static_cast<int>(mRendererNames.size()); ++i) {
+        if (mRendererNames[i] == "pt") {
+            mCurrentRendererIndex = i;
+            break;
+        }
+    }
 }
 
 void EditorApplication::setupEditorSceneLoading() {
@@ -118,17 +127,29 @@ void EditorApplication::drawFrame(RenderGraph& renderGraph) {
 }
 
 void EditorApplication::onUpdateGUI() {
-    int selectedRenderer = mCurrentRendererIndex;
-    std::vector<const char*> names;
-    names.reserve(mRendererNames.size());
-    for (const auto& name : mRendererNames) {
-        names.push_back(name.c_str());
+    ImGui::Text("Renderer Count: %d", static_cast<int>(mRendererNames.size()));
+    if (!mRendererNames.empty()) {
+        if (mCurrentRendererIndex < 0 || mCurrentRendererIndex >= static_cast<int>(mRendererNames.size())) {
+            mCurrentRendererIndex = 0;
+        }
+
+        const char* preview = mRendererNames[mCurrentRendererIndex].c_str();
+        if (ImGui::BeginCombo("Renderer###renderer_select_combo", preview)) {
+            for (int i = 0; i < static_cast<int>(mRendererNames.size()); ++i) {
+                const bool isSelected = (i == mCurrentRendererIndex);
+                if (ImGui::Selectable(mRendererNames[i].c_str(), isSelected)) {
+                    selectRenderer(i);
+                }
+                if (isSelected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+        }
     }
 
-    if (!names.empty() && ImGui::Combo("Renderer", &selectedRenderer, names.data(), static_cast<int>(names.size()))) {
-        selectRenderer(selectedRenderer);
-    }
-
+    ImGui::Text("Current: %s", mRendererNames.empty() ? "<none>" : mRendererNames[mCurrentRendererIndex].c_str());
+    ImGui::Separator();
     currentRenderer().updateGui(*this);
 }
 

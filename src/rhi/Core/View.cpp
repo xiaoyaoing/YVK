@@ -144,23 +144,47 @@ void View::drawPrimitivesUseSeparateBuffers(CommandBuffer& commandBuffer) {
 }
 
 void View::updateGui() {
-    ImGui::Begin("View");
-    ImGui::Text("Lights: %d", mLights.size());
-    for (auto& light : mLights) {
-        //todo fix this only one dir now
-        static float dir[3] = {light.lightProperties.direction.x, light.lightProperties.direction.y, light.lightProperties.direction.z};
-        ImGui::SliderFloat3("Direction", dir, -1, 1, "%.2f");
-        static float pos[3] = {light.lightProperties.position.x, light.lightProperties.position.y, light.lightProperties.position.z};
-        ImGui::SliderFloat3("Position", pos, -100, 100, "%.2f");
-        ImGui::Checkbox("Use shadow", &light.lightProperties.use_shadow);
-        light.lightProperties.direction = glm::normalize(glm::vec3(dir[0], dir[1], dir[2]));
-        light.lightProperties.position = glm::vec3(pos[0], pos[1], pos[2]);
+    bool changed = false;
+
+    ImGui::Text("Lights: %d", static_cast<int>(mLights.size()));
+    if (ImGui::CollapsingHeader("Lights")) {
+        for (size_t i = 0; i < mLights.size(); ++i) {
+            auto& light = mLights[i];
+            ImGui::PushID(static_cast<int>(i));
+
+            if (ImGui::TreeNode("Light")) {
+                float dir[3] = {
+                    light.lightProperties.direction.x,
+                    light.lightProperties.direction.y,
+                    light.lightProperties.direction.z,
+                };
+                float pos[3] = {
+                    light.lightProperties.position.x,
+                    light.lightProperties.position.y,
+                    light.lightProperties.position.z,
+                };
+
+                changed |= ImGui::SliderFloat3("Direction", dir, -1.0f, 1.0f, "%.2f");
+                changed |= ImGui::SliderFloat3("Position", pos, -100.0f, 100.0f, "%.2f");
+                changed |= ImGui::Checkbox("Use shadow", &light.lightProperties.use_shadow);
+
+                light.lightProperties.direction = glm::normalize(glm::vec3(dir[0], dir[1], dir[2]));
+                light.lightProperties.position = glm::vec3(pos[0], pos[1], pos[2]);
+                ImGui::TreePop();
+            }
+
+            ImGui::PopID();
+        }
     }
-    ImGui::SliderFloat("Rough Scale", &mPerViewUniform.roughnessScale, 0.0f, 5.0f);
-    ImGui::SliderFloat("Normal Scale", &mPerViewUniform.normalScale, 0.0f, 1.0f);
-    ImGui::SliderFloat("Roughness Override value", &mPerViewUniform.roughnessOverride, 0.0f, 1.0f);
-    ImGui::Checkbox("Override Roughness", reinterpret_cast<bool *>(&mPerViewUniform.overrideRoughness));
-    ImGui::End();
+
+    changed |= ImGui::SliderFloat("Rough Scale", &mPerViewUniform.roughnessScale, 0.0f, 5.0f);
+    changed |= ImGui::SliderFloat("Normal Scale", &mPerViewUniform.normalScale, 0.0f, 1.0f);
+    changed |= ImGui::SliderFloat("Roughness Override value", &mPerViewUniform.roughnessOverride, 0.0f, 1.0f);
+    changed |= ImGui::Checkbox("Override Roughness", reinterpret_cast<bool *>(&mPerViewUniform.overrideRoughness));
+
+    if (changed) {
+        lightDirty = true;
+    }
 }
 void View::perFrameUpdate() {
     mSamplers.resize(mScene->getTextures().size());

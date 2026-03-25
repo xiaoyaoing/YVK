@@ -19,7 +19,7 @@ function(copy_dll target_name dll_name type src_root )
             POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${dll}"
-            ${real_out_put_dir}
+            "${real_out_put_dir}/${dll_name}.dll"
         )
 
         set_target_properties(${target_name} PROPERTIES 
@@ -164,8 +164,7 @@ set(ASTC_SOURCES
 add_library(astc STATIC ${ASTC_SOURCES})
 target_include_directories(astc PUBLIC ${ASTC_INCLUDE_DIR})
 target_compile_definitions(astc PRIVATE -DNO_STB_IMAGE_IMPLEMENTATION)
-set_target_properties(astc PROPERTIES FOLDER "ext" POSITION_INDEPENDENT_CODE ON)
-
+set_target_properties(astc PROPERTIES FOLDER "EXT" POSITION_INDEPENDENT_CODE ON)
 # target_link_libraries(astc PUBLIC stb)
 add_library(ctpl INTERFACE)
 set(CTPL_DIR ${CMAKE_CURRENT_SOURCE_DIR}/CTPL)

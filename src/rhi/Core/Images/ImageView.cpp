@@ -51,8 +51,10 @@ const VkImageSubresourceRange& ImageView::getSubResourceRange() const {
 }
 
 ImageView::~ImageView() {
-    if (_view != VK_NULL_HANDLE)
+    if (_view != VK_NULL_HANDLE) {
+        LOGI("Destroy image view {}", long(_view));
         vkDestroyImageView(_device.getHandle(), _view, nullptr);
+    }
 }
 
 ImageView::ImageView(ImageView&& other) : image(other.image), _device(other._device), _format(other._format),

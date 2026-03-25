@@ -32,6 +32,10 @@
 #include <algorithm>
 
 namespace {
+ImGuiID getEditorDockspaceId() {
+    return ImHashStr("YVK_MAIN_DOCKSPACE");
+}
+
 const char* renderPassTypeToString(RenderPassType type) {
     switch (type) {
         case RenderPassType::GRAPHICS:
@@ -68,17 +72,25 @@ void beginEditorDockspace() {
 
     ImGui::Begin("EditorDockspace", nullptr, hostWindowFlags);
     ImGui::PopStyleVar(3);
-    ImGuiID dockspaceId = ImGui::GetID("EditorDockspaceRoot");
+    ImGuiID dockspaceId = getEditorDockspaceId();
     ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_PassthruCentralNode);
     ImGui::End();
 }
 
 void buildEditorDockLayout(bool& initialized) {
     ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const ImGuiID dockspaceId = ImGui::GetID("EditorDockspaceRoot");
+    const ImGuiID dockspaceId = getEditorDockspaceId();
     ImGuiDockNode* dockNode = ImGui::DockBuilderGetNode(dockspaceId);
     if (initialized && dockNode != nullptr) {
         return;
+    }
+
+    if (!initialized && dockNode != nullptr) {
+        const bool restoredLayout = dockNode->IsSplitNode() || dockNode->Windows.Size > 0;
+        if (restoredLayout) {
+            initialized = true;
+            return;
+        }
     }
 
     initialized = true;
@@ -87,19 +99,12 @@ void buildEditorDockLayout(bool& initialized) {
     ImGui::DockBuilderSetNodeSize(dockspaceId, viewport->WorkSize);
 
     ImGuiID rootDock = dockspaceId;
-    ImGuiID settingsDock = ImGui::DockBuilderSplitNode(rootDock, ImGuiDir_Left, 0.30f, nullptr, &rootDock);
-    ImGuiID profileDock = ImGui::DockBuilderSplitNode(rootDock, ImGuiDir_Down, 0.30f, nullptr, &rootDock);
+    ImGuiID leftDock = ImGui::DockBuilderSplitNode(rootDock, ImGuiDir_Left, 0.25f, nullptr, &rootDock);
     ImGuiID viewportDock = rootDock;
 
-    ImGui::DockBuilderDockWindow("Settings", settingsDock);
+    ImGui::DockBuilderDockWindow("Controls", leftDock);
     ImGui::DockBuilderDockWindow("Viewport", viewportDock);
-    ImGui::DockBuilderDockWindow("Profile", profileDock);
     ImGui::DockBuilderFinish(dockspaceId);
-}
-
-void setNextWindowDockSize(float width, float height, ImGuiCond cond = ImGuiCond_FirstUseEver) {
-    ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowSize(ImVec2(viewport->WorkSize.x * width, viewport->WorkSize.y * height), cond);
 }
 } // namespace
 
@@ -121,13 +126,16 @@ Application::Application(const char* name,  std::string configPath) :  mAppName(
 }
 
 Application::~Application() {
+
+    TextureHelper::Deinitialize();
+    
     scene.reset();
     camera.reset();
     renderContext.reset();
     gui.reset();
-    device.reset();
     _instance.reset();
     window.reset();
+    device.reset();
 }
 
 /**
@@ -391,31 +399,16 @@ void Application::updateGUI() {
 
     if (ImGui::BeginMainMenuBar()) {
         ImGui::TextUnformatted("YVK Editor");
-        ImGui::SeparatorText("Runtime");
-        ImGui::Text("%.2f ms", 1000.f * deltaTime);
-        ImGui::SeparatorText("Graph");
-        if (mRenderGraphProfile.gpuSupported) {
-            ImGui::Text("GPU %.2f ms", mRenderGraphProfile.totalGpuMs);
-        } else {
-            ImGui::Text("CPU %.2f ms", mRenderGraphProfile.totalCpuMs);
-        }
         ImGui::EndMainMenuBar();
     }
 
-    setNextWindowDockSize(0.30f, 1.0f, ImGuiCond_Once);
-    if (ImGui::Begin("Settings", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
-        if (ImGui::BeginChild("SessionCard", ImVec2(0.0f, 120.0f), ImGuiChildFlags_Border)) {
-            ImGui::TextUnformatted("Session");
-            ImGui::Separator();
+    if (ImGui::Begin("Controls")) {
+        const float profileHeight = mRenderGraphProfilingEnabled ? 260.0f : 0.0f;
+        if (ImGui::BeginChild("ControlsScroll", ImVec2(0.0f, -profileHeight), ImGuiChildFlags_Border, ImGuiWindowFlags_AlwaysVerticalScrollbar)) {
             ImGui::Text("%.2f ms/frame", 1000.f * deltaTime);
             ImGui::Text("%u fps", deltaTime > 0.f ? toUint32(1.f / deltaTime) : 0);
-            ImGui::Text("Renderer passes: %u", mRenderGraphProfile.activePassCount);
-        }
-        ImGui::EndChild();
-
-        if (ImGui::BeginChild("SceneCard", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Border)) {
-            ImGui::TextUnformatted("Scene");
             ImGui::Separator();
+
             auto file = gui->showFileDialog("Open Scene", {".gltf", ".json"});
             if (file != "no file selected") {
                 ctpl::thread_pool pool(1);
@@ -425,110 +418,130 @@ void Application::updateGUI() {
                 });
             }
 
-            if (!mCurrentTextures.empty()) {
-                auto itemIter = std::ranges::find(mCurrentTextures.begin(), mCurrentTextures.end(), mPresentTexture);
-                int itemCurrent = itemIter != mCurrentTextures.end() ? static_cast<int>(itemIter - mCurrentTextures.begin()) : 0;
-                std::vector<const char*> currentTexturesCStr;
-                currentTexturesCStr.reserve(mCurrentTextures.size());
-                std::ranges::transform(mCurrentTextures.begin(), mCurrentTextures.end(), std::back_inserter(currentTexturesCStr), [](const std::string& str) { return str.c_str(); });
-                if (ImGui::Combo("Preview Target", &itemCurrent, currentTexturesCStr.data(), static_cast<int>(currentTexturesCStr.size()))) {
-                    mPresentTexture = mCurrentTextures[itemCurrent];
-                } else if (itemCurrent >= 0 && itemCurrent < static_cast<int>(mCurrentTextures.size())) {
-                    mPresentTexture = mCurrentTextures[itemCurrent];
+            if (ImGui::CollapsingHeader("Scene")) {
+                if (!mCurrentTextures.empty()) {
+                    auto itemIter = std::ranges::find(mCurrentTextures.begin(), mCurrentTextures.end(), mPresentTexture);
+                    int itemCurrent = itemIter != mCurrentTextures.end() ? static_cast<int>(itemIter - mCurrentTextures.begin()) : 0;
+                    std::vector<const char*> currentTexturesCStr;
+                    currentTexturesCStr.reserve(mCurrentTextures.size());
+                    std::ranges::transform(mCurrentTextures.begin(), mCurrentTextures.end(), std::back_inserter(currentTexturesCStr), [](const std::string& str) { return str.c_str(); });
+                    if (ImGui::Combo("Preview Target", &itemCurrent, currentTexturesCStr.data(), static_cast<int>(currentTexturesCStr.size()))) {
+                        mPresentTexture = mCurrentTextures[itemCurrent];
+                    } else if (itemCurrent >= 0 && itemCurrent < static_cast<int>(mCurrentTextures.size())) {
+                        mPresentTexture = mCurrentTextures[itemCurrent];
+                    }
+                }
+
+                if (scene) {
+                    ImGui::TextWrapped("%s", scene->getPath().string().c_str());
+                } else {
+                    ImGui::TextDisabled("No scene loaded.");
+                }
+
+                if (view) {
+                    ImGui::Separator();
+                    view->updateGui();
                 }
             }
 
-            ImGui::Checkbox("Profile RenderGraph", &mRenderGraphProfilingEnabled);
-            ImGui::Checkbox("Save PNG", &imageSave.savePng);
-            ImGui::Checkbox("Save EXR", &imageSave.saveExr);
-            ImGui::Checkbox("Save Camera", &saveCamera);
-            if (!renderContext->isTimestampProfilingSupported()) {
-                ImGui::TextDisabled("GPU timestamps are not supported on this device/queue.");
+            if (ImGui::CollapsingHeader("Renderer", ImGuiTreeNodeFlags_DefaultOpen)) {
+                onUpdateGUI();
             }
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            if (scene) {
-                ImGui::TextWrapped("%s", scene->getPath().string().c_str());
+            if (camera && ImGui::CollapsingHeader("Camera")) {
+                camera->onShowInEditor();
+            }
+            if (ImGui::CollapsingHeader("Post Process")) {
+                mPostProcessPass->updateGui();
+            }
+            if (ImGui::CollapsingHeader("Actions")) {
+                ImGui::Checkbox("Profile RenderGraph", &mRenderGraphProfilingEnabled);
+                ImGui::Checkbox("Save PNG", &imageSave.savePng);
+                ImGui::SameLine();
+                ImGui::Checkbox("Save EXR", &imageSave.saveExr);
+                ImGui::Checkbox("Save Camera", &saveCamera);
+                if (ImGui::Button("Save Layout")) {
+                    ImGuiIO& io = ImGui::GetIO();
+                    if (io.IniFilename != nullptr) {
+                        ImGui::MarkIniSettingsDirty();
+                        ImGui::SaveIniSettingsToDisk(io.IniFilename);
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Load Layout")) {
+                    ImGuiIO& io = ImGui::GetIO();
+                    if (io.IniFilename != nullptr) {
+                        ImGui::LoadIniSettingsFromDisk(io.IniFilename);
+                    }
+                }
+                if (!renderContext->isTimestampProfilingSupported()) {
+                    ImGui::TextDisabled("GPU timestamps are not supported on this device/queue.");
+                }
             } else {
-                ImGui::TextDisabled("No scene loaded.");
+                // Keep quick access for profile toggle even when section collapsed.
+                ImGui::Checkbox("Profile RenderGraph", &mRenderGraphProfilingEnabled);
             }
         }
         ImGui::EndChild();
 
-        ImGui::Spacing();
-        if (ImGui::CollapsingHeader("Renderer", ImGuiTreeNodeFlags_DefaultOpen)) {
-            onUpdateGUI();
-        }
-        if (camera && ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
-            camera->onShowInEditor();
-        }
-        if (ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen)) {
-            mPostProcessPass->updateGui();
-        }
-        if (view && ImGui::CollapsingHeader("View", ImGuiTreeNodeFlags_DefaultOpen)) {
-            view->updateGui();
+        if (mRenderGraphProfilingEnabled) {
+            if (ImGui::BeginChild("ProfileBottom", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Border)) {
+                if (mRenderGraphProfile.gpuSupported) {
+                    ImGui::Text("Total GPU: %.3f ms", mRenderGraphProfile.totalGpuMs);
+                }
+                ImGui::Text("Total CPU: %.3f ms", mRenderGraphProfile.totalCpuMs);
+                ImGui::Text("Passes: %u", mRenderGraphProfile.activePassCount);
+
+                if (!mRenderGraphFrameHistory.empty()) {
+                    float maxValue = 0.0f;
+                    for (float sample : mRenderGraphFrameHistory) {
+                        maxValue = std::max(maxValue, sample);
+                    }
+                    maxValue = std::max(maxValue, 0.1f);
+                    ImGui::PlotLines("Frame History", mRenderGraphFrameHistory.data(), static_cast<int>(mRenderGraphFrameHistory.size()), 0, nullptr, 0.0f, maxValue * 1.1f, ImVec2(0.0f, 52.0f));
+                }
+
+                if (ImGui::BeginTable("RenderGraphPassTable", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuter | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY)) {
+                    ImGui::TableSetupColumn("Pass");
+                    ImGui::TableSetupColumn("Type");
+                    ImGui::TableSetupColumn("GPU ms", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+                    ImGui::TableSetupColumn("CPU ms", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+                    ImGui::TableHeadersRow();
+
+                    for (const auto& pass : mRenderGraphProfile.passes) {
+                        ImGui::TableNextRow();
+                        ImGui::TableSetColumnIndex(0);
+                        ImGui::TextUnformatted(pass.name.c_str());
+                        ImGui::TableSetColumnIndex(1);
+                        ImGui::TextUnformatted(pass.type.c_str());
+                        ImGui::TableSetColumnIndex(2);
+                        if (mRenderGraphProfile.gpuSupported) {
+                            ImGui::Text("%.3f", pass.gpuMs);
+                        } else {
+                            ImGui::TextUnformatted("-");
+                        }
+                        ImGui::TableSetColumnIndex(3);
+                        ImGui::Text("%.3f", pass.cpuMs);
+                    }
+
+                    ImGui::EndTable();
+                }
+            }
+            ImGui::EndChild();
         }
     }
     ImGui::End();
 
-    setNextWindowDockSize(0.70f, 0.70f, ImGuiCond_Once);
+    mViewportHovered = false;
+    mViewportFocused = false;
+    ImGui::SetNextWindowSize(ImVec2(1920.0f, 1080.0f), ImGuiCond_FirstUseEver);
     auto& texture = g_context->getCurHwtexture();
-    if (ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-        ImGui::TextUnformatted("Viewport");
-        ImGui::Separator();
+    if (ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        mViewportHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
+        mViewportFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
         ImVec2 viewportSize = ImGui::GetContentRegionAvail();
         viewportSize.x = std::max(viewportSize.x, 1.0f);
         viewportSize.y = std::max(viewportSize.y, 1.0f);
         ImGui::Image(&texture.getVkImageView(), viewportSize, ImVec2(0, 0), ImVec2(1, 1));
-    }
-    ImGui::End();
-
-    setNextWindowDockSize(0.70f, 0.30f, ImGuiCond_Once);
-    if (ImGui::Begin("Profile", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
-        if (ImGui::BeginChild("GraphSummary", ImVec2(0.0f, 96.0f), ImGuiChildFlags_Border)) {
-            if (mRenderGraphProfile.gpuSupported) {
-                ImGui::Text("Total GPU: %.3f ms", mRenderGraphProfile.totalGpuMs);
-            }
-            ImGui::Text("Total CPU: %.3f ms", mRenderGraphProfile.totalCpuMs);
-            ImGui::Text("Passes: %u", mRenderGraphProfile.activePassCount);
-
-            if (!mRenderGraphFrameHistory.empty()) {
-                float maxValue = 0.0f;
-                for (float sample : mRenderGraphFrameHistory) {
-                    maxValue = std::max(maxValue, sample);
-                }
-                maxValue = std::max(maxValue, 0.1f);
-                ImGui::PlotLines("Frame History", mRenderGraphFrameHistory.data(), static_cast<int>(mRenderGraphFrameHistory.size()), 0, nullptr, 0.0f, maxValue * 1.1f, ImVec2(0.0f, 48.0f));
-            }
-        }
-        ImGui::EndChild();
-
-        if (ImGui::BeginTable("RenderGraphPassTable", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuter | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY)) {
-            ImGui::TableSetupColumn("Pass");
-            ImGui::TableSetupColumn("Type");
-            ImGui::TableSetupColumn("GPU ms", ImGuiTableColumnFlags_WidthFixed, 90.0f);
-            ImGui::TableSetupColumn("CPU ms", ImGuiTableColumnFlags_WidthFixed, 90.0f);
-            ImGui::TableHeadersRow();
-
-            for (const auto& pass : mRenderGraphProfile.passes) {
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(pass.name.c_str());
-                ImGui::TableSetColumnIndex(1);
-                ImGui::TextUnformatted(pass.type.c_str());
-                ImGui::TableSetColumnIndex(2);
-                if (mRenderGraphProfile.gpuSupported) {
-                    ImGui::Text("%.3f", pass.gpuMs);
-                } else {
-                    ImGui::TextUnformatted("-");
-                }
-                ImGui::TableSetColumnIndex(3);
-                ImGui::Text("%.3f", pass.cpuMs);
-            }
-
-            ImGui::EndTable();
-        }
     }
     ImGui::End();
 
@@ -616,8 +629,15 @@ void Application::setFocused(bool focused) {
 
 void Application::inputEvent(const InputEvent& inputEvent) {
     if (gui) {
-        if (gui->inputEvent(inputEvent))
-            return;
+        const bool capturedByGui = gui->inputEvent(inputEvent);
+        if (capturedByGui) {
+            const auto source = inputEvent.getSource();
+            const bool pointerEvent = source == EventSource::Mouse || source == EventSource::TouchScreen;
+            const bool allowViewportInput = mViewportHovered || mViewportFocused;
+            if (!(pointerEvent && allowViewportInput)) {
+                return;
+            }
+        }
     }
 
     auto source = inputEvent.getSource();

@@ -28,7 +28,7 @@
   "integrator": {
     "type": "ddgi"
   },
-  "scene_path": "E:\\code\\RTXGI\\media\\glTF-Sample-Models\\2.0\\Sponza\\glTF\\Sponza.gltf",
+  "scene_path": "E:\\code\\radiance-cache\\RTXGI\\Assets\\Media\\Sponza\\glTF\\Sponza.gltf",
   "scene_scale": 1.0,
   "scene_translation": [
     0.0,

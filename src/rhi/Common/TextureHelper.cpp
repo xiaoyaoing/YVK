@@ -70,6 +70,12 @@ namespace TextureHelper {
         {
         }
     }
+
+    void Deinitialize() {
+        for (int i = 0 ;i< HELPERTEXTURE_COUNT;i++)
+            helperTextures[i].reset();
+    }
+
     const SgImage* GetLogo() {
         return helperTextures[HELPERTEXTURE_LOGO].get();
     }

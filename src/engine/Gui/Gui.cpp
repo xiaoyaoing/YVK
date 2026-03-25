@@ -310,8 +310,11 @@ void Gui::prepareResoucrces(Application* app) {
 
     ImGui::GetIO().Fonts->SetTexID(&fontTexture->getImage().getVkImageView());
 
-    // Keep editor layout deterministic: do not restore stale dock/window state from imgui.ini.
-    ImGui::GetIO().IniFilename = nullptr;
+    // Enable persistent ImGui layout/settings to ini file.
+    ImGui::GetIO().IniFilename = iniFileName.c_str();
+    if (ImGui::GetIO().IniFilename != nullptr && FileUtils::fileExists(ImGui::GetIO().IniFilename)) {
+        ImGui::LoadIniSettingsFromDisk(ImGui::GetIO().IniFilename);
+    }
 }
 
 bool Gui::update() {

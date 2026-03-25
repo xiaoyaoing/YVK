@@ -154,8 +154,6 @@ SgImage::SgImage(Device& device, std::vector<uint8_t>&& data, VkExtent3D extent,
 }
 
 SgImage::~SgImage() {
-    // if(vkImage)delete vkImage.get();
-    // if(vkImageView) delete vkImageView.get();
 }
 
 SgImage::SgImage(SgImage&& other) : vkImage(std::move(other.vkImage)), vkImageViews(std::move(other.vkImageViews)),
@@ -165,6 +163,7 @@ SgImage::SgImage(SgImage&& other) : vkImage(std::move(other.vkImage)), vkImageVi
                                     name(std::move(other.name)),
                                     device(other.device), layers(other.layers) {
     other.vkImage = nullptr;
+    other.vkImageViews.clear();
 }
 
 SgImage::SgImage(Device& device, const std::string& name, const VkExtent3D& extent, VkFormat format, VkImageUsageFlags image_usage, VmaMemoryUsage memory_usage, VkImageViewType viewType, VkSampleCountFlagBits sample_count, uint32_t mipLevels, uint32_t array_layers, VkImageCreateFlags flags) : format(format), mExtent3D(extent), name(name), device(device), layers(array_layers) {

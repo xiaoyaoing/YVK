@@ -35,8 +35,6 @@ void PostProcess::render(RenderGraph& rg) {
 }
 void PostProcess::updateGui() {
     PassBase::updateGui();
-    ImGui::Begin("PostProcess");
     ImGui::SliderFloat("Bloom Exposure", &pcPost.bloom_exposure, 0.0f, 10.0f);
     ImGui::Combo("Tonemapper", reinterpret_cast<int*>(&pcPost.tone_mapper), tonemapperNames.data(), tonemapperNames.size());
-    ImGui::End();
 }
