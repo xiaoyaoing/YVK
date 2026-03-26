@@ -3,7 +3,7 @@
 #include <unordered_map>
 
 #include "Core/Vulkan.h"
-#include "RenderGraph/Enum.h"
+#include "Common/Enums.h"
 
 class CommandBuffer;
 class ImageView;

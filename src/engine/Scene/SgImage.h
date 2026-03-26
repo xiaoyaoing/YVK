@@ -99,27 +99,77 @@ public:
     bool needGenerateMipMapOnGpu() const;
 
 private:
+    struct ImageViewParams {
+        VkImageViewType viewType{VK_IMAGE_VIEW_TYPE_MAX_ENUM};
+        VkFormat        format{VK_FORMAT_UNDEFINED};
+        uint32_t        mipLevel{0};
+        uint32_t        baseArrayLayer{0};
+        uint32_t        mipLevelCount{0};
+        uint32_t        arrayLayerCount{0};
+    };
+
+    struct CpuImageData {
+        std::vector<uint8_t>                   data{};
+        VkFormat                               format{VK_FORMAT_UNDEFINED};
+        VkExtent3D                             extent{0, 0, 1};
+        std::vector<Mipmap>                    mipMaps{{}};
+        std::vector<std::vector<VkDeviceSize>> offsets{};
+    };
+
+    struct GpuImageData {
+        std::unique_ptr<Image>                               image{nullptr};
+        mutable std::map<size_t, std::unique_ptr<ImageView>> imageViews{};
+        mutable size_t                                       firstImageViewHash{0};
+    };
+
+    enum class ImageOrigin {
+        Unknown,
+        FileBacked,
+        MemoryBacked,
+        Created,
+        ImportedExternal
+    };
+
+    enum class MipMode {
+        AutoGenerate,
+        Provided
+    };
+
+private:
+    void loadJpgPng(const std::string& path);
+    void loadKtx(const std::string& path);
+    void loadHdr(const std::string& path);
+    void loadDds(const std::string& path);
+    void loadTtf(const std::string& path);
+    void postLoadFormatFixup();
+
+    uint32_t          resolveMipLevelCount() const;
+    VkImageCreateFlags resolveImageFlags(VkImageCreateFlags flags, VkImageViewType imageViewType);
+    void              createDeviceImage(Device& device, uint32_t mipLevels, VkImageCreateFlags flags);
+
+    ImageViewParams normalizeViewParams(VkImageViewType view_type,
+                                        VkFormat format,
+                                        uint32_t mip_level,
+                                        uint32_t base_array_layer,
+                                        uint32_t n_mip_levels,
+                                        uint32_t n_array_layers) const;
+    size_t           computeViewKey(const ImageViewParams& params) const;
+    ImageView&       getOrCreateImageViewInternal(const ImageViewParams& params) const;
+
+    static VkImageUsageFlags defaultGpuImageUsage();
+    void                     ensureBaseMipMetadata();
+
 protected:
     void setIsCubeMap(bool _isCube);
 
     friend class AstcImageHelper;
 
-    std::map<size_t, std::unique_ptr<ImageView>> vkImageViews{};
-    std::unique_ptr<Image>                                 vkImage{nullptr};
+    GpuImageData mGpu{};
+    CpuImageData mCpu{};
 
-    size_t firstImageViewHash{0};
-
-    //Attributes to init when load resources
-    std::vector<uint8_t> mData{};
-    VkFormat             format{};
-    VkExtent3D           mExtent3D{0, 0, 1};
-
-    //Attention: size = layer * level
-    //layer 0 mipmap 0, layer1 mipmap0 layer2 mipmap0 ...
-    std::vector<Mipmap>                    mipMaps{{}};
-    std::vector<std::vector<VkDeviceSize>> offsets;
     bool                                   mIsCubeMap{false};
-    bool                                   needGenerateMipMap{true};
+    MipMode                                mMipMode{MipMode::AutoGenerate};
+    ImageOrigin                            mImageOrigin{ImageOrigin::Unknown};
 
     std::string name;
 

@@ -59,6 +59,7 @@ layout(push_constant) uniform Params
     float prefilteredCubeMipLevels;
     int debugMode;
     int padding[3];
+    mat4 iblRotation;
 };
 
 vec3 Uncharted2Tonemap(vec3 color)
@@ -90,11 +91,13 @@ vec4 SRGBtoLINEAR(vec4 srgbIn)
 
 vec3 ibl_fragment_shader(const in PBRInfo pbr_info, vec3 n, vec3 reflection)
 {
+    vec3 rotatedN = normalize((iblRotation * vec4(n, 0.0)).xyz);
+    vec3 rotatedReflection = normalize((iblRotation * vec4(reflection, 0.0)).xyz);
     float lod = (pbr_info.perceptualRoughness * prefilteredCubeMipLevels);
     vec3 brdf = (texture(brdf_lut, vec2(pbr_info.NdotV, pbr_info.perceptualRoughness))).rgb;
-    vec3 diffuseLight = SRGBtoLINEAR(tonemap(texture(irradiance_map, n))).rgb;
+    vec3 diffuseLight = SRGBtoLINEAR(tonemap(texture(irradiance_map, rotatedN))).rgb;
 
-    vec3 specularLight = SRGBtoLINEAR(tonemap(textureLod(prefilter_map, reflection, lod))).rgb;
+    vec3 specularLight = SRGBtoLINEAR(tonemap(textureLod(prefilter_map, rotatedReflection, lod))).rgb;
     vec3 diffuse = diffuseLight * pbr_info.diffuseColor;
     vec3 specular = specularLight * (pbr_info.F0 * brdf.x + brdf.y);
 
@@ -151,12 +154,11 @@ void main(){
         // convert to material roughness by squaring the perceptual roughness [2].
         // for 
 
-        vec3 view_dir = -normalize(per_frame.camera_pos - world_pos);
-        vec3 R = normalize(reflect(view_dir, normal));
+        vec3 view_dir = normalize(per_frame.camera_pos - world_pos);
+        vec3 R = normalize(reflect(-view_dir, normal));
         R.y = -R.y;
         PBRInfo pbr_info;
-        // why use abs here?
-        pbr_info.NdotV = clamp(abs(dot(normal, view_dir)), 0.001, 1.0);
+        pbr_info.NdotV = clamp(dot(normal, view_dir), 0.001, 1.0);
                             
         pbr_info.F0 = mix(vec3(0.04), diffuse_color, metallic);
         pbr_info.F90 = vec3(1.0);
@@ -174,34 +176,19 @@ void main(){
         // for
         vec3 view_dir = normalize(per_frame.camera_pos - world_pos);
 
-        PBRInfo pbr_info;
-        // why use abs here?
-        pbr_info.NdotV = clamp(abs(dot(normal, view_dir)), 0.001, 1.0);
-
-        pbr_info.F0 = mix(vec3(0.04), diffuse_color, metallic);
-        pbr_info.F90 = vec3(1.0);
-        pbr_info.alphaRoughness = perceptual_roughness * perceptual_roughness;
-        //  pbr_info.alphaRoughness = 0.01f;
-        pbr_info.diffuseColor = diffuse_color;
+        PBRInfo pbr_info = buildPBRInfo(normal, view_dir, diffuse_color, metallic, perceptual_roughness);
 
         for (uint i = 0U; i < per_frame.light_count; ++i)
         {
             vec3 light_dir = calcuate_light_dir(lights_info.lights[i], world_pos);
 
-            vec3 half_vector = normalize(light_dir + view_dir);
+            updatePBRAngles(pbr_info, normal, view_dir, light_dir);
 
-            pbr_info.NdotL = clamp(dot(normal, light_dir), 0.001, 1.0);
-            pbr_info.NdotH = clamp(dot(normal, half_vector), 0.0, 1.0);
-            pbr_info.LdotH = clamp(dot(light_dir, half_vector), 0.0, 1.0);
-            pbr_info.VdotH = clamp(dot(view_dir, half_vector), 0.0, 1.0);
-
-            vec3 light_contribution = microfacetBRDF(pbr_info) *   apply_light(lights_info.lights[i], world_pos, normal);
+            vec3 light_contribution = microfacetBRDF(pbr_info) * apply_light(lights_info.lights[i], world_pos, normal) * calcute_shadow(lights_info.lights[i], world_pos);
             
             color += light_contribution;
         }
     }
-
-    color =   color *   vec3(calcute_shadow(lights_info.lights[0], world_pos));
 
     if (debugMode == DEBUG_MODEL_NORMAL)
     {

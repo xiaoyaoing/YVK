@@ -2,6 +2,8 @@
 
 #include "imgui.h"
 #include "Common/ResourceCache.h"
+#include "Core/View.h"
+#include "Scene/Compoments/Camera.h"
 #include "Scene/SceneLoader/SceneLoaderInterface.h"
 #include "shaders/Raytracing/ddgi/ddgi_commons.h"
 
@@ -74,6 +76,8 @@ static std::string kProbeDataBufferName   = "probeDataBuffer";
 static std::string kprobeOffsetBufferName = "probeOffsets";
 
 void DDGIIntegrator::render(RenderGraph& renderGraph) {
+    pc_ray.light_num = static_cast<uint32_t>(entry_->lights.size());
+
     pc_ray.first_frame = frameCount == 0;
     pc_ray.frame_num   = frameCount;
     frameCount++;

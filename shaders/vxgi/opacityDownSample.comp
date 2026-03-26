@@ -1,8 +1,6 @@
 #version 450
 layout ( local_size_x = 8, local_size_y = 8, local_size_z = 8 ) in;
 
-layout ( constant_id = 0 ) const int BORDER_WIDTH = 1;
-
 layout (  rgba8, set = 2,binding=2) uniform image3D uOpacityClipmap;
 layout ( push_constant ) uniform DownSampleDesc {
     ivec3 	uPrevRegionMinCorner;  	// 12
@@ -37,15 +35,13 @@ void main()
     ivec3 imageWritePos 	= calculateImageCoords( curLevelPos, uClipmapResolution);
     ivec3 prevImagePosStart = calculateImageCoords(prevLevelPos, uClipmapResolution);
 
-    int resolution 	= uClipmapResolution + BORDER_WIDTH * 2;
-    imageWritePos 	+= ivec3(BORDER_WIDTH);
+    int resolution 	= uClipmapResolution;
     imageWritePos.y += resolution * uClipLevel;
 
     ivec3 imagePositions[8];
     for (int i = 0; i < 8; ++i)
     {
         imagePositions[i] 	= prevImagePosStart + OFFSETS[i];
-        imagePositions[i] 	+= ivec3(BORDER_WIDTH);
         imagePositions[i].y += resolution * (uClipLevel - 1);
     }
 
@@ -67,7 +63,7 @@ void main()
     {
         ivec3 imagePos = imageWritePos + ivec3(i * resolution, 0, 0);
         vec4 opacity = imageLoad(uOpacityClipmap, imagePos);
-        opacity.a = mix(downSampleResult[i], opacity.r, lerpFactor);
+        opacity.a = mix(downSampleResult[i], opacity.a, lerpFactor);
         //opacity.g = opacity.a;
         imageStore(uOpacityClipmap, imagePos, opacity);
     }

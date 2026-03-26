@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 
 enum class LIGHT_TYPE : uint8_t {
     Directional = 0,
@@ -51,6 +52,7 @@ struct LightProperties {
 
 
 struct SgLight {
+    std::string     name{};
     LIGHT_TYPE      type;
     LightProperties lightProperties;
 };

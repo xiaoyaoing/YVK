@@ -6,7 +6,8 @@
 #include "RenderTarget.h"
 
 #include "Pipeline.h"
-#include "RenderGraph/RenderGraph.h"
+#include "PipelineState.h"
+#include "RenderPass.h"
 #include "ResourceBindingState.h"
 #include "Scene/Scene.h"
 #include "Core/BufferPool.h"
@@ -107,7 +108,14 @@ public:
     RenderContext(Device& device, VkSurfaceKHR surface, Window& window);
 
     RenderContext& bindBuffer(uint32_t binding, const Buffer& buffer, VkDeviceSize offset = 0, VkDeviceSize range = 0, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindAcceleration(uint32_t binding, const Accel& acceleration, uint32_t setId = -1, uint32_t array_element = 0);
+    RenderContext& bindAcceleration(uint32_t binding, const Accel& acceleration, uint32_t setId = -1, uint32_t array_element = 0) {
+        if (setId == -1) {
+            setId = static_cast<uint32_t>(DescriptorSetPoints::ACCELERATION);
+        }
+        resourceSets[setId].bindAccel(acceleration, binding, array_element);
+        resourceSetsDirty = true;
+        return *this;
+    }
     RenderContext& bindImageSampler(uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
     RenderContext& bindImage(uint32_t binding, const ImageView& view, uint32_t setId = -1, uint32_t array_element = 0);
     RenderContext& bindSampler(uint32_t binding, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);

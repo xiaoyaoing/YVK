@@ -34,6 +34,8 @@ RestirIntegrator::RestirIntegrator(Device& device) : Integrator(device) {
 }
 
 void RestirIntegrator::render(RenderGraph& renderGraph) {
+    pcPath.light_num = static_cast<uint32_t>(entry_->lights.size());
+
     if (!entry_->primAreaBuffersInitialized) {
         initLightAreaDistribution(renderGraph);
     }

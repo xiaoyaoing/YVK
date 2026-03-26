@@ -1,7 +1,6 @@
 #include "Window.h"
 #include "GLFW/glfw3.h"
-#include "App/Application.h"
-#include "Gui/InputEvent.h"
+#include "engine/Gui/InputEvent.h"
 
 KeyCode GlfwTranslateKeyCode(int key) {
     static const std::unordered_map<int, KeyCode> key_lookup =
@@ -153,14 +152,14 @@ void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int action, int 
     KeyCode   key_code   = GlfwTranslateKeyCode(key);
     KeyAction key_action = GlfwTranslateKeyAction(action);
 
-    if (auto app = reinterpret_cast<Application*>(glfwGetWindowUserPointer(window))) {
-        app->inputEvent(KeyInputEvent{key_action, key_code});
+    if (auto* eventHandler = reinterpret_cast<WindowEventHandler*>(glfwGetWindowUserPointer(window))) {
+        eventHandler->inputEvent(KeyInputEvent{key_action, key_code});
     }
 }
 
 void cursor_position_callback(GLFWwindow* window, double xpos, double ypos) {
-    if (auto* app = reinterpret_cast<Application*>(glfwGetWindowUserPointer(window))) {
-        app->inputEvent(MouseButtonInputEvent{
+    if (auto* eventHandler = reinterpret_cast<WindowEventHandler*>(glfwGetWindowUserPointer(window))) {
+        eventHandler->inputEvent(MouseButtonInputEvent{
             MouseButton::Unknown,
             MouseAction::Move,
             static_cast<float>(xpos),
@@ -169,8 +168,8 @@ void cursor_position_callback(GLFWwindow* window, double xpos, double ypos) {
 }
 
 void setFoucesCallBack(GLFWwindow* window, int focused) {
-    if (auto* app = reinterpret_cast<Application*>(glfwGetWindowUserPointer(window))) {
-        app->setFocused(focused);
+    if (auto* eventHandler = reinterpret_cast<WindowEventHandler*>(glfwGetWindowUserPointer(window))) {
+        eventHandler->setFocused(focused);
     }
 }
 
@@ -178,11 +177,11 @@ void mouseButtonCallBack(GLFWwindow* window, int button, int action, int mods) {
     MouseAction mouseAction = GlfwTranslateMouseAction(action);
     auto        mouseButton = GlfwTranslateMouseButton(button);
 
-    if (auto app = reinterpret_cast<Application*>(glfwGetWindowUserPointer(window))) {
+    if (auto* eventHandler = reinterpret_cast<WindowEventHandler*>(glfwGetWindowUserPointer(window))) {
         double xpos, ypos;
         glfwGetCursorPos(window, &xpos, &ypos);
 
-        app->inputEvent(MouseButtonInputEvent{
+        eventHandler->inputEvent(MouseButtonInputEvent{
             mouseButton,
             mouseAction,
             static_cast<float>(xpos),
@@ -196,19 +195,19 @@ VkSurfaceKHR Window::createSurface(Instance& instance) {
     return surface;
 }
 
-Window::Window(const WindowProp& prop, Application* app) : prop(prop) {
+Window::Window(const WindowProp& prop, WindowEventHandler* eventHandler) : prop(prop) {
     glfwInit();
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
     handle = glfwCreateWindow(prop.extent.width, prop.extent.height, prop.title.c_str(), nullptr, nullptr);
-    glfwSetWindowUserPointer(handle, app);
+    glfwSetWindowUserPointer(handle, eventHandler);
     glfwSetKeyCallback(handle, keyCallback);
     glfwSetMouseButtonCallback(handle, mouseButtonCallBack);
     glfwSetCursorPosCallback(handle, cursor_position_callback);
     glfwSetWindowFocusCallback(handle, setFoucesCallBack);
     glfwSetWindowSizeCallback(handle, [](GLFWwindow* window, int width, int height) {
-        if (auto* app = reinterpret_cast<Application*>(glfwGetWindowUserPointer(window))) {
-            app->onResize(width, height);
+        if (auto* callback = reinterpret_cast<WindowEventHandler*>(glfwGetWindowUserPointer(window))) {
+            callback->onResize(width, height);
         }
     });
 }

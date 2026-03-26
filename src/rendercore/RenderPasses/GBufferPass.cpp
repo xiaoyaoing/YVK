@@ -4,6 +4,8 @@
 #include "Common/ResourceCache.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
+#include "Scene/Scene.h"
+#include "RenderGraph/RenderGraph.h"
 
 struct IBLLightingPassPushConstant {
     float exposure        = 4.5f;
@@ -12,7 +14,15 @@ struct IBLLightingPassPushConstant {
     float prefilteredCubeMipLevels;
     int   debugMode;
     int   padding[3];
+    glm::mat4 iblRotation{1.0f};
 };
+
+static const SgLight* getSkyLightFromView(const View* view) {
+    if (!view || !view->getScene()) {
+        return nullptr;
+    }
+    return view->getScene()->getFirstLightByType(LIGHT_TYPE::Sky);
+}
 
 void GBufferPass::init() {
     // mNormal = std::make_unique<SgImage>(device,"normal",VKExt, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VMA_MEMORY_USAGE_GPU_ONLY);
@@ -79,7 +89,10 @@ void ForwardPass::render(RenderGraph& rg) {
 
             IBLLightingPassPushConstant constant;
             constant.prefilteredCubeMipLevels = prefilterCube.getImage().getMipLevelCount();
-            //constant.debugMode                = debugMode;
+            if (const auto* sky = getSkyLightFromView(view)) {
+                constant.scaleIBLAmbient = sky->lightProperties.intensity;
+                constant.iblRotation = sky->lightProperties.world_matrix;
+            }
             g_context->bindPushConstants(constant);
 
             auto& irradianceCubeSampler = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, irradianceCube.getImage().getMipLevelCount());
@@ -150,6 +163,10 @@ void IBLLightingPass::render(RenderGraph& rg) {
             IBLLightingPassPushConstant constant;
             constant.prefilteredCubeMipLevels = prefilterCube.getImage().getMipLevelCount();
             constant.debugMode                = debugMode;
+            if (const auto* sky = getSkyLightFromView(view)) {
+                constant.scaleIBLAmbient = sky->lightProperties.intensity;
+                constant.iblRotation = sky->lightProperties.world_matrix;
+            }
             g_context->bindPushConstants(constant);
 
             auto& irradianceCubeSampler = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, irradianceCube.getImage().getMipLevelCount());

@@ -253,14 +253,6 @@ RenderContext& RenderContext::bindBuffer(uint32_t binding, const Buffer& buffer,
     return *this;
 }
 
-RenderContext& RenderContext::bindAcceleration(uint32_t binding, const Accel& acceleration, uint32_t setId, uint32_t array_element) {
-    if (setId == -1)
-        setId = static_cast<uint32_t>(DescriptorSetPoints::ACCELERATION);
-    resourceSets[setId].bindAccel(acceleration, binding, array_element);
-    resourceSetsDirty = true;
-    return *this;
-}
-
 RenderContext& RenderContext::bindImageSampler(uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::SAMPLER);

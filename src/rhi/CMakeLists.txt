@@ -8,9 +8,7 @@ function(yvk_setup_target target_name)
     target_include_directories(${target_name} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
-        ${CMAKE_CURRENT_SOURCE_DIR}/../app
         ${CMAKE_CURRENT_SOURCE_DIR}/../engine
-        ${CMAKE_CURRENT_SOURCE_DIR}/../rendercore
         ${SHADER_DIR}
         $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/DirectXShaderCompiler/include>
     )

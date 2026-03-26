@@ -40,7 +40,6 @@ bool isOutsideVoxelizationRegion(vec3 posW)
 
 bool isInsideDownsampleRegion(vec3 posW)
 {
-    return false;
     return clipmap_level > 0 && all(greaterThanEqual(posW, prev_clipmap_min_world_pos + vec3(downsampleTransitionRegionSize))) &&
     all(lessThanEqual(posW, prev_clipmap_max_world_pos - vec3(downsampleTransitionRegionSize)));
 }

@@ -1,8 +1,8 @@
 #pragma once
 #include "Common/JsonUtil.h"
-#include "Scene/SceneLoader/SceneLoadingConfig.h"
 
 #include <vec3.hpp>
+#include <gtc/quaternion.hpp>
 
 struct DDGIConfig {
     float hysteresis = 0.98f;
@@ -46,8 +46,10 @@ public:
     DDGIConfig getDDGIConfig() const;
     PathTracingConfig getPathTracingConfig() const;
     EIntegraotrType getIntegratorType() const;
-    void getSceneLoadingConfig(SceneLoadingConfig& config) const;
     std::string getScenePath() const;
+    glm::vec3 getSceneScale() const;
+    glm::quat getSceneRotation() const;
+    glm::vec3 getSceneTranslation() const;
     RTConfing(const Json & json);
     RTConfing(const std::string & path);
     void init();
@@ -59,6 +61,9 @@ protected:
     EIntegraotrType mIntegratorType{};
     // SceneLoadingConfig sceneLoadingConfig{};
     std::string scenePath;
+    glm::vec3 sceneScale{1.0f};
+    glm::quat sceneRotation{1.0f, 0.0f, 0.0f, 0.0f};
+    glm::vec3 sceneTranslation{0.0f};
     int window_width = 1920;
     int window_height = 1080;
     Json json;

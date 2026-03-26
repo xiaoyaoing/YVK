@@ -1,6 +1,6 @@
 #pragma once
 
-#include "App/Application.h"
+#include "app/App/Application.h"
 #include "Renderer.h"
 #include "RendererRegistry.h"
 

@@ -5,7 +5,7 @@
 #ifndef VULKANDEMO_TRIANGLE_H
 #define VULKANDEMO_TRIANGLE_H
 
-#include <App/Application.h>
+#include <app/App/Application.h>
 
 class PBRLab : public Application {
 public:

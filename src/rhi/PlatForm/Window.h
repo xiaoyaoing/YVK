@@ -1,10 +1,9 @@
 #include "Core/Vulkan.h"
 #include "Core/Device/Instance.h"
+#include "PlatForm/WindowEventHandler.h"
 #include "GLFW/glfw3.h"
 
 #pragma once
-
-class Application;
 
 class Window {
 public:
@@ -24,7 +23,7 @@ public:
 
     VkSurfaceKHR createSurface(Instance &instance);
 
-    Window(const WindowProp &prop, Application *app);
+    Window(const WindowProp &prop, WindowEventHandler *eventHandler);
 
     VkExtent2D getExtent() const {
         return {prop.extent.width, prop.extent.height};

@@ -1,6 +1,7 @@
 #pragma once
 #include "../scene/RTScene.h"
 #include "Core/RenderContext.h"
+#include "RenderGraph/RenderGraph.h"
 #include <Raytracing/commons.h>
 
 class Integrator {

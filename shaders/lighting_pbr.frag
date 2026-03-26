@@ -66,27 +66,14 @@ void main(){
     else
     {
         vec3 view_dir = normalize(per_frame.camera_pos - world_pos);
-        PBRInfo pbr_info;
-        // why use abs here?
-        pbr_info.NdotV = clamp(abs(dot(normal, view_dir)), 0.001, 1.0);
-
-        pbr_info.F0 = mix(vec3(0.04), diffuse_color, metallic);
-        pbr_info.F90 = vec3(1.0);
-        pbr_info.alphaRoughness = perceptual_roughness * perceptual_roughness;
-        //  pbr_info.alphaRoughness = 0.01f;
-        pbr_info.diffuseColor = diffuse_color;
+        PBRInfo pbr_info = buildPBRInfo(normal, view_dir, diffuse_color, metallic, perceptual_roughness);
         
 
         for (uint i = 0U; i < per_frame.light_count; ++i)
         {
             vec3 light_dir = calcuate_light_dir(lights_info.lights[i], world_pos);
 
-            vec3 half_vector = normalize(light_dir + view_dir);
-
-            pbr_info.NdotL = clamp(dot(normal, light_dir), 0.001, 1.0);
-            pbr_info.NdotH = clamp(dot(normal, half_vector), 0.0, 1.0);
-            pbr_info.LdotH = clamp(dot(light_dir, half_vector), 0.0, 1.0);
-            pbr_info.VdotH = clamp(dot(view_dir, half_vector), 0.0, 1.0);
+            updatePBRAngles(pbr_info, normal, view_dir, light_dir);
 
             vec3 light_contribution = microfacetBRDF(pbr_info) * apply_light(lights_info.lights[i], world_pos, normal) * calcute_shadow(lights_info.lights[i], world_pos);
             direct_contribution += light_contribution;

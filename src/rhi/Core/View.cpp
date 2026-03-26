@@ -5,6 +5,53 @@
 #include "Gui/Gui.h"
 #include "Scene/Scene.h"
 #include "Scene/Compoments/SgLight.h"
+#include <cmath>
+
+namespace {
+const char* lightTypeName(LIGHT_TYPE type) {
+    switch (type) {
+        case LIGHT_TYPE::Directional:
+            return "Directional";
+        case LIGHT_TYPE::Point:
+            return "Point";
+        case LIGHT_TYPE::Spot:
+            return "Spot";
+        case LIGHT_TYPE::Area:
+            return "Area";
+        case LIGHT_TYPE::Sky:
+            return "Sky";
+        default:
+            return "Unknown";
+    }
+}
+
+glm::mat4 eulerDegreesToMatrix(const glm::vec3& eulerDeg) {
+    const float x = glm::radians(eulerDeg.x);
+    const float y = glm::radians(eulerDeg.y);
+    const float z = glm::radians(eulerDeg.z);
+    const float cx = std::cos(x), sx = std::sin(x);
+    const float cy = std::cos(y), sy = std::sin(y);
+    const float cz = std::cos(z), sz = std::sin(z);
+
+    glm::mat4 rx(1.0f);
+    rx[1][1] = cx; rx[1][2] = sx;
+    rx[2][1] = -sx; rx[2][2] = cx;
+
+    glm::mat4 ry(1.0f);
+    ry[0][0] = cy; ry[0][2] = -sy;
+    ry[2][0] = sy; ry[2][2] = cy;
+
+    glm::mat4 rz(1.0f);
+    rz[0][0] = cz; rz[0][1] = sz;
+    rz[1][0] = -sz; rz[1][1] = cz;
+
+    return ry * rx * rz;
+}
+
+bool isDirectLightType(LIGHT_TYPE type) {
+    return type == LIGHT_TYPE::Directional || type == LIGHT_TYPE::Point || type == LIGHT_TYPE::Spot;
+}
+}
 
 constexpr size_t CONFIG_MAX_LIGHT_COUNT = 64;
 
@@ -16,7 +63,7 @@ View::View(Device& device) {
     }
     mPerViewBuffer = std::make_unique<Buffer>(device, sizeof(PerViewUnifom), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU);
 }
-void View::setScene(const Scene* scene) {
+void View::setScene(Scene* scene) {
     mScene = scene;
     
     for (const auto& primitive : mScene->getPrimitives()) {
@@ -28,7 +75,6 @@ void View::setScene(const Scene* scene) {
     }
     mMaterials = scene->getGltfMaterials();
 
-    mLights = scene->getLights();
     lightDirty = true;
     updateLight(true);
 }
@@ -47,7 +93,13 @@ View& View::bindViewBuffer() {
 
     perViewUnifom.resolution     = glm::ivec2(g_context->getViewPortExtent().width, g_context->getViewPortExtent().height);
     perViewUnifom.inv_resolution = glm::vec2(1.0f / perViewUnifom.resolution.x, 1.0f / perViewUnifom.resolution.y);
-    perViewUnifom.light_count    = getLights().size();
+    uint32_t directLightCount = 0;
+    for (const auto& light : getLights()) {
+        if (isDirectLightType(light.type)) {
+            ++directLightCount;
+        }
+    }
+    perViewUnifom.light_count    = directLightCount;
     perViewUnifom.camera_pos     = mCamera->getPosition();
     perViewUnifom.roughnessScale = mPerViewUniform.roughnessScale;
     perViewUnifom.normalScale    = mPerViewUniform.normalScale;
@@ -146,30 +198,47 @@ void View::drawPrimitivesUseSeparateBuffers(CommandBuffer& commandBuffer) {
 void View::updateGui() {
     bool changed = false;
 
-    ImGui::Text("Lights: %d", static_cast<int>(mLights.size()));
+    auto& lights = getLights();
+    ImGui::Text("Lights: %d", static_cast<int>(lights.size()));
     if (ImGui::CollapsingHeader("Lights")) {
-        for (size_t i = 0; i < mLights.size(); ++i) {
-            auto& light = mLights[i];
+        for (size_t i = 0; i < lights.size(); ++i) {
+            auto& light = lights[i];
             ImGui::PushID(static_cast<int>(i));
 
-            if (ImGui::TreeNode("Light")) {
-                float dir[3] = {
-                    light.lightProperties.direction.x,
-                    light.lightProperties.direction.y,
-                    light.lightProperties.direction.z,
-                };
-                float pos[3] = {
-                    light.lightProperties.position.x,
-                    light.lightProperties.position.y,
-                    light.lightProperties.position.z,
-                };
+            const std::string defaultName = std::string(lightTypeName(light.type)) + "##" + std::to_string(i);
+            std::string header = light.name.empty() ? defaultName : light.name + "##" + std::to_string(i);
+            if (ImGui::TreeNode(header.c_str())) {
+                ImGui::Text("Type: %s", lightTypeName(light.type));
+                ImGui::Text("Name: %s", light.name.empty() ? "(unnamed)" : light.name.c_str());
+                changed |= ImGui::ColorEdit3("Color", &light.lightProperties.color.x);
+                changed |= ImGui::SliderFloat("Intensity", &light.lightProperties.intensity, 0.0f, 20.0f, "%.2f");
 
-                changed |= ImGui::SliderFloat3("Direction", dir, -1.0f, 1.0f, "%.2f");
-                changed |= ImGui::SliderFloat3("Position", pos, -100.0f, 100.0f, "%.2f");
-                changed |= ImGui::Checkbox("Use shadow", &light.lightProperties.use_shadow);
+                if (light.type == LIGHT_TYPE::Directional) {
+                    changed |= ImGui::SliderFloat3("Direction", &light.lightProperties.direction.x, -1.0f, 1.0f, "%.2f");
+                    changed |= ImGui::Checkbox("Use shadow", &light.lightProperties.use_shadow);
+                    if (glm::length(light.lightProperties.direction) > 1e-4f) {
+                        light.lightProperties.direction = glm::normalize(light.lightProperties.direction);
+                    }
+                } else if (light.type == LIGHT_TYPE::Point) {
+                    changed |= ImGui::SliderFloat3("Position", &light.lightProperties.position.x, -100.0f, 100.0f, "%.2f");
+                    changed |= ImGui::SliderFloat("Range", &light.lightProperties.range, 0.0f, 500.0f, "%.2f");
+                } else if (light.type == LIGHT_TYPE::Spot) {
+                    changed |= ImGui::SliderFloat3("Position", &light.lightProperties.position.x, -100.0f, 100.0f, "%.2f");
+                    changed |= ImGui::SliderFloat3("Direction", &light.lightProperties.direction.x, -1.0f, 1.0f, "%.2f");
+                    changed |= ImGui::SliderFloat("Range", &light.lightProperties.range, 0.0f, 500.0f, "%.2f");
+                    changed |= ImGui::SliderFloat("Inner Cone", &light.lightProperties.inner_cone_angle, 0.0f, 1.57f, "%.3f");
+                    changed |= ImGui::SliderFloat("Outer Cone", &light.lightProperties.outer_cone_angle, 0.0f, 1.57f, "%.3f");
+                    changed |= ImGui::Checkbox("Use shadow", &light.lightProperties.use_shadow);
+                    if (glm::length(light.lightProperties.direction) > 1e-4f) {
+                        light.lightProperties.direction = glm::normalize(light.lightProperties.direction);
+                    }
+                } else if (light.type == LIGHT_TYPE::Sky) {
+                    changed |= ImGui::SliderFloat3("IBL Rotation XYZ", &light.lightProperties.direction.x, -180.0f, 180.0f, "%.1f");
+                    light.lightProperties.world_matrix = eulerDegreesToMatrix(light.lightProperties.direction);
+                } else {
+                    ImGui::Text("This light type is read-only in current GUI.");
+                }
 
-                light.lightProperties.direction = glm::normalize(glm::vec3(dir[0], dir[1], dir[2]));
-                light.lightProperties.position = glm::vec3(pos[0], pos[1], pos[2]);
                 ImGui::TreePop();
             }
 
@@ -208,7 +277,11 @@ void View::setMVisiblePrimitives(const std::vector<Primitive*>& mVisiblePrimitiv
 }
 
 std::vector<SgLight>& View::getLights() {
-    return mLights;
+    if (!mScene) {
+        static std::vector<SgLight> empty{};
+        return empty;
+    }
+    return mScene->getLights();
 }
 AlphaMode View::getAlphaMode(const Primitive& primitive) const {
     return static_cast<AlphaMode>(mMaterials[primitive.materialIndex].alphaMode);
@@ -223,6 +296,9 @@ void View::updateLight(bool updateAllLightBuffer) {
     std::vector<LightUib> lights;
     lights.reserve(getLights().size());
     for (const auto& light : getLights()) {
+        if (!isDirectLightType(light.type)) {
+            continue;
+        }
         LightUib lightUib;
         switch (light.type) {
             case LIGHT_TYPE::Point:

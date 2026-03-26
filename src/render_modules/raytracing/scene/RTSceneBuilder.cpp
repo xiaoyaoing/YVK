@@ -5,6 +5,7 @@
 #include "Raytracing/commons.h"
 #include "Scene/SceneLoader/HDRSampling.h"
 
+#include <limits>
 #include <numeric>
 
 // static Scene* scene_;
@@ -35,6 +36,115 @@ static VkTransformMatrixKHR toVkTransformMatrix(const glm::mat4& matrix) {
     return transformMatrix;
 }
 
+static SgLight makeDefaultDirectionalLight() {
+    SgLight light{};
+    light.type = LIGHT_TYPE::Directional;
+    light.name = "RT Default Directional";
+    light.lightProperties.color = glm::vec3(1.0f);
+    light.lightProperties.intensity = 1.0f;
+    light.lightProperties.direction = glm::normalize(glm::vec3(-0.5f, -1.0f, -0.25f));
+    return light;
+}
+
+static RTLight toRTLightRuntime(Device& device, RTSceneEntry& entry, const SgLight& light, uint32_t lightIndex) {
+    RTLight rtLight{};
+    Scene&  scene = *entry.scene;
+
+    if (light.type == LIGHT_TYPE::Area) {
+        uint32_t prim_idx = light.lightProperties.prim_index;
+        rtLight.world_matrix = scene.getPrimitives()[prim_idx]->transform.getLocalToWorldMatrix();
+        rtLight.prim_idx = prim_idx;
+        rtLight.L = light.lightProperties.color;
+        rtLight.light_type = RT_LIGHT_TYPE_AREA;
+    } else if (light.type == LIGHT_TYPE::Point) {
+        rtLight.position = light.lightProperties.position;
+        rtLight.L = light.lightProperties.color * light.lightProperties.intensity;
+        rtLight.light_type = RT_LIGHT_TYPE_POINT;
+    } else if (light.type == LIGHT_TYPE::Sky) {
+        HDRSampling hdrSampling;
+        rtLight.world_matrix = light.lightProperties.world_matrix;
+        rtLight.light_texture_id = light.lightProperties.texture_index;
+        rtLight.light_type = RT_LIGHT_TYPE_INFINITE;
+
+        if (rtLight.light_texture_id < scene.getTextures().size()) {
+            Texture* tex = scene.getTextures()[rtLight.light_texture_id].get();
+            auto accel = hdrSampling.createEnvironmentAccel(reinterpret_cast<const float*>(tex->image->getData().data()), tex->image->getExtent2D());
+            entry.infiniteSamplingBuffer = std::make_unique<Buffer>(
+                device,
+                sizeof(EnvAccel) * accel.size(),
+                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+                VMA_MEMORY_USAGE_CPU_TO_GPU,
+                accel.data());
+            entry.sceneDesc.env_sampling_addr = entry.infiniteSamplingBuffer->getDeviceAddress();
+            entry.sceneDesc.envmap_idx = lightIndex;
+        }
+    } else if (light.type == LIGHT_TYPE::Directional) {
+        rtLight.L = light.lightProperties.color * light.lightProperties.intensity;
+        rtLight.direction = light.lightProperties.direction;
+        rtLight.position = light.lightProperties.position;
+        rtLight.light_type = RT_LIGHT_TYPE_DIRECTIONAL;
+    }
+
+    return rtLight;
+}
+
+static void rebuildRuntimeLights(Device& device, RTSceneEntry& entry) {
+    if (!entry.scene) {
+        return;
+    }
+
+    Scene* scene = entry.scene;
+    std::vector<SgLight> rtSceneLights = scene->getLights();
+    if (scene->getName().find("bistro") != std::string::npos) {
+        rtSceneLights.clear();
+    }
+
+    for (size_t i = 0; i < entry.primitives.size(); ++i) {
+        auto& primitive = entry.primitives[i];
+        if (primitive.light_index >= rtSceneLights.size()) {
+            primitive.light_index = std::numeric_limits<uint32_t>::max();
+        }
+
+        if (primitive.material_index < entry.materials.size() &&
+            entry.materials[primitive.material_index].emissiveFactor != vec3(0.0f)) {
+            SgLight areaLight{};
+            areaLight.type = LIGHT_TYPE::Area;
+            areaLight.name = "Emissive Area";
+            areaLight.lightProperties.color = entry.materials[primitive.material_index].emissiveFactor;
+            areaLight.lightProperties.prim_index = static_cast<uint32_t>(i);
+            primitive.light_index = static_cast<uint32_t>(rtSceneLights.size());
+            rtSceneLights.emplace_back(areaLight);
+        }
+    }
+
+    if (rtSceneLights.empty()) {
+        rtSceneLights.emplace_back(makeDefaultDirectionalLight());
+    }
+
+    entry.sceneDesc.envmap_idx = static_cast<uint32_t>(-1);
+    entry.sceneDesc.env_sampling_addr = 0;
+    entry.lights.clear();
+    entry.lights.reserve(rtSceneLights.size());
+    for (uint32_t i = 0; i < rtSceneLights.size(); ++i) {
+        entry.lights.emplace_back(toRTLightRuntime(device, entry, rtSceneLights[i], i));
+    }
+
+    const VkDeviceSize lightBufferSize = sizeof(RTLight) * entry.lights.size();
+    if (!entry.rtLightBuffer || entry.rtLightBuffer->getSize() < lightBufferSize) {
+        entry.rtLightBuffer = std::make_unique<Buffer>(
+            device,
+            lightBufferSize,
+            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+            VMA_MEMORY_USAGE_CPU_TO_GPU,
+            entry.lights.data());
+    } else {
+        entry.rtLightBuffer->uploadData(entry.lights.data(), lightBufferSize, 0);
+    }
+
+    entry.sceneDescBuffer->uploadData(&entry.sceneDesc, sizeof(SceneDesc), 0);
+    entry.primitiveMeshBuffer->uploadData(entry.primitives.data(), sizeof(RTPrimitive) * entry.primitives.size(), 0);
+}
+
 Accel RTSceneEntryImpl::createAccel(VkAccelerationStructureCreateInfoKHR& accel) {
     Accel result_accel;
     result_accel.buffer = std::make_unique<Buffer>(device, accel.size, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_GPU_ONLY);
@@ -56,7 +166,7 @@ RTLight RTSceneEntryImpl::toRTLight(Scene& scene, const SgLight& light) {
         rtLight.light_type   = RT_LIGHT_TYPE_AREA;
     } else if (light.type == LIGHT_TYPE::Point) {
         rtLight.position   = light.lightProperties.position;
-        rtLight.L          = light.lightProperties.color;
+        rtLight.L          = light.lightProperties.color * light.lightProperties.intensity;
         rtLight.light_type = RT_LIGHT_TYPE_POINT;
     } else if (light.type == LIGHT_TYPE::Sky) {
         HDRSampling hdrSampling;
@@ -103,6 +213,11 @@ void RTSceneEntryImpl::initScene(Scene& scene_) {
             materials.push_back(rtMaterial);
         }
 
+    std::vector<SgLight> rtSceneLights = scene->getLights();
+    if (scene->getName().find("bistro") != std::string::npos) {
+        rtSceneLights.clear();
+    }
+
     for (auto& primitive : scene->getPrimitives()) {
         primitives.push_back(RTPrimitive{
             .material_index = primitive->materialIndex,
@@ -113,27 +228,23 @@ void RTSceneEntryImpl::initScene(Scene& scene_) {
             .light_index    = primitive->lightIndex,
             .world_matrix   = primitive->transform.getLocalToWorldMatrix(),
         });
+        if (primitives.back().light_index >= rtSceneLights.size()) {
+            primitives.back().light_index = std::numeric_limits<uint32_t>::max();
+        }
         if (materials[primitives.back().material_index].emissiveFactor != vec3(0.0f)) {
-            scene->addLight(SgLight{.type = LIGHT_TYPE::Area, .lightProperties = {
-                                                                  .color      = materials[primitives.back().material_index].emissiveFactor,
-                                                                  .prim_index = toUint32(primitives.size()) - 1,
-                                                              }});
-            primitives.back().light_index = scene->getLights().size() - 1;
+            SgLight areaLight{};
+            areaLight.type = LIGHT_TYPE::Area;
+            areaLight.name = "Emissive Area";
+            areaLight.lightProperties.color = materials[primitives.back().material_index].emissiveFactor;
+            areaLight.lightProperties.prim_index = toUint32(primitives.size()) - 1;
+            primitives.back().light_index = static_cast<uint32_t>(rtSceneLights.size());
+            rtSceneLights.emplace_back(areaLight);
         }
     }
 
-    if (scene->getName().find("bistro") != std::string::npos) {
-        scene->getLights().clear();
-    }
-
-    if (scene_.getLights().empty()) {
-        LOGI("No lights in the scene Adding default light");
-        std::string envPath    = FileUtils::getResourcePath("default.hdr");
-        auto        envTexture = Texture::loadTextureFromFile(device, envPath);
-        scene->addTexture(std::move(envTexture));
-        scene->addLight(SgLight{.type = LIGHT_TYPE::Sky, .lightProperties = {
-                                                             .texture_index = static_cast<uint32_t>(scene_.getTextures().size()) - 1,
-                                                         }});
+    if (rtSceneLights.empty()) {
+        LOGI("No lights in scene for ray tracing. Adding local default directional light.");
+        rtSceneLights.emplace_back(makeDefaultDirectionalLight());
     }
 
     textures.resize(scene->getTextures().size());
@@ -158,7 +269,7 @@ void RTSceneEntryImpl::initScene(Scene& scene_) {
     //  RenderGraph graph(device);
 
     sceneDesc.envmap_idx = -1;
-    for (auto light : scene->getLights()) {
+    for (const auto& light : rtSceneLights) {
         lights.push_back(toRTLight(*scene, light));
     }
 
@@ -408,5 +519,9 @@ std::unique_ptr<RTSceneEntry> RTSceneBuilder::build(Device& device, Scene& scene
     auto result = std::make_unique<RTSceneEntryImpl>(device);
     result->initScene(scene);
     return result;
+}
+
+void RTSceneBuilder::syncLights(Device& device, RTSceneEntry& entry) {
+    rebuildRuntimeLights(device, entry);
 }
 

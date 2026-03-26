@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Common/RTConfing.h"
+#include "Scene/SceneLoader/SceneLoadingConfig.h"
 #include "../Integrators/Integrator.h"
 #include "../scene/RTScene.h"
 

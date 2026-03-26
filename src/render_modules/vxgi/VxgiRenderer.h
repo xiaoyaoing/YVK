@@ -25,7 +25,7 @@ private:
     std::vector<std::unique_ptr<PassBase>> passes{};
     std::unique_ptr<ClipmapUpdatePolicy> mClipmapUpdatePolicy{nullptr};
     bool mVisualizeClipRegion[6]{false, false, false, false, false, false};
-    bool mVisualizeRadiance = true;
+    bool mVisualizeRadiance = false;
     bool injectLight = false;
     VisualizeVoxelPass mVisualizeVoxelPass;
     inline static uint32_t mClipRegionBBoxExtentL0 = 16;

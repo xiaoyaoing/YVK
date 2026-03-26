@@ -4,8 +4,7 @@
 #include "Core/Images/Image.h"
 
 #include "Core/Images/ImageView.h"
-
-#include "RenderGraph/RenderGraphTexture.h"
+#include "engine/Scene/SgImage.h"
 
 struct HwTexture;
 

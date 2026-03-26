@@ -3,6 +3,7 @@ function(yvk_setup_engine_target target_name)
     target_include_directories(${target_name} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
+        ${CMAKE_CURRENT_SOURCE_DIR}/../rendercore
         ${SHADER_DIR}
         $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/DirectXShaderCompiler/include>
     )
@@ -39,7 +40,7 @@ file(GLOB_RECURSE YVK_ENGINE_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/IO/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/IO/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/SDF/*.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/SDF/*.cpp`r`n    ${CMAKE_CURRENT_SOURCE_DIR}/../app/App/*.h`r`n    ${CMAKE_CURRENT_SOURCE_DIR}/../app/App/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/SDF/*.cpp
 )
 
 add_library(yvk_engine STATIC ${YVK_ENGINE_SOURCES})

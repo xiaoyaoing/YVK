@@ -14,12 +14,18 @@ layout (push_constant) uniform PushConstants
     uint  uFaceCount;// 36
 };
 
+ivec3 wrapCoord(ivec3 p, int resolution)
+{
+    // Keep coordinates in [0, resolution) for negative clipmap min corners.
+    return (p + ivec3(resolution) * (abs(p / resolution) + 1)) & (resolution - 1);
+}
+
 void main()
 {
     if (any(greaterThanEqual(gl_GlobalInvocationID, uClipMaxExtent)))
     return;
 
-    ivec3 pos = (ivec3(gl_GlobalInvocationID) + uRegionMinCorner) % uClipmapResolution;
+    ivec3 pos = wrapCoord(ivec3(gl_GlobalInvocationID) + uRegionMinCorner, uClipmapResolution);
     int resolutionWithBorder = uClipmapResolution;
     pos.y   += uClipLevel * resolutionWithBorder;
 

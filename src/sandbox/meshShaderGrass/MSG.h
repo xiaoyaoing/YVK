@@ -7,7 +7,7 @@
 
 #include "RenderPasses/GrassPass.h"
 
-#include <App/Application.h>
+#include <app/App/Application.h>
 
 class MeshShaderGrass : public Application {
 public:

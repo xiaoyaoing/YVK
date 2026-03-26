@@ -133,9 +133,7 @@ void main(){
 
 
         vec3 diffuse_color            = vec3(0.0);
-        vec3 specularColor            = vec3(0.0);
         vec4 base_color                = vec4(0.0, 0.0, 0.0, 1.0);
-        vec3 f0                        = vec3(0.04);
         float perceptual_roughness;
         float metallic;
 
@@ -168,32 +166,14 @@ void main(){
         vec3 normal = normalize(in_normal);
 
         vec3 light_contribution = vec3(0.0);
-        // Calculate light contribution here
-
-        vec3 view_dir = normalize(per_frame.camera_pos - world_pos);
-
-        PBRInfo pbr_info;
-        // why use abs here?
-        pbr_info.NdotV = clamp(abs(dot(normal, view_dir)), 0.001, 1.0);
-
-        pbr_info.F0 = mix(vec3(0.04), diffuse_color, metallic);
-        pbr_info.F90 = vec3(1.0);
-        pbr_info.alphaRoughness = perceptual_roughness * perceptual_roughness;
-        pbr_info.diffuseColor = diffuse_color;
+        vec3 diffuse_brdf = diffuse_color * (1.0 - metallic) / M_PI;
 
         for (uint i = 0; i < per_frame.light_count; ++i)
         {
             Light light = lights_info.lights[i];
-            vec3 light_dir = calcuate_light_dir(lights_info.lights[i], world_pos);
-            vec3 half_vector = normalize(light_dir + view_dir);
-
-            pbr_info.NdotL = clamp(dot(normal, light_dir), 0.001, 1.0);
-            pbr_info.NdotH = clamp(dot(normal, half_vector), 0.0, 1.0);
-            pbr_info.LdotH = clamp(dot(light_dir, half_vector), 0.0, 1.0);
-            pbr_info.VdotH = clamp(dot(view_dir, half_vector), 0.0, 1.0);
-
-            light_contribution +=
-            apply_light(lights_info.lights[i], world_pos, normal) * diffuse(pbr_info) * calcute_shadow(lights_info.lights[i], world_pos);
+            vec3 direct = apply_light(light, world_pos, normal);
+            vec3 shadow = calcute_shadow(light, world_pos);
+            light_contribution += direct * diffuse_brdf * shadow;
         }
 
         if (all(equal(light_contribution.xyz, vec3(0.0))))

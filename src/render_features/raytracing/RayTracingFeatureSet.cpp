@@ -31,7 +31,9 @@ void RayTracingFeatureSet::configureSceneLoading(SceneLoadingConfig& sceneLoadin
                           .bufferAddressAble       = true,
                           .bufferForAccel          = true,
                           .bufferForStorage        = true};
-    config.getSceneLoadingConfig(sceneLoadingConfig);
+    sceneLoadingConfig.sceneScale = config.getSceneScale();
+    sceneLoadingConfig.sceneRotation = config.getSceneRotation();
+    sceneLoadingConfig.sceneTranslation = config.getSceneTranslation();
 }
 
 void RayTracingFeatureSet::onSceneLoaded(Device& device, Scene& scene) {

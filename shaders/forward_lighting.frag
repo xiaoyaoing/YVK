@@ -35,6 +35,7 @@ layout(push_constant) uniform Params
     float prefilteredCubeMipLevels;
     int debugMode;
     int padding[3];
+    mat4 iblRotation;
 };
 
 layout(binding = 4, set = 0) uniform LightsInfo
@@ -108,11 +109,13 @@ vec3 getNormal(const int texture_idx)
 
 vec3 ibl_fragment_shader(const in PBRInfo pbr_info, vec3 n, vec3 reflection)
 {
+    vec3 rotatedN = normalize((iblRotation * vec4(n, 0.0)).xyz);
+    vec3 rotatedReflection = normalize((iblRotation * vec4(reflection, 0.0)).xyz);
     float lod = (pbr_info.perceptualRoughness * prefilteredCubeMipLevels);
     vec3 brdf = (texture(brdf_lut, vec2(pbr_info.NdotV, pbr_info.perceptualRoughness))).rgb;
-    vec3 diffuseLight = SRGBtoLINEAR(tonemap(texture(irradiance_map, n))).rgb;
+    vec3 diffuseLight = SRGBtoLINEAR(tonemap(texture(irradiance_map, rotatedN))).rgb;
 
-    vec3 specularLight = SRGBtoLINEAR(tonemap(textureLod(prefilter_map, reflection, lod))).rgb;
+    vec3 specularLight = SRGBtoLINEAR(tonemap(textureLod(prefilter_map, rotatedReflection, lod))).rgb;
     vec3 diffuse = diffuseLight * pbr_info.diffuseColor;
     vec3 specular = specularLight * (pbr_info.F0 * brdf.x + brdf.y);
 
@@ -139,7 +142,7 @@ vec3 calculateShading(PBRInfo pbr_info,vec3 normal,vec3 R){
 
     vec3 color = vec3(0.0);
     
-    vec3 view_dir = -normalize(per_frame.camera_pos - pbr_info.worldPos);
+    vec3 view_dir = normalize(per_frame.camera_pos - pbr_info.worldPos);
     {
      color += ibl_fragment_shader(pbr_info, normal, R);
     }
@@ -156,11 +159,11 @@ vec3 calculateShading(PBRInfo pbr_info,vec3 normal,vec3 R){
             pbr_info.LdotH = clamp(dot(light_dir, half_vector), 0.0, 1.0);
             pbr_info.VdotH = clamp(dot(view_dir, half_vector), 0.0, 1.0);
 
-            vec3 light_contribution = microfacetBRDF(pbr_info) *   apply_light(lights_info.lights[i], pbr_info.worldPos, normal);
-           // color += light_contribution;
+            vec3 light_contribution = microfacetBRDF(pbr_info) * apply_light(lights_info.lights[i], pbr_info.worldPos, normal) * calcute_shadow(lights_info.lights[i], pbr_info.worldPos);
+            color += light_contribution;
         }
     }
-    return   color * vec3(calcute_shadow(lights_info.lights[0], pbr_info.worldPos));
+    return color;
 }
 
 
@@ -230,12 +233,12 @@ void main(void)
     }
     emssion = vec4(emissionColor, 1.0);
     
-    vec3 view_dir = -normalize(per_frame.camera_pos - in_world_pos);
-    vec3 R = normalize(reflect(view_dir, normal));
+    vec3 view_dir = normalize(per_frame.camera_pos - in_world_pos);
+    vec3 R = normalize(reflect(-view_dir, normal));
     R.y = -R.y;
     
     PBRInfo pbr_info;
-    pbr_info.NdotV = clamp(abs(dot(normal, view_dir)), 0.001, 1.0);
+    pbr_info.NdotV = clamp(dot(normal, view_dir), 0.001, 1.0);
     pbr_info.F0 = mix(vec3(0.04), diffuseColor, metallic);
     pbr_info.F90 = vec3(1.0);
     pbr_info.alphaRoughness = perceptual_roughness * perceptual_roughness;

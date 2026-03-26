@@ -1,15 +1,22 @@
-add_library(framework INTERFACE)
-target_link_libraries(framework INTERFACE yvk_rendercore yvk_engine yvk_scene yvk_rhi yvk_platform)
-target_include_directories(framework INTERFACE
+set(YVK_APP_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Application.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Application.cpp
+)
+
+add_library(yvk_app STATIC ${YVK_APP_SOURCES})
+target_compile_definitions(yvk_app PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
+target_include_directories(yvk_app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/..
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi
-    ${CMAKE_CURRENT_SOURCE_DIR}/../engine
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rendercore
     ${SHADER_DIR}
     $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/DirectXShaderCompiler/include>
 )
-
-set(FRAMEWORK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE PATH "Path to the framework include directory")
+target_link_libraries(yvk_app PUBLIC
+    yvk_rendercore
+    yvk_engine
+    yvk_scene
+    yvk_rhi
+    yvk_platform
+)
 
 add_subdirectory(editor)

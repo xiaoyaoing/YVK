@@ -27,7 +27,6 @@ struct  Light
 
 vec3 apply_directional_light(Light light, vec3 normal)
 {
- //   return light.color.rgb;
     vec3 world_to_light = -light.direction.xyz;
     world_to_light      = normalize(world_to_light);
     float ndotl         = clamp(dot(normal, world_to_light), 0.0, 1.0);
@@ -40,19 +39,22 @@ vec3 apply_point_light(Light light, vec3 pos, vec3 normal)
     float dist           = length(world_to_light) * 0.005f;
     float atten          = 1.0 / (dist * dist);
     world_to_light       = normalize(world_to_light);
-    float ndotl          = clamp((dot(normal, world_to_light)), 0.0, 1.0);
+    float ndotl          = clamp(dot(normal, world_to_light), 0.0, 1.0);
     return ndotl * light.color.w * atten * light.color.rgb;
 }
 
 vec3 apply_spot_light(Light light, vec3 pos, vec3 normal)
 {
+    vec3  world_to_light   = normalize(light.position.xyz - pos);
     vec3  light_to_pixel   = normalize(pos - light.position.xyz);
     float theta            = dot(light_to_pixel, normalize(light.direction.xyz));
     float inner_cone_angle = light.info.x;
     float outer_cone_angle = light.info.y;
-    float intensity        = (theta - outer_cone_angle) / (inner_cone_angle - outer_cone_angle);
-    return light.color.w * light.color.rgb;
-    return smoothstep(0.0, 1.0, intensity) * light.color.w * light.color.rgb;
+    float cone_width       = max(inner_cone_angle - outer_cone_angle, 1e-4);
+    float intensity        = (theta - outer_cone_angle) / cone_width;
+    float coneAtten        = smoothstep(0.0, 1.0, intensity);
+    float ndotl            = clamp(dot(normal, world_to_light), 0.0, 1.0);
+    return ndotl * coneAtten * light.color.w * light.color.rgb;
 }
 
 
@@ -67,7 +69,7 @@ vec3 calcuate_light_dir(Light light, vec3 pos)
         return normalize(light.position.xyz - pos);
     }
     else if (light.info.x == Spot_LIGHT_TYPE){
-        return light.position.xyz - pos;
+        return normalize(light.position.xyz - pos);
     }
     return vec3(0);
 }

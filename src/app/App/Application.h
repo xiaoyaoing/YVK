@@ -46,7 +46,7 @@
 #endif
 
 
-class Application {
+class Application : public WindowEventHandler {
     /**
      * @brief Initializes the window for the application.
      */
@@ -67,11 +67,11 @@ public:
     virtual ~Application();
 
     virtual void prepare();
-    virtual void inputEvent(const InputEvent& inputEvent);
+    void inputEvent(const InputEvent& inputEvent) override;
 
-    void         setFocused(bool focused);
+    void         setFocused(bool focused) override;
     void         mainloop();
-    void         onResize(uint32_t width, uint32_t height);
+    void         onResize(uint32_t width, uint32_t height) override;
     void         initView();
     void         loadScene(const std::string& path);
     virtual void onSceneLoaded();

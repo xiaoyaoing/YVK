@@ -30,7 +30,30 @@ void Scene::IteratePrimitives(PrimitiveCallBack primitiveCallBack) const {
 // }
 
 void Scene::addLight(const SgLight& light) {
-    lights.emplace_back(light);
+    SgLight value = light;
+    if (value.name.empty()) {
+        switch (value.type) {
+            case LIGHT_TYPE::Directional:
+                value.name = "Directional";
+                break;
+            case LIGHT_TYPE::Point:
+                value.name = "Point";
+                break;
+            case LIGHT_TYPE::Spot:
+                value.name = "Spot";
+                break;
+            case LIGHT_TYPE::Area:
+                value.name = "Area";
+                break;
+            case LIGHT_TYPE::Sky:
+                value.name = "Sky";
+                break;
+            default:
+                value.name = "Light";
+                break;
+        }
+    }
+    lights.emplace_back(std::move(value));
 }
 void Scene::addTexture(std::unique_ptr<Texture> texture) {
     textures.push_back(std::move(texture));
@@ -38,6 +61,7 @@ void Scene::addTexture(std::unique_ptr<Texture> texture) {
 
 void Scene::addDirectionalLight(vec3 direction, vec3 color, float intensity) {
     SgLight light{};
+    light.name                      = "Directional";
     light.lightProperties.color     = color;
     light.lightProperties.intensity = intensity;
     light.lightProperties.direction = direction;
@@ -47,6 +71,7 @@ void Scene::addDirectionalLight(vec3 direction, vec3 color, float intensity) {
 
 void Scene::addDirectionalLight(vec3 direction, vec3 color, float intensity, vec3 position) {
     SgLight light{};
+    light.name                      = "Directional";
     light.lightProperties.color     = color;
     light.lightProperties.intensity = intensity;
     light.lightProperties.direction = direction;
@@ -61,6 +86,24 @@ const std::vector<SgLight>& Scene::getLights() const {
 
 std::vector<SgLight>& Scene::getLights() {
     return lights;
+}
+
+SgLight* Scene::getFirstLightByType(LIGHT_TYPE type) {
+    for (auto& light : lights) {
+        if (light.type == type) {
+            return &light;
+        }
+    }
+    return nullptr;
+}
+
+const SgLight* Scene::getFirstLightByType(LIGHT_TYPE type) const {
+    for (const auto& light : lights) {
+        if (light.type == type) {
+            return &light;
+        }
+    }
+    return nullptr;
 }
 BBox Scene::getSceneBBox() const {
     return sceneBBox;

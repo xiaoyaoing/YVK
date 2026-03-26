@@ -7,11 +7,13 @@
 #include "Common/VkCommon.h"
 #include "Core/Shader/Shader.h"
 #include "Core/Device/Device.h"
-#include "App/Application.h"
+#include "Core/RenderContext.h"
 #include "Common/ResourceCache.h"
+#include "RenderGraph/RenderGraph.h"
 #include <algorithm>
 #include "imgui.h"
 #include "imfilebrowser.h"
+#include <GLFW/glfw3.h>
 
 namespace {
 void applyEditorStyle() {

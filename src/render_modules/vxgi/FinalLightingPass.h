@@ -17,11 +17,11 @@ protected:
         float     voxel_size;                   // 20
         float     clip_map_resoultion;          // 24
         float     uTraceStartOffset{1.5f};      // 28
-        float     uIndirectDiffuseIntensity{10};// 32
+        float     uIndirectDiffuseIntensity{15};// 32
         float     uAmbientOcclusionFactor{1};   // 36
         float     uMinTraceStepFactor{1};       // 40
-        float     uIndirectSpecularIntensity{4};// 44
-        float     uOcclusionDecay{1};           // 48
+        float     uIndirectSpecularIntensity{2};// 44
+        float     uOcclusionDecay{5};           // 48
         int       uEnable32Cones{0};
         float     uDirectLighting{1};
         float     fopacityScale{1.f};

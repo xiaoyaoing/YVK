@@ -4,6 +4,7 @@
 #include "imgui.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
+#include "RenderGraph/RenderGraph.h"
 
 // struct FinalLightingParam {
 //     vec3  volume_center;			 // 12
@@ -22,7 +23,7 @@
 void FinalLightingPass::init() {
     ShaderPipelineKey shaderPaths{"vxgi/voxelConeTracing.vert", "vxgi/voxelConeTracing.frag"};
     mFinalLightingPipelineLayout = std::make_unique<PipelineLayout>(g_context->getDevice(), shaderPaths);
-    mRadianceMapSampler          = std::make_unique<Sampler>(g_context->getDevice(), VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_FILTER_LINEAR, 0.0f);
+    mRadianceMapSampler          = std::make_unique<Sampler>(g_context->getDevice(), VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 0.0f);
     g_manager->putPtr("radiance_map_sampler", mRadianceMapSampler.get());
 }
 void FinalLightingPass::render(RenderGraph& rg) {
@@ -79,7 +80,7 @@ void FinalLightingPass::updateGui() {
     ImGui::SliderFloat("Indirct specular intensity", &mVoxelParam.uIndirectSpecularIntensity, 0.0f, 10.0f);
     ImGui::SliderFloat("Opacity scale", &mVoxelParam.fopacityScale, 0.0f, 10.0f);
     ImGui::SliderFloat("trace start offset", &mVoxelParam.uTraceStartOffset, 0.0f, 10.0f);
-    ImGui::SliderFloat("max trace distance", &mVoxelParam.maxTraceDistance, 0.0f, 50.0f);
+    ImGui::SliderFloat("max trace distance", &mVoxelParam.maxTraceDistance, 0.0f, 1000.0f);
     ImGui::Checkbox("Enable 32 cones", reinterpret_cast<bool*>(&mVoxelParam.uEnable32Cones));
     constexpr const char* kRenderingModeLabels[] = {
         "Diffuse-Only", "Specular-Only", "Normal-Only", "VCT-Start-Level-Only", "DirectContribution", "IndirectDiffuse", "IndirectSpecular", "AmbientOcclsion", "CombinedGI"};

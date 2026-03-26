@@ -24,7 +24,9 @@ void RTRenderer::configureSceneLoading(SceneLoadingConfig& sceneLoadingConfig, c
                           .bufferAddressAble = true,
                           .bufferForAccel = true,
                           .bufferForStorage = true};
-    config.getSceneLoadingConfig(sceneLoadingConfig);
+    sceneLoadingConfig.sceneScale = config.getSceneScale();
+    sceneLoadingConfig.sceneRotation = config.getSceneRotation();
+    sceneLoadingConfig.sceneTranslation = config.getSceneTranslation();
 }
 
 void RTRenderer::onSceneLoaded(Device& device, Scene& scene) {
@@ -34,6 +36,8 @@ void RTRenderer::onSceneLoaded(Device& device, Scene& scene) {
 }
 
 void RTRenderer::render(RenderGraph& renderGraph, Camera& camera) {
+    RTSceneBuilder::syncLights(g_context->getDevice(), *rtSceneEntry);
+
     sceneUbo.projInverse = camera.projInverse();
     sceneUbo.viewInverse = camera.viewInverse();
     sceneUbo.view = camera.view();

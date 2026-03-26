@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Core/Vulkan.h"
-#include "RenderGraph/Enum.h"
+#include "Common/Enums.h"
 
 class ImageUtil {
 public:

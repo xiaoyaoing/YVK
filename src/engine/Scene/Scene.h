@@ -69,6 +69,8 @@ public:
     void addTexture(std::unique_ptr<Texture> texture);
     void addDirectionalLight(vec3 direction, vec3 color, float intensity);
     void addDirectionalLight(vec3 direction, vec3 color, float intensity, vec3 position);
+    SgLight* getFirstLightByType(LIGHT_TYPE type);
+    const SgLight* getFirstLightByType(LIGHT_TYPE type) const;
 
     const std::vector<SgLight>& getLights() const;
     std::vector<SgLight>& getLights();

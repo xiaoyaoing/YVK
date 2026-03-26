@@ -1,5 +1,5 @@
 #pragma once
-#include "App/Application.h"
+#include "app/App/Application.h"
 
 class TinyNanite : public Application {
     public:

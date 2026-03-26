@@ -35,7 +35,7 @@ vec3 diffuse(PBRInfo pbrInputs)
 
 vec3 FresnelSchlick(PBRInfo pbrInputs)
 {
-    return pbrInputs.F0 + (pbrInputs.F90 - pbrInputs.F0) * pow(clamp(1.0 - pbrInputs.NdotV, 0.0, 1.0), 5.0);
+    return pbrInputs.F0 + (pbrInputs.F90 - pbrInputs.F0) * pow(clamp(1.0 - pbrInputs.VdotH, 0.0, 1.0), 5.0);
 }
 
 // The following equation models the Fresnel reflectance term of the spec equation (aka F())
@@ -69,8 +69,9 @@ float microfacetDistribution(PBRInfo pbrInputs)
 
 vec3 microfacetBRDF(PBRInfo pbrInputs)
 {
-    //return diffuse(pbrInputs) * pbrInputs.NdotL;
-    
+    // NOTE:
+    // apply_light() already contains NdotL. Return BRDF terms without an extra NdotL
+    // for diffuse to avoid double-Lambert.
     vec3 F = FresnelSchlick(pbrInputs);
     float G = geometricOcclusion(pbrInputs);
     float D = microfacetDistribution(pbrInputs);
@@ -80,7 +81,33 @@ vec3 microfacetBRDF(PBRInfo pbrInputs)
     vec3 diffuseContrib = (1.0 - F) * diffuse(pbrInputs);
     vec3 specContrib = F * G * D / (4.0 *  pbrInputs.NdotV);
     //! Obtain final intensity as reflectance (BRDF) scaled by the energy of the light (cos law)
-    return diffuseContrib * pbrInputs.NdotL + specContrib;
+    return diffuseContrib + specContrib;
+}
+
+PBRInfo buildPBRInfo(vec3 normal, vec3 viewDir, vec3 diffuseColor, float metallic, float perceptualRoughness)
+{
+    PBRInfo pbrInfo;
+    pbrInfo.NdotL = 0.0;
+    pbrInfo.NdotV = clamp(dot(normal, viewDir), 0.001, 1.0);
+    pbrInfo.NdotH = 0.0;
+    pbrInfo.LdotH = 0.0;
+    pbrInfo.VdotH = 0.0;
+    pbrInfo.F0 = mix(vec3(0.04), diffuseColor, metallic);
+    pbrInfo.F90 = vec3(1.0);
+    pbrInfo.alphaRoughness = perceptualRoughness * perceptualRoughness;
+    pbrInfo.diffuseColor = diffuseColor * (1.0 - metallic) * (1.0 - 0.04);
+    pbrInfo.perceptualRoughness = perceptualRoughness;
+    pbrInfo.worldPos = vec3(0.0);
+    return pbrInfo;
+}
+
+void updatePBRAngles(inout PBRInfo pbrInfo, vec3 normal, vec3 viewDir, vec3 lightDir)
+{
+    vec3 halfVector = normalize(lightDir + viewDir);
+    pbrInfo.NdotL = clamp(dot(normal, lightDir), 0.001, 1.0);
+    pbrInfo.NdotH = clamp(dot(normal, halfVector), 0.0, 1.0);
+    pbrInfo.LdotH = clamp(dot(lightDir, halfVector), 0.0, 1.0);
+    pbrInfo.VdotH = clamp(dot(viewDir, halfVector), 0.0, 1.0);
 }
 
 #endif

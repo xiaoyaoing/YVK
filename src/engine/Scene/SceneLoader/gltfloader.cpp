@@ -405,7 +405,8 @@ void GLTFLoadingImpl::loadLights(const tinygltf::Model& model) {
             } else if (lightType == "spot") {
                 sgLight.type = LIGHT_TYPE::Spot;
             }
-            sgLight.lightProperties.direction = vec4(0.0f, 0.0f, 1.0f, 0.0f);
+            // glTF punctual lights use local -Z as forward direction.
+            sgLight.lightProperties.direction = glm::vec3(0.0f, 0.0f, -1.0f);
             this->lights.push_back(sgLight);
         }
     }
@@ -670,6 +671,14 @@ void GLTFLoadingImpl::processNode(const tinygltf::Node& node, const tinygltf::Mo
             int   light_index                            = extension->Get("light").Get<int>();
             auto& transform                              = modelTransforms[&node];
             lights[light_index].lightProperties.position = transform.getPosition();
+            if (lights[light_index].type == LIGHT_TYPE::Directional || lights[light_index].type == LIGHT_TYPE::Spot) {
+                glm::vec3 worldDir = transform.transformVectorToWorld(glm::vec3(0.0f, 0.0f, -1.0f));
+                if (glm::length(worldDir) > 1e-6f) {
+                    lights[light_index].lightProperties.direction = glm::normalize(worldDir);
+                } else {
+                    lights[light_index].lightProperties.direction = glm::vec3(0.0f, 0.0f, -1.0f);
+                }
+            }
         }
     }
 }
@@ -818,6 +827,8 @@ void GLTFLoadingImpl::loadFromFile(const std::string& path) {
     loadMaterials(*gltfModel);
     loadImages(path, gltfModel);
     loadCameras(*gltfModel);
+    loadLights(*gltfModel);
+
     const tinygltf::Scene& scene = gltfModel->scenes[gltfModel->defaultScene > -1 ? gltfModel->defaultScene : 0];
 
     if (config.bufferRate == BufferRate::PER_PRIMITIVE) {
@@ -828,7 +839,6 @@ void GLTFLoadingImpl::loadFromFile(const std::string& path) {
     } else {
         process(*gltfModel);
     }
-    loadLights(*gltfModel);
     std::vector<uint32_t>            primitiveIdxs;
     std::vector<PerPrimitiveUniform> primitiveUniforms;
     for (size_t i = 0; i < primitives.size(); i++) {

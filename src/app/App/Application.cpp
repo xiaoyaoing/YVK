@@ -840,21 +840,11 @@ void Application::handleMouseMove(float x, float y) {
     float dx      = static_cast<int32_t>(mousePos.x) - x;
     float dy      = static_cast<int32_t>(mousePos.y) - y;
     onMouseMove();
-
     if (camera->mouseButtons.right) {
         rotation.x += dy * 1.25f * rotationSpeed;
         rotation.y -= dx * 1.25f * rotationSpeed;
-        //camera->rotate(glm::vec3(dy * camera->rotationSpeed, -dx * camera->rotationSpeed, 0.0f));
         camera->pitch(math::toRadians(dy * 0.1f));
         camera->rotateY(math::toRadians(0.1f * dx));
-        viewUpdated = true;
-    }
-    if (camera->mouseButtons.left) {
-        camera->translate(glm::vec3(-0.0f, 0.0f, dy * .005f));
-        viewUpdated = true;
-    }
-    if (camera->mouseButtons.middle) {
-        camera->translate(glm::vec3(-dx * 0.01f, -dy * 0.01f, 0.0f));
         viewUpdated = true;
     }
     mousePos = glm::vec2(static_cast<float>(x), static_cast<float>(y));

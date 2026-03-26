@@ -51,6 +51,15 @@ void PbrRenderer::onActivated(EditorApplication&) {
 void PbrRenderer::onSceneLoaded(EditorApplication& editor) {
     if (editor.getScene()) {
         editor.getScene()->addDirectionalLight({0, -0.5f, -0.12f}, glm::vec3(1.0f), 1.5f, vec3(0, 50, 0));
+        if (!editor.getScene()->getFirstLightByType(LIGHT_TYPE::Sky)) {
+            SgLight sky{};
+            sky.name = "IBL";
+            sky.type = LIGHT_TYPE::Sky;
+            sky.lightProperties.intensity = 1.0f;
+            sky.lightProperties.direction = glm::vec3(0.0f);
+            sky.lightProperties.world_matrix = glm::mat4(1.0f);
+            editor.getScene()->addLight(sky);
+        }
     }
     editor.finalizeSceneLoaded();
 }

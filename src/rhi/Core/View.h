@@ -21,7 +21,7 @@ enum AlphaMode {
 class View {
 public:
     View(Device& device);
-    void  setScene(const Scene* scene);
+    void  setScene(Scene* scene);
     void  setCamera(const Camera* camera);
     View& bindViewBuffer();
     View& bindViewBuffer(const SgLight & light);
@@ -47,6 +47,8 @@ public:
     std::vector< Primitive*> getMVisiblePrimitives() const;
     void                          setMVisiblePrimitives(const std::vector< Primitive*>& mVisiblePrimitives);
     std::vector<SgLight> & getLights();
+    Scene* getScene() { return mScene; }
+    const Scene* getScene() const { return mScene; }
 
     AlphaMode getAlphaMode(const Primitive & primitive) const;
     std::vector<GltfMaterial>   GetMMaterials() const;
@@ -85,9 +87,8 @@ protected:
     std::vector< Primitive*> mVisiblePrimitives;
     std::vector<const ImageView *> mImageViews;
     std::vector<const Sampler *>  mSamplers;
-    std::vector<SgLight> mLights;
     std::vector<GltfMaterial>     mMaterials;
-    const Scene*                  mScene{nullptr};
+    Scene*                        mScene{nullptr};
     std::unique_ptr<Buffer>       mPerViewBuffer;
     PerViewUnifom                 mPerViewUniform;
     std::vector<std::unique_ptr<Buffer>>      mLightBuffer;

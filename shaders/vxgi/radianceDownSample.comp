@@ -1,8 +1,6 @@
 #version 450
 layout ( local_size_x = 8, local_size_y = 8, local_size_z = 8 ) in;
 
-layout ( constant_id = 0 ) const int BORDER_WIDTH = 1;
-
 layout (  rgba8, set = 2, binding = 2 ) uniform image3D uRadianceClipnap;
 layout ( push_constant ) uniform DownSampleDesc {
     ivec3   uPrevRegionMinCorner;   // 12
@@ -37,15 +35,13 @@ void main()
     ivec3 imageWritePos     = calculateImageCoords( curLevelPos, uClipmapResolution);
     ivec3 prevImagePosStart = calculateImageCoords(prevLevelPos, uClipmapResolution);
 
-    int resolution  = uClipmapResolution + BORDER_WIDTH * 2;
-    imageWritePos   += ivec3(BORDER_WIDTH);
+    int resolution  = uClipmapResolution;
     imageWritePos.y += resolution * uClipLevel;
 
     ivec3 imagePositions[8];
     for (int i = 0; i < 8; ++i)
     {
         imagePositions[i]   = prevImagePosStart + OFFSETS[i];
-        imagePositions[i]   += ivec3(BORDER_WIDTH);
         imagePositions[i].y += resolution * (uClipLevel - 1);
     }
 
@@ -54,22 +50,20 @@ void main()
 
     vec3 center = vec3(uPrevRegionMinCorner >> 1) + vec3(halfResolution >> 1);
     vec3 distanceToCenter = abs(vec3(curLevelPos) + 0.5 - center) - 0.5;
+    float lerpFactor = 0.0;
     float invDownSampleRegionSize = 1.0 / (uDownSampleRegionSize + 1.0);
     if (any(greaterThanEqual(distanceToCenter, vec3((halfResolution >> 1) - uDownSampleRegionSize))))
     {
-        float lerpFactor = max(distanceToCenter.x, max(distanceToCenter.y, distanceToCenter.z)) -
+        lerpFactor = max(distanceToCenter.x, max(distanceToCenter.y, distanceToCenter.z)) -
         ((halfResolution >> 1) - uDownSampleRegionSize) + 1.0;
         lerpFactor = lerpFactor * invDownSampleRegionSize;
-        for (int i = 0; i < 6; ++i)
-        {
-            ivec3 imagePos = imageWritePos + ivec3(i * resolution, 0, 0);
-            downSampleResult[i] = mix(
-            downSampleResult[i],
-            imageLoad(uRadianceClipnap, imagePos),
-            lerpFactor
-            );
-            imageStore(uRadianceClipnap, imagePos, downSampleResult[i]);
-        }
+    }
+
+    for (int i = 0; i < 6; ++i)
+    {
+        ivec3 imagePos = imageWritePos + ivec3(i * resolution, 0, 0);
+        vec4 cur = imageLoad(uRadianceClipnap, imagePos);
+        imageStore(uRadianceClipnap, imagePos, mix(downSampleResult[i], cur, lerpFactor));
     }
 
 

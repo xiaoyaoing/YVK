@@ -29,12 +29,14 @@ PathTracingConfig RTConfing::getPathTracingConfig() const {
 EIntegraotrType RTConfing::getIntegratorType() const {
     return mIntegratorType;
 }
-void RTConfing::getSceneLoadingConfig(SceneLoadingConfig& config) const {
-    {
-        config.sceneScale = GetOptional(json, "scene_scale", config.sceneScale);
-        config.sceneRotation = GetOptional(json, "scene_rotation",config.sceneRotation);
-        config.sceneTranslation = GetOptional(json, "scene_translation", config.sceneTranslation);
-    }
+glm::vec3 RTConfing::getSceneScale() const {
+    return sceneScale;
+}
+glm::quat RTConfing::getSceneRotation() const {
+    return sceneRotation;
+}
+glm::vec3 RTConfing::getSceneTranslation() const {
+    return sceneTranslation;
 }
 int RTConfing::getWindowWidth() const {
     return window_width;
@@ -80,4 +82,7 @@ void RTConfing::init() {
     {
         scenePath = json["scene_path"].get<std::string>();
     }
+    sceneScale = GetOptional(json, "scene_scale", sceneScale);
+    sceneRotation = GetOptional(json, "scene_rotation", sceneRotation);
+    sceneTranslation = GetOptional(json, "scene_translation", sceneTranslation);
 }

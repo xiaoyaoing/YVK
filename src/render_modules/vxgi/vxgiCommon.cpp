@@ -75,17 +75,40 @@ struct ViewPortMatrix {
     }
     ViewPortMatrix viewProj;
 
-    auto&           region          = getClipmapRegions()[clipmapLevel];
-    const glm::vec3 regionGlobal    = glm::vec3(region.extent) * region.voxelSize;
-    const glm::vec3 minCornerGlobal = glm::vec3(region.minCoord) * region.voxelSize;
-    const glm::vec3 eye             = minCornerGlobal + glm::vec3(0.0f, 0.0f, regionGlobal.z);
+    auto&           region     = getClipmapRegions()[clipmapLevel];
+    const glm::vec3 regionMin  = region.getMinPosWorld();
+    const glm::vec3 regionMax  = region.getMaxPosWorld();
+    const glm::vec3 regionSize = regionMax - regionMin;
+    const glm::vec3 center     = (regionMin + regionMax) * 0.5f;
+    const glm::vec3 halfExtent = regionSize * 0.5f;
+    constexpr float kEpsilon   = 1e-3f;
 
-    viewProj.uViewProj[0] = glm::ortho(-regionGlobal.z, regionGlobal.z, -regionGlobal.y, regionGlobal.y, 0.1f, regionGlobal.x) *
-                            glm::lookAt(eye, eye + glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-    viewProj.uViewProj[1] = glm::ortho(-regionGlobal.x, regionGlobal.x, -regionGlobal.z, regionGlobal.z, 0.1f, regionGlobal.y) *
-                            glm::lookAt(eye, eye + glm::vec3(0.0f, 1.0f, 0.0f), glm::vec3(0.0f, 0.0f, -1.0f));
-    viewProj.uViewProj[2] = glm::ortho(-regionGlobal.x, regionGlobal.x, -regionGlobal.y, regionGlobal.y, 0.1f, regionGlobal.z) *
-                            glm::lookAt(minCornerGlobal, minCornerGlobal + glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    // Project along +X, rasterizing YZ onto the viewport.
+    {
+        glm::vec3 dir = glm::vec3(1.0f, 0.0f, 0.0f);
+        glm::vec3 eye = center - dir * (halfExtent.x + kEpsilon);
+        glm::mat4 view = glm::lookAtLH(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 proj = glm::orthoLH_ZO(-halfExtent.z, halfExtent.z, -halfExtent.y, halfExtent.y, 0.0f, regionSize.x + 2.0f * kEpsilon);
+        viewProj.uViewProj[0] = proj * view;
+    }
+
+    // Project along +Y, rasterizing XZ onto the viewport.
+    {
+        glm::vec3 dir = glm::vec3(0.0f, 1.0f, 0.0f);
+        glm::vec3 eye = center - dir * (halfExtent.y + kEpsilon);
+        glm::mat4 view = glm::lookAtLH(eye, center, glm::vec3(0.0f, 0.0f, -1.0f));
+        glm::mat4 proj = glm::orthoLH_ZO(-halfExtent.x, halfExtent.x, -halfExtent.z, halfExtent.z, 0.0f, regionSize.y + 2.0f * kEpsilon);
+        viewProj.uViewProj[1] = proj * view;
+    }
+
+    // Project along +Z, rasterizing XY onto the viewport.
+    {
+        glm::vec3 dir = glm::vec3(0.0f, 0.0f, 1.0f);
+        glm::vec3 eye = center - dir * (halfExtent.z + kEpsilon);
+        glm::mat4 view = glm::lookAtLH(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 proj = glm::orthoLH_ZO(-halfExtent.x, halfExtent.x, -halfExtent.y, halfExtent.y, 0.0f, regionSize.z + 2.0f * kEpsilon);
+        viewProj.uViewProj[2] = proj * view;
+    }
 
     for (int i = 0; i < 3; i++) {
        // viewProj.uViewProj[i]   = proj[i] * viewProj.uViewProj[i];

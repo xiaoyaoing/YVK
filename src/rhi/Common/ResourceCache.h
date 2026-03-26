@@ -7,19 +7,19 @@
 
 #define GLM_ENABLE_EXPERIMENTAL
 
-#include "App/Application.h"
-
 #include <gtx/hash.hpp>
 
 #include <mutex>
 
 #include "Core/FrameBuffer.h"
+#include "Core/Images/Sampler.h"
 #include "Core/Pipeline.h"
 #include "Core/RenderTarget.h"
 #include "Core/ResourceCachingHelper.h"
 #include "Core/Descriptor/DescriptorLayout.h"
 #include "Core/Descriptor/DescriptorPool.h"
 #include "Core/Descriptor/DescriptorSet.h"
+#include "engine/Scene/SgImage.h"
 
 //A resource cache  system
 //Mainly from vulkan-samples

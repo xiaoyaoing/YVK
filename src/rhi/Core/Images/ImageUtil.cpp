@@ -1,7 +1,5 @@
 #include "ImageUtil.h"
 
-#include "RenderGraph/Enum.h"
-
 VkImageLayout ImageUtil::getVkImageLayout(VulkanLayout layout) {
     {
         switch (layout) {

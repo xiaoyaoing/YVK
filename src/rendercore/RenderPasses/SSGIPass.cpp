@@ -5,6 +5,7 @@
 #include "Common/ResourceCache.h"
 #include "Common/TextureHelper.h"
 #include "Core/RenderContext.h"
+#include "Core/View.h"
 #include "RenderGraph/RenderGraph.h"
 
 void SSGIPass::render(RenderGraph& rg) {

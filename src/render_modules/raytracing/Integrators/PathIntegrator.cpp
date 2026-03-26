@@ -12,6 +12,8 @@
 #define OFFSET(structure, member) ((int64_t) & ((structure*)0)->member)// 64位系统
 
 void PathIntegrator::render(RenderGraph& renderGraph) {
+    pcPath.light_num = static_cast<uint32_t>(entry_->lights.size());
+
     if (!entry_->primAreaBuffersInitialized) {
         initLightAreaDistribution(renderGraph);
     }

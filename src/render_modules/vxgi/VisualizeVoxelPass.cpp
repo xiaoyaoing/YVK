@@ -3,6 +3,7 @@
 #include "VxgiCommon.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
+#include "RenderGraph/RenderGraph.h"
 
 struct VisualizeParams {
     glm::mat4  u_viewProj;
@@ -23,7 +24,7 @@ struct VisualizeParams {
 };
 
 struct alignas(16) VisualizeFragConstant {
-    float     u_borderWidth{0.2f};
+    float     u_borderWidth{0.0f};
     float     u_alpha{1.f};
     glm::vec4 u_borderColor{glm::vec4(0.5f, 0.5f, 0.5f, 1.f)};
 };
@@ -69,12 +70,15 @@ void VisualizeVoxelPass::visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle
     params.u_regionMin           = region.minCoord;
     params.u_hasPrevClipmapLevel = prevRegion ? 1 : 0;
     if (params.u_hasPrevClipmapLevel) {
-        params.u_prevRegionMin      = region.minCoord + region.extent / 4;
-        params.u_prevRegionMax      = region.getMaxCoord() - region.extent / 4;
-        params.u_prevRegionMin      = region.minCoord / 2;
-        params.u_prevRegionMax      = region.getMaxCoord() / 2;
+        params.u_prevRegionMin      = prevRegion->minCoord;
+        params.u_prevRegionMax      = prevRegion->getMaxCoord();
         params.u_prevRegionMinWorld = prevRegion->getMinPosWorld();
         params.u_prevRegionMaxWorld = prevRegion->getMaxPosWorld();
+    } else {
+        params.u_prevRegionMin      = glm::ivec3(0);
+        params.u_prevRegionMax      = glm::ivec3(0);
+        params.u_prevRegionMinWorld = glm::vec3(0.0f);
+        params.u_prevRegionMaxWorld = glm::vec3(0.0f);
     }
     params.u_clipmapResolution  = region.extent.x;
     params.u_clipmapLevel       = clipmapLevel;

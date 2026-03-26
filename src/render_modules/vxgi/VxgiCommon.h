@@ -106,9 +106,11 @@ struct ClipmapRegion {
         param.voxelSize          = voxelSize;
         param.maxExtentWorld     = getExtentWorld().x;
         param.downsampleTransitionRegionSize = 10 * voxelSize;
+        param.prevRegionMinWorld = glm::vec3(0.0f);
+        param.prevRegionMaxWorld = glm::vec3(0.0f);
         if(prev) {
-            param.prevRegionMaxWorld = prev->getMinPosWorld();
-            param.prevRegionMinWorld = prev->getMaxPosWorld();
+            param.prevRegionMinWorld = prev->getMinPosWorld();
+            param.prevRegionMaxWorld = prev->getMaxPosWorld();
         }
         return param;
     }

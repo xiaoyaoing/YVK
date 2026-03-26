@@ -21,9 +21,6 @@ void RayTracingEditorRendererBase::onActivated(EditorApplication&) {
 }
 
 void RayTracingEditorRendererBase::onSceneLoaded(EditorApplication& editor) {
-    if (editor.getScene()) {
-        editor.getScene()->addDirectionalLight(glm::vec3(0.0, -1.0, 0.3), glm::vec3(1.0f), 1.5f);
-    }
     editor.finalizeSceneLoaded();
     renderer().onSceneLoaded(editor.getDevice(), *editor.getScene());
 }

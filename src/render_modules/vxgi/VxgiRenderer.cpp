@@ -56,9 +56,6 @@ void VxgiRenderer::onActivated(EditorApplication&) {
 }
 
 void VxgiRenderer::onSceneLoaded(EditorApplication& editor) {
-    if (editor.getScene()) {
-        editor.getScene()->addDirectionalLight(glm::vec3(0.0, -1.0, 0.3), glm::vec3(1.0f), 1.5f, vec3(0.0f, 20, -5.f));
-    }
     editor.finalizeSceneLoaded();
     g_manager->putPtr("scene", editor.getScene());
     g_manager->putPtr("view", editor.getView());
@@ -72,7 +69,9 @@ void VxgiRenderer::drawVoxelVisualization(RenderGraph& renderGraph) {
     for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
         if (mVisualizeClipRegion[i]) {
             std::string name = mVisualizeRadiance ? "radiance" : "opacity";
-            mVisualizeVoxelPass.visualize3DClipmapGS(renderGraph, renderGraph.getBlackBoard().getHandle(name), regions[i], i, i > 0 ? &regions[i - 1] : nullptr, true, 3, clear);
+            bool hasMultipleFaces = mVisualizeRadiance;
+            int numColorComponents = mVisualizeRadiance ? 3 : 1;
+            mVisualizeVoxelPass.visualize3DClipmapGS(renderGraph, renderGraph.getBlackBoard().getHandle(name), regions[i], i, i > 0 ? &regions[i - 1] : nullptr, hasMultipleFaces, numColorComponents, clear);
             clear = false;
         }
     }
