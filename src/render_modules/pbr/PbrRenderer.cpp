@@ -45,7 +45,7 @@ void PbrRenderer::initialize(EditorApplication& editor) {
 }
 
 void PbrRenderer::onActivated(EditorApplication&) {
-    g_context->setFlipViewport(true);
+    //g_context->setFlipViewport(true);
 }
 
 void PbrRenderer::onSceneLoaded(EditorApplication& editor) {

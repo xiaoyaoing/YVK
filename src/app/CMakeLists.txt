@@ -1,6 +1,7 @@
 set(YVK_APP_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Application.h
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Application.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/GuiRenderPass.cpp
 )
 
 add_library(yvk_app STATIC ${YVK_APP_SOURCES})

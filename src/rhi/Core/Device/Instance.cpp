@@ -56,7 +56,6 @@ Instance::Instance(const std::string&                           application_name
     appInfo.engineVersion      = VK_MAKE_VERSION(1, 0, 0);
     appInfo.apiVersion         = VK_API_VERSION_1_3;
 
-    //todo check extension support
     uint32_t                           extensionCount;
     std::vector<VkExtensionProperties> props;
     vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, nullptr);

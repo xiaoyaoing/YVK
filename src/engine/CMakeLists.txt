@@ -3,7 +3,6 @@ function(yvk_setup_engine_target target_name)
     target_include_directories(${target_name} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
-        ${CMAKE_CURRENT_SOURCE_DIR}/../rendercore
         ${SHADER_DIR}
         $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/DirectXShaderCompiler/include>
     )
@@ -22,12 +21,10 @@ file(GLOB_RECURSE YVK_SCENE_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Gui/InputEvent.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Gui/InputEvent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Gui/imfilebrowser.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/View.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/View.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/Transform.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/Transform.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/CameraComponent.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/CameraComponent.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Core/View.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Core/View.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Core/Transform.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Core/Transform.cpp
 )
 
 add_library(yvk_scene STATIC ${YVK_SCENE_SOURCES})
