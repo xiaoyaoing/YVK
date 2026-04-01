@@ -83,6 +83,20 @@ bool hasNaN(const vec3 v) {
     return any(isnan(v));
 }
 
+vec3 offset_ray_origin(const vec3 p, const vec3 dir) {
+    return p + dir * EPS;
+}
+
+vec3 offset_ray_origin(const vec3 p,
+                       const vec3 normal,
+                       const vec3 dir,
+                       const float normal_scale,
+                       const float dir_scale) {
+    vec3  n      = normalize(normal);
+    float n_sign = dot(n, dir) >= 0.0 ? 1.0 : -1.0;
+    return p + n * (EPS * normal_scale * n_sign) + dir * (EPS * dir_scale);
+}
+
 float dielectricReflectance(float eta, float cosThetaI, out float cosThetaT) {
     if (cosThetaI < 0.0) {
         eta       = 1.0 / eta;

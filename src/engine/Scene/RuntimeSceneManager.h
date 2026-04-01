@@ -11,5 +11,7 @@ public:
     static  void addGltfMaterialsToScene(Scene& scene, std::vector<GltfMaterial>&& materials);
     static  void addSponzaRestirLight(Scene& scene);
     static  void addSponzaRestirPointLight(Scene& scene);
+    static  void addDebugSinglePointLight(Scene& scene);
+    static  void setDebugSinglePointLightOnly(Scene& scene);
     static  void addPlane(Scene& scene);
 };

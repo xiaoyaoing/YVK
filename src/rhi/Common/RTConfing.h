@@ -24,8 +24,8 @@ struct DDGIConfig {
 };
 
 struct PathTracingConfig {
-    int  min_depth    = 1;
-    int  max_depth    = 5;
+    int  min_depth    = 0;
+    int  max_depth    = 1;
     bool sample_bsdf  = true;
     bool sample_light = true;
 };

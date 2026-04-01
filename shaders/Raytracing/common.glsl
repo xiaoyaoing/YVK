@@ -494,8 +494,8 @@ LightSample sample_li_point_light(const RTLight light, const SurfaceScatterEvent
     result.wi        = to_light / dist;
     result.p         = light.position;
     result.dist      = dist - EPS;
-    result.pdf       = max(dist * dist, 1e-6);
-    result.indensity = light.L;
+    result.pdf       = 1.0;
+    result.indensity = light.L / max(dist * dist, 1e-6);
     return result;
 }
 

@@ -3,7 +3,7 @@
     {
       "type": "path",
       "min_depth": 0,
-      "max_depth": 8
+      "max_depth": 1
     },
     {
       "type": "ddgi",

@@ -2,8 +2,10 @@
 
 #include "Core/RenderContext.h"
 #include "SceneLoader/SceneLoaderInterface.h"
+#include "Scene/Compoments/Camera.h"
 
 #include <Scene/Scene.h>
+#include <cmath>
 #include <iterator>
 
 uint32_t getIndexStride(VkIndexType indexType) {
@@ -145,52 +147,81 @@ void RuntimeSceneManager::addSponzaRestirLight(Scene& scene) {
 }
 void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
     const BBox sceneBBox = scene.getSceneBBox();
-    const glm::vec3 bmin   = sceneBBox.min();
-    const glm::vec3 bmax   = sceneBBox.max();
-    const glm::vec3 extent = sceneBBox.extent();
+    const glm::vec3 bmin = sceneBBox.min();
+    const glm::vec3 bmax = sceneBBox.max();
+    const int gridX = 10;
+    const int gridY = 10;
+    const int gridZ = 10;
 
-    const int gridX = 4;
-    const int gridZ = 4;
-    const float marginX = extent.x * 0.1f;
-    const float marginZ = extent.z * 0.1f;
-    const float yLevel  = bmin.y + extent.y * 0.75f;
-
-    const float minX = bmin.x + marginX;
-    const float maxX = bmax.x - marginX;
-    const float minZ = bmin.z + marginZ;
-    const float maxZ = bmax.z - marginZ;
+    const float minX = bmin.x;
+    const float maxX = bmax.x;
+    const float minY = bmin.y;
+    const float maxY = bmax.y;
+    const float minZ = bmin.z;
+    const float maxZ = bmax.z;
 
     const float stepX = (gridX > 1) ? (maxX - minX) / float(gridX - 1) : 0.0f;
+    const float stepY = (gridY > 1) ? (maxY - minY) / float(gridY - 1) : 0.0f;
     const float stepZ = (gridZ > 1) ? (maxZ - minZ) / float(gridZ - 1) : 0.0f;
-
     const glm::vec3 kPalette[] = {
-        glm::vec3(1.00f, 0.22f, 0.22f),// red
-        glm::vec3(1.00f, 0.55f, 0.10f),// orange
-        glm::vec3(1.00f, 0.90f, 0.20f),// yellow
-        glm::vec3(0.30f, 1.00f, 0.35f),// green
-        glm::vec3(0.25f, 0.85f, 1.00f),// cyan
-        glm::vec3(0.35f, 0.50f, 1.00f),// blue
-        glm::vec3(0.75f, 0.35f, 1.00f),// purple
-        glm::vec3(1.00f, 0.35f, 0.75f) // magenta
+        glm::vec3(1.00f, 0.25f, 0.25f),
+        glm::vec3(1.00f, 0.75f, 0.20f),
+        glm::vec3(0.35f, 1.00f, 0.35f),
+        glm::vec3(0.35f, 0.85f, 1.00f),
+        glm::vec3(0.70f, 0.45f, 1.00f)
     };
 
-    for (int i = 0; i < gridX; ++i) {
-        for (int j = 0; j < gridZ; ++j) {
-            glm::vec3 pos = glm::vec3(minX + stepX * float(i), yLevel, minZ + stepZ * float(j));
+    for (int ix = 0; ix < gridX; ++ix) {
+        for (int iy = 0; iy < gridY; ++iy) {
+            for (int iz = 0; iz < gridZ; ++iz) {
+                glm::vec3 pos = glm::vec3(
+                    minX + stepX * float(ix),
+                    minY + stepY * float(iy),
+                    minZ + stepZ * float(iz));
 
-            int       paletteIdx = (i * gridZ + j) % static_cast<int>(std::size(kPalette));
-            glm::vec3 lightColor = kPalette[paletteIdx];
-            float     strength   = 85.0f + 20.0f * ((i + j) % 2);
+                int palette_idx = (ix + iy + iz) % static_cast<int>(std::size(kPalette));
+                float strength  = (6.0f + 2.0f * float((ix + iy + iz) % 3)) * 0.1f;
 
-            LightProperties props;
-            props.color      = lightColor * strength;
-            props.intensity  = 1.f;
-            props.position   = pos;
-            props.prim_index = 0;
-            scene.addLight(SgLight{.type = LIGHT_TYPE::Point, .lightProperties = props});
+                LightProperties props;
+                props.color      = kPalette[palette_idx] * strength;
+                props.intensity  = 1.f;
+                props.position   = pos;
+                props.prim_index = 0;
+                scene.addLight(SgLight{.type = LIGHT_TYPE::Point, .lightProperties = props});
+            }
         }
     }
 }
+
+void RuntimeSceneManager::addDebugSinglePointLight(Scene& scene) {
+    auto& cameras = scene.getCameras();
+    if (cameras.empty() || !cameras[0]) {
+        LOGW("addDebugSinglePointLight skipped: scene has no valid camera.");
+        return;
+    }
+
+    const Camera& camera = *cameras[0];
+    glm::vec3     pos    = camera.getPosition() + camera.getForward() * 1.5f + camera.getUp() * 0.2f;
+
+    LightProperties props;
+    props.color      = glm::vec3(1.0f, 0.95f, 0.85f) * 200.0f;
+    props.intensity  = 1.0f;
+    props.position   = pos;
+    props.prim_index = 0;
+
+    scene.addLight(SgLight{
+        .name            = "DebugSinglePointLight",
+        .type            = LIGHT_TYPE::Point,
+        .lightProperties = props,
+    });
+}
+
+void RuntimeSceneManager::setDebugSinglePointLightOnly(Scene& scene) {
+    auto& lights = scene.getLights();
+    lights.clear();
+    addDebugSinglePointLight(scene);
+}
+
 void RuntimeSceneManager::addPlane(Scene& scene) {
     auto quad = SceneLoaderInterface::loadSpecifyTypePrimitive(g_context->getDevice(), "quad");
     quad->transform.setLocalScale(glm::vec3(10.f));

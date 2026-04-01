@@ -837,11 +837,6 @@ void Application::onResize(uint32_t width, uint32_t height) {
 
 void Application::loadScene(const std::string& path) {
     scene = SceneLoaderInterface::LoadSceneFromFile(*device, path, sceneLoadingConfig);
-    std::string lowerPath = path;
-    std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (lowerPath.find("sponza") != std::string::npos) {
-        RuntimeSceneManager::addSponzaRestirPointLight(*scene);
-    }
 }
 
 void Application::onSceneLoaded() {
@@ -850,6 +845,16 @@ void Application::onSceneLoaded() {
     }
     initView();
     Config::GetInstance().CameraFromConfig(*camera,scene->getName());
+
+    std::string lowerPath = scene->getPath().string();
+    std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (lowerPath.find("sponza") != std::string::npos) {
+        if (scene->getFirstLightByType(LIGHT_TYPE::Directional) == nullptr) {
+            scene->addDirectionalLight(glm::normalize(glm::vec3(-0.5f, -1.0f, -0.25f)), glm::vec3(1.0f), 1.0f);
+        }
+        RuntimeSceneManager::addSponzaRestirPointLight(*scene);
+    }
+
     sceneFirstLoad = false;
 
     

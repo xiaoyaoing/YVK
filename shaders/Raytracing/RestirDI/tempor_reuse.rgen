@@ -35,6 +35,9 @@ void main() {
     RestirReservoir r_curr = pass_reservoir.r[pixel_idx];
     RestirReservoir r_prev = init_restir_reservoir();
     RestirReservoir r      = init_restir_reservoir();
+    SurfaceScatterEvent prev_event = event;
+    bool selected_from_prev = false;
+    bool found_neighbor = false;
 
     if (r_curr.reservoirWeight > 0) {
         combine_reservoir(r, r_curr, event);
@@ -47,8 +50,11 @@ void main() {
             return;
         }
         ivec2 prev_screen_pos = ivec2((prev_pos.xy / prev_pos.w + 1.0) * 0.5 * vec2(gl_LaunchSizeEXT.xy));
-        bool  found_neighbor  = false;
         uint  prev_pixel_index = uint(0);
+        vec3  prev_neighbor_normal = vec3(0);
+        vec3  prev_neighbor_pos    = vec3(0);
+        uint  prev_neighbor_mat    = uint(-1);
+        vec2  prev_neighbor_uv     = vec2(0);
 
         int search_radius = int(pc_ray.temporal_search_radius);
         for (int i = 0; i < 9 && !found_neighbor; ++i) {
@@ -85,6 +91,10 @@ void main() {
             }
 
             prev_pixel_index = probe_index;
+            prev_neighbor_normal = neighbor_normal;
+            prev_neighbor_pos    = neighbor_pos;
+            prev_neighbor_mat    = neighbor_material_idx;
+            prev_neighbor_uv     = neighbor_uv;
             found_neighbor   = true;
         }
 
@@ -92,12 +102,32 @@ void main() {
             r_prev = temporal_reservoirs.r[prev_pixel_index];
             uint per_frame_sample_count = max(1u, pc_ray.per_frame_light_sample_count + pc_ray.per_frame_brdf_sample_count);
             r_prev.M                    = min(r_prev.M, float(pc_ray.max_history_length * per_frame_sample_count));
-            combine_reservoir(r, r_prev, event);
+
+            prev_event = make_surface_scatter_event(-dir, prev_neighbor_normal, prev_neighbor_pos, prev_neighbor_uv, prev_neighbor_mat);
+            float prev_target_pdf = calc_target_pdf_for_sample(r_prev.selectedSample, event);
+            if (prev_target_pdf > 0.0 && r_prev.reservoirWeight > 0.0 && r_prev.M > 0.0) {
+                selected_from_prev = stream_reservoir(r,
+                                                      r_prev.selectedSample,
+                                                      prev_target_pdf,
+                                                      r_prev.reservoirWeight * r_prev.M,
+                                                      r_prev.M);
+            }
         }
     }
 
     if (r.selectedSample.light_idx != uint(-1)) {
-        finalize_reservoir(r);
+        float pi    = r.targetPdf;
+        float piSum = r.targetPdf * max(r_curr.M, 0.0);
+
+        if (found_neighbor && r_prev.reservoirWeight > 0 && r_prev.M > 0) {
+            float prev_ps = calc_p_hat(r, prev_event);
+            if (selected_from_prev) {
+                pi = prev_ps;
+            }
+            piSum += prev_ps * max(r_prev.M, 0.0);
+        }
+
+        finalize_reservoir_with_normalization(r, pi, piSum);
     } else {
         r.reservoirWeight = 0;
     }

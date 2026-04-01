@@ -127,22 +127,24 @@ RestirReservoir init_restir_reservoir() {
     return reservoir;
 }
 
-void stream_reservoir(inout RestirReservoir reservoir,
+bool stream_reservoir(inout RestirReservoir reservoir,
                       const RestirData candidate,
                       const float target_pdf,
                       const float source_pdf_inv,
                       const float sample_count) {
     float w = target_pdf * source_pdf_inv;
     if (w <= 0 || sample_count <= 0) {
-        return;
+        return false;
     }
 
     reservoir.weightSum += w;
     reservoir.M += sample_count;
-    if (rand1(seed) < w / reservoir.weightSum) {
+    bool selected = rand1(seed) < w / reservoir.weightSum;
+    if (selected) {
         reservoir.selectedSample = candidate;
         reservoir.targetPdf      = target_pdf;
     }
+    return selected;
 }
 
 void finalize_reservoir(inout RestirReservoir reservoir) {
@@ -151,6 +153,17 @@ void finalize_reservoir(inout RestirReservoir reservoir) {
         return;
     }
     reservoir.reservoirWeight = reservoir.weightSum / (reservoir.targetPdf * reservoir.M);
+}
+
+void finalize_reservoir_with_normalization(inout RestirReservoir reservoir,
+                                           const float normalization_numerator,
+                                           const float normalization_denominator) {
+    float denom = reservoir.targetPdf * normalization_denominator;
+    if (denom <= 0 || normalization_numerator <= 0) {
+        reservoir.reservoirWeight = 0;
+        return;
+    }
+    reservoir.reservoirWeight = reservoir.weightSum * normalization_numerator / denom;
 }
 
 vec3 eval_env_restir(vec3 dir) {
@@ -237,7 +250,7 @@ vec3 restir_sample_brdf(in SurfaceScatterEvent event, const uvec4 base_seed, out
                 0,
                 0,
                 0,
-                event.p + EPS * world_wi,
+                offset_ray_origin(event.p, world_wi),
                 0.0,
                 world_wi,
                 10000.0,
@@ -491,8 +504,8 @@ LightSample sample_reservoir_di_light(const RTLight light,
             return result;
         }
         result.wi          = to_light / dist;
-        result.indensity   = light.L;
-        result.pdf         = max(dist * dist, 1e-6);
+        result.indensity   = light.L / max(dist * dist, 1e-6);
+        result.pdf         = 1.0;
         result.p           = light.position;
         result.dist        = dist - EPS;
         result.is_infinite = false;
@@ -538,6 +551,25 @@ vec3 calc_L(const RestirReservoir r, in SurfaceScatterEvent event) {
     return light_sample.indensity * bsdf / light_sample.pdf;
 }
 
+float calc_target_pdf_for_sample(const RestirData sample_data, in SurfaceScatterEvent event) {
+    uint light_idx = sample_data.light_idx;
+    if (light_idx == uint(-1) || light_idx >= pc_ray.light_num) {
+        return 0.0;
+    }
+
+    const RTLight light = lights[light_idx];
+    LightSample   light_sample =
+        sample_reservoir_di_light(light, event, sample_data.triangle_idx, sample_data.light_uv);
+
+    if (light_sample.pdf <= 0 || isBlack(light_sample.indensity)) {
+        return 0.0;
+    }
+
+    event.wi = to_local(event.frame, light_sample.wi);
+    vec3 bsdf = eval_bsdf(materials.m[event.material_idx], event);
+    return length(light_sample.indensity * bsdf / light_sample.pdf);
+}
+
 vec3 calc_L_vis(const RestirReservoir r, in SurfaceScatterEvent event) {
     uint light_idx = r.selectedSample.light_idx;
     if (light_idx == uint(-1) || light_idx >= pc_ray.light_num) {
@@ -552,9 +584,7 @@ vec3 calc_L_vis(const RestirReservoir r, in SurfaceScatterEvent event) {
     }
 
     // Bias the shadow ray origin to reduce self-intersection from GBuffer reconstruction.
-    vec3  n             = normalize(event.frame.n);
-    float n_sign        = dot(n, light_sample.wi) >= 0.0 ? 1.0 : -1.0;
-    vec3  shadow_origin = event.p + n * (EPS * 8.0 * n_sign) + light_sample.wi * (EPS * 2.0);
+    vec3 shadow_origin = offset_ray_origin(event.p, event.frame.n, light_sample.wi, 8.0, 2.0);
     float shadow_tmax   = max(light_sample.dist - EPS, 0.0);
 
     any_hit_payload.hit = 1;
@@ -581,18 +611,27 @@ vec3 calc_L_vis(const RestirReservoir r, in SurfaceScatterEvent event) {
 }
 
 float calc_p_hat(const RestirReservoir r, in SurfaceScatterEvent event) {
-    return length(calc_L(r, event));
+    return calc_target_pdf_for_sample(r.selectedSample, event);
+}
+
+bool combine_reservoir(inout RestirReservoir r1,
+                       const RestirReservoir r2,
+                       in SurfaceScatterEvent event,
+                       out float reevaluated_target_pdf) {
+    reevaluated_target_pdf = 0.0;
+    if (r2.reservoirWeight <= 0 || r2.M <= 0 || r2.selectedSample.light_idx == uint(-1)) {
+        return false;
+    }
+    reevaluated_target_pdf = calc_target_pdf_for_sample(r2.selectedSample, event);
+    if (reevaluated_target_pdf <= 0) {
+        return false;
+    }
+    return stream_reservoir(r1, r2.selectedSample, reevaluated_target_pdf, r2.reservoirWeight * r2.M, r2.M);
 }
 
 void combine_reservoir(inout RestirReservoir r1, const RestirReservoir r2, in SurfaceScatterEvent event) {
-    if (r2.reservoirWeight <= 0 || r2.M <= 0 || r2.selectedSample.light_idx == uint(-1)) {
-        return;
-    }
-    float reevaluated_target_pdf = calc_p_hat(r2, event);
-    if (reevaluated_target_pdf <= 0) {
-        return;
-    }
-    stream_reservoir(r1, r2.selectedSample, reevaluated_target_pdf, r2.reservoirWeight * r2.M, r2.M);
+    float unused_target_pdf;
+    combine_reservoir(r1, r2, event, unused_target_pdf);
 }
 
 void printf_restir_reservoir(const RestirReservoir r, in SurfaceScatterEvent event) {

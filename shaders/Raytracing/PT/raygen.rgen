@@ -142,7 +142,7 @@ void main() {
         }
 
         direction = vec4(wi_world, 0);
-        origin    = event.p + direction.xyz * EPS;
+        origin    = offset_ray_origin(event.p, direction.xyz);
         //origin = offset_ray_origin(event.p,  , direction);
     }
 
