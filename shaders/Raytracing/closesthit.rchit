@@ -25,18 +25,16 @@
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_debug_printf : require
 
-
 #include "commons.h"
 #include "util.glsl"
 
 hitAttributeEXT vec2 attribs;
 layout(location = 0) rayPayloadInEXT HitPayload payload;
 
-layout(set = 0, binding = 3, scalar)  uniform SceneDesc_ {
+layout(set = 0, binding = 3, scalar) uniform SceneDesc_ {
     SceneDesc scene_desc;
 };
 layout(set = 3, binding = 0) uniform accelerationStructureEXT tlas;
-
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer InstanceInfo {
     RTPrimitive prim_info[];
@@ -49,17 +47,14 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Mat
     RTMaterial m[];
 };
 
-
-void main()
-{
-
+void main() {
 
     // Object data
-    Materials materials = Materials(scene_desc.material_addr);
-    Indices indices = Indices(scene_desc.index_addr);
-    Vertices vertices = Vertices(scene_desc.vertex_addr);
-    Normals normals = Normals(scene_desc.normal_addr);
-    TexCoords tex_coords = TexCoords(scene_desc.uv_addr);
+    Materials    materials  = Materials(scene_desc.material_addr);
+    Indices      indices    = Indices(scene_desc.index_addr);
+    Vertices     vertices   = Vertices(scene_desc.vertex_addr);
+    Normals      normals    = Normals(scene_desc.normal_addr);
+    TexCoords    tex_coords = TexCoords(scene_desc.uv_addr);
     InstanceInfo prim_infos = InstanceInfo(scene_desc.prim_info_addr);
 
     RTPrimitive pinfo = prim_infos.prim_info[gl_InstanceCustomIndexEXT];
@@ -67,13 +62,11 @@ void main()
     // the triangle)
     uint index_offset = pinfo.index_offset + 3 * gl_PrimitiveID;
     uint vertex_offset =
-    pinfo.vertex_offset;// Vertex offset as defined in glTF
+        pinfo.vertex_offset;                   // Vertex offset as defined in glTF
     uint material_index = pinfo.material_index;// material of primitive mesh
 
-
     // Indices of the triangle
-    ivec3 ind = ivec3(indices.i[index_offset + 0], indices.i[index_offset + 1],
-    indices.i[index_offset + 2]);
+    ivec3 ind = ivec3(indices.i[index_offset + 0], indices.i[index_offset + 1], indices.i[index_offset + 2]);
 
     ind += ivec3(vertex_offset);
     // Vertex of the triangle
@@ -93,38 +86,38 @@ void main()
     //  const vec2 uv1 = tex_coords.t[ind.y];
     //  const vec2 uv2 = tex_coords.t[ind.z];
     const vec3 barycentrics =
-    vec3(1.0 - attribs.x - attribs.y, attribs.x, attribs.y);
+        vec3(1.0 - attribs.x - attribs.y, attribs.x, attribs.y);
     // Computing the coordinates of the hit position
     const vec3 pos =
-    v0 * barycentrics.x + v1 * barycentrics.y + v2 * barycentrics.z;
+        v0 * barycentrics.x + v1 * barycentrics.y + v2 * barycentrics.z;
     const vec3 world_pos = vec3(gl_ObjectToWorldEXT * vec4(pos, 1.0));
 
     //  gl_O
 
     // Computing the normal at hit position
     const vec3 nrm = normalize(n0 * barycentrics.x + n1 * barycentrics.y +
-    n2 * barycentrics.z);
+                               n2 * barycentrics.z);
     // Note that this is the transpose of the inverse of gl_ObjectToWorldEXT
     const vec3 world_nrm = normalize(vec3(nrm * gl_WorldToObjectEXT));
 
     const vec2 uv =
-    uv0 * barycentrics.x + uv1 * barycentrics.y + uv2 * barycentrics.z;
+        uv0 * barycentrics.x + uv1 * barycentrics.y + uv2 * barycentrics.z;
 
-    const vec3 e0 = v2 - v0;
-    const vec3 e1 = v1 - v0;
+    const vec3 e0  = v2 - v0;
+    const vec3 e1  = v1 - v0;
     const vec3 e0t = gl_ObjectToWorldEXT * vec4(e0, 0);
     const vec3 e1t = gl_ObjectToWorldEXT * vec4(e1, 0);
-
 
     payload.n_g = normalize(vec3(cross(e0, e1) * gl_WorldToObjectEXT));
     payload.n_s = world_nrm;
     //  payload.n_s = n_g;
-    payload.p = world_pos;
-    payload.p = world_pos;
-    payload.uv = uv;
+    payload.p            = world_pos;
+    payload.p            = world_pos;
+    payload.uv           = uv;
+    payload.bary_uv      = attribs;
     payload.material_idx = material_index;
     payload.triangle_idx = gl_PrimitiveID;
-    payload.prim_idx = gl_InstanceCustomIndexEXT;
+    payload.prim_idx     = gl_InstanceCustomIndexEXT;
 
     //    if (gl_InstanceCustomIndexEXT!= 0)
     //

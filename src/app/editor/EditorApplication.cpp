@@ -6,24 +6,24 @@
 #include "imgui.h"
 
 namespace {
-std::string getCornellBoxPath(const RTConfing& config) {
-    const std::string candidates[] = {
-        "resources/cornellBox.gltf",
-        "./resources/cornellBox.gltf",
-        FileUtils::getResourcePath("cornellBox.gltf"),
-        FileUtils::getResourcePath("/cornellBox.gltf"),
-        config.getScenePath(),
-    };
+    std::string getCornellBoxPath(const RTConfing& config) {
+        const std::string candidates[] = {
+            "resources/cornellBox.gltf",
+            "./resources/cornellBox.gltf",
+            FileUtils::getResourcePath("cornellBox.gltf"),
+            FileUtils::getResourcePath("/cornellBox.gltf"),
+            config.getScenePath(),
+        };
 
-    for (const auto& candidate : candidates) {
-        if (!candidate.empty() && FileUtils::fileExists(candidate)) {
-            return candidate;
+        for (const auto& candidate : candidates) {
+            if (!candidate.empty() && FileUtils::fileExists(candidate)) {
+                return candidate;
+            }
         }
-    }
 
-    return config.getScenePath();
-}
-} // namespace
+        return config.getScenePath();
+    }
+}// namespace
 
 EditorApplication::EditorApplication()
     : Application(
@@ -36,15 +36,15 @@ EditorApplication::EditorApplication()
     }
 }
 
-Device& EditorApplication::getDevice() { return *device; }
-RenderContext& EditorApplication::getRenderContext() { return *renderContext; }
-Scene* EditorApplication::getScene() { return scene.get(); }
-Camera& EditorApplication::getCamera() { return *camera; }
+Device&                 EditorApplication::getDevice() { return *device; }
+RenderContext&          EditorApplication::getRenderContext() { return *renderContext; }
+Scene*                  EditorApplication::getScene() { return scene.get(); }
+Camera&                 EditorApplication::getCamera() { return *camera; }
 std::shared_ptr<Camera> EditorApplication::getCameraHandle() { return camera; }
-View* EditorApplication::getView() { return view.get(); }
-Gui* EditorApplication::getGui() { return gui.get(); }
-RTConfing& EditorApplication::getConfig() { return config; }
-const RTConfing& EditorApplication::getConfig() const { return config; }
+View*                   EditorApplication::getView() { return view.get(); }
+Gui*                    EditorApplication::getGui() { return gui.get(); }
+RTConfing&              EditorApplication::getConfig() { return config; }
+const RTConfing&        EditorApplication::getConfig() const { return config; }
 
 EditorRenderer& EditorApplication::ensureRendererInitialized(int index) {
     if (!mRenderers[index]) {
@@ -74,7 +74,7 @@ void EditorApplication::initializeRendererMetadata() {
     }
 
     for (int i = 0; i < static_cast<int>(mRendererNames.size()); ++i) {
-        if (mRendererNames[i] == "pt") {
+        if (mRendererNames[i] == "restir") {
             mCurrentRendererIndex = i;
             break;
         }
@@ -82,14 +82,14 @@ void EditorApplication::initializeRendererMetadata() {
 }
 
 void EditorApplication::setupEditorSceneLoading() {
-    sceneLoadingConfig = {};
+    sceneLoadingConfig                         = {};
     sceneLoadingConfig.requiredVertexAttribute = {POSITION_ATTRIBUTE_NAME, INDEX_ATTRIBUTE_NAME, NORMAL_ATTRIBUTE_NAME, TEXCOORD_ATTRIBUTE_NAME};
-    sceneLoadingConfig.enableMergeDrawCalls = false;
-    sceneLoadingConfig.indexType = VK_INDEX_TYPE_UINT32;
-    sceneLoadingConfig.bufferAddressAble = true;
-    sceneLoadingConfig.bufferForAccel = true;
-    sceneLoadingConfig.bufferForStorage = true;
-    sceneLoadingConfig.loadLight = true;
+    sceneLoadingConfig.enableMergeDrawCalls    = false;
+    sceneLoadingConfig.indexType               = VK_INDEX_TYPE_UINT32;
+    sceneLoadingConfig.bufferAddressAble       = true;
+    sceneLoadingConfig.bufferForAccel          = true;
+    sceneLoadingConfig.bufferForStorage        = true;
+    sceneLoadingConfig.loadLight               = true;
 }
 
 std::string EditorApplication::resolveDefaultScenePath() const {
@@ -120,6 +120,15 @@ void EditorApplication::finalizeSceneLoaded() {
 
 void EditorApplication::onSceneLoaded() {
     currentRenderer().onSceneLoaded(*this);
+}
+
+void EditorApplication::onResize(uint32_t width, uint32_t height) {
+    Application::onResize(width, height);
+    for (auto& renderer : mRenderers) {
+        if (renderer) {
+            renderer->onResize(*this, width, height);
+        }
+    }
 }
 
 void EditorApplication::drawFrame(RenderGraph& renderGraph) {

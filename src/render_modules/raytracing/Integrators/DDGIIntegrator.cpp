@@ -170,7 +170,7 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                 .bindBuffer(0, *buffers->uboBuffer);
             g_context->bindShaders({kDepthUpdate})
                 .bindPushConstants(pc_ray)
-                .flushAndDispatch(context.commandBuffer, (ubo.probe_counts.x * ubo.probe_counts.y *ubo.probe_counts.z+31) /32, 1, 1);
+                .flushAndDispatch(context.commandBuffer, (ubo.probe_counts.x * ubo.probe_counts.y * ubo.probe_counts.z + 31) / 32, 1, 1);
         });
 
     if (showIndirect)
@@ -195,8 +195,8 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                 g_context->bindShaders({kSampleProbe})
                     .flushAndDispatch(context.commandBuffer, (width + 15) / 16, (height + 15) / 16, 1);
             });
-    if(relocate)
-    renderGraph.addComputePass("ddgi_relocate_probes", [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
+    if (relocate)
+        renderGraph.addComputePass("ddgi_relocate_probes", [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
                                    builder.readBuffer(renderGraph.getBlackBoard().getHandle(kProbeDataBufferName), RenderGraphBuffer::Usage::READ);
                                    builder.writeBuffer(renderGraph.getBlackBoard().getHandle(kprobeOffsetBufferName), BufferUsage::STORAGE); }, [&](RenderPassContext& context) {
                                    g_context->bindBuffer(0, *buffers->uboBuffer).bindBuffer(1, renderGraph.getBlackBoard().getBuffer(kprobeOffsetBufferName)).bindBuffer(2, renderGraph.getBlackBoard().getBuffer(kProbeDataBufferName));
@@ -246,9 +246,7 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                     .setVertexInputState({})
                     .setRasterizationState({.cullMode = VK_CULL_MODE_BACK_BIT})
                     .setDepthStencilState({.depthTestEnable = true, .depthWriteEnable = true});
-                g_context->bindBuffer(0, *buffers->uboBuffer).bindBuffer(1,*buffers->probeOffsets)
-                    .bindBuffer(2, *entry_->sceneUboBuffer)
-                    .bindImageSampler(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"), device.getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1));
+                g_context->bindBuffer(0, *buffers->uboBuffer).bindBuffer(1, *buffers->probeOffsets).bindBuffer(2, *entry_->sceneUboBuffer).bindImageSampler(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"), device.getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1));
                 uint probeCount = ubo.probe_counts.x * ubo.probe_counts.y * ubo.probe_counts.z;
                 // g_context->bindPrimitiveGeom(context.commandBuffer,*spherePrimitive).flushAndDrawIndexed(context.commandBuffer, spherePrimitive->indexCount, probeCount, 0, 0);
                 g_context->flushAndDraw(context.commandBuffer, kSphereVertexCount, probeCount, 0, 0);
@@ -267,18 +265,18 @@ void DDGIIntegrator::init() {
 
 void DDGIIntegrator::initScene(RTSceneEntry& entry) {
     Integrator::initScene(entry);
-    ubo.probe_counts           = 1.1f * (entry.scene->getSceneBBox().max() - entry.scene->getSceneBBox().min()) / config.probe_distance;
-    ubo.rays_per_probe         = config.rays_per_probe;
-    ubo.depth_sharpness        = 50.f;
-    ubo.normal_bias            = config.normal_bias;
-    pc_ray.ddgi_normal_bias    = config.normal_bias;
-    pc_ray.backface_threshold = 0.25f;
-    ubo.probe_distance         = config.probe_distance;
-    ubo.view_bias              = 0.1f;
-    ubo.backface_threshold     = 0.25f;
+    ubo.probe_counts              = 1.1f * (entry.scene->getSceneBBox().max() - entry.scene->getSceneBBox().min()) / config.probe_distance;
+    ubo.rays_per_probe            = config.rays_per_probe;
+    ubo.depth_sharpness           = 50.f;
+    ubo.normal_bias               = config.normal_bias;
+    pc_ray.ddgi_normal_bias       = config.normal_bias;
+    pc_ray.backface_threshold     = 0.25f;
+    ubo.probe_distance            = config.probe_distance;
+    ubo.view_bias                 = 0.1f;
+    ubo.backface_threshold        = 0.25f;
     pc_ray.min_frontface_distance = 0.f;
-    pc_ray.wrap_border = 1;
-    ubo.max_distance           = 1.5f * ((entry.scene->getSceneBBox().max() - entry.scene->getSceneBBox().min()) / vec3(ubo.probe_counts)).length();
+    pc_ray.wrap_border            = 1;
+    ubo.max_distance              = 1.5f * ((entry.scene->getSceneBBox().max() - entry.scene->getSceneBBox().min()) / vec3(ubo.probe_counts)).length();
 
     buffers = new DDGIBuffers();
 
@@ -366,6 +364,30 @@ void DDGIIntegrator::initScene(RTSceneEntry& entry) {
 
     LOGI("DDGI Integrator initialized");
 }
+
+void DDGIIntegrator::onResize(uint32_t newWidth, uint32_t newHeight) {
+    if (newWidth == width && newHeight == height) {
+        return;
+    }
+    Integrator::onResize(newWidth, newHeight);
+    if (!buffers) {
+        return;
+    }
+
+    buffers->gbufferBuffer = std::make_unique<Buffer>(
+        device,
+        sizeof(GBuffer) * width * height,
+        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+        VMA_MEMORY_USAGE_GPU_ONLY);
+
+    entry_->sceneDesc.gbuffer_addr = buffers->gbufferBuffer->getDeviceAddress();
+    entry_->sceneDescBuffer->uploadData(&entry_->sceneDesc, sizeof(entry_->sceneDesc));
+
+    pc_ray.size_x     = width;
+    pc_ray.size_y     = height;
+    pc_ray.first_frame = 1;
+}
+
 DDGIIntegrator::DDGIIntegrator(Device& device, DDGIConfig config) : Integrator(device) {
     this->config = config;
 }

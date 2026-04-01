@@ -25,6 +25,10 @@ void RayTracingEditorRendererBase::onSceneLoaded(EditorApplication& editor) {
     renderer().onSceneLoaded(editor.getDevice(), *editor.getScene());
 }
 
+void RayTracingEditorRendererBase::onResize(EditorApplication&, uint32_t width, uint32_t height) {
+    renderer().onResize(width, height);
+}
+
 void RayTracingEditorRendererBase::render(EditorApplication& editor, RenderGraph& renderGraph) {
     renderer().render(renderGraph, editor.getCamera());
 }

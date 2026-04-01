@@ -20,8 +20,8 @@ using uvec2 = glm::uvec2;
 #define ALIGN16
 #endif
 
-#define LIGHT_TYPE_AREA     1
-#define LIGHT_TYPE_INFINITE 2
+#define LIGHT_TYPE_AREA      1
+#define LIGHT_TYPE_INFINITE  2
 #define LIGHT_TYPE_DIRECTION 3
 
 //For code used in shader,use "_" code style
@@ -53,16 +53,16 @@ struct SceneDesc {
 };
 
 struct SceneUbo {
-    mat4 view;
-    mat4 proj;
-    mat4 viewInverse;
-    mat4 projInverse;
-    vec4 lightPos;
-    mat4 prev_view;
-    mat4 prev_proj;
+    mat4  view;
+    mat4  proj;
+    mat4  viewInverse;
+    mat4  projInverse;
+    vec4  lightPos;
+    mat4  prev_view;
+    mat4  prev_proj;
     float z_near;
     float z_far;
-    vec2 padding;
+    vec2  padding;
 };
 
 struct RTMaterial {
@@ -146,12 +146,12 @@ struct PCPath {
     uint time;
     uint first_frame;
 
-    uint ddgi_show_direct;
-    uint ddgi_show_indirect;
+    uint  ddgi_show_direct;
+    uint  ddgi_show_indirect;
     float ddgi_indirect_scale;
     float ddgi_normal_bias;
 
-    vec3 padding1;
+    vec3  padding1;
     float backface_threshold;
     float min_frontface_distance;
 };
@@ -172,9 +172,9 @@ struct GBuffer {
 #define RT_BSDF_TYPE_PLASTIC    4
 #define RT_BSDF_TYPE_PRINCIPLE  5
 
-#define RT_LIGHT_TYPE_AREA     0
-#define RT_LIGHT_TYPE_INFINITE 1
-#define RT_LIGHT_TYPE_POINT    2
+#define RT_LIGHT_TYPE_AREA        0
+#define RT_LIGHT_TYPE_INFINITE    1
+#define RT_LIGHT_TYPE_POINT       2
 #define RT_LIGHT_TYPE_DIRECTIONAL 3
 
 #define RT_BSDF_LOBE_DIFFUSE    1u

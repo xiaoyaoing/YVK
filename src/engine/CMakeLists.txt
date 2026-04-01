@@ -5,6 +5,9 @@ function(yvk_setup_engine_target target_name)
         ${CMAKE_CURRENT_SOURCE_DIR}/..
         ${SHADER_DIR}
         $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/DirectXShaderCompiler/include>
+        $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/tinyexr>
+        $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/tinyexr/deps/miniz>
+        $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/tinyexr/deps/nanozlib>
     )
 endfunction()
 

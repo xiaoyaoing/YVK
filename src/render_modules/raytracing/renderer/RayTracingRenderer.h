@@ -19,6 +19,7 @@ public:
 
     void initialize(Device& device, const RTConfing& config);
     void onSceneLoaded(Device& device, Scene& scene);
+    void onResize(uint32_t width, uint32_t height);
     void render(RenderGraph& renderGraph, Camera& camera);
     void updateGui();
     void configureSceneLoading(SceneLoadingConfig& sceneLoadingConfig, const RTConfing& config) const;

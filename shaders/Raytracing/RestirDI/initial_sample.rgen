@@ -1,0 +1,78 @@
+#version 460
+#extension GL_EXT_ray_tracing : require
+#extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_EXT_scalar_block_layout : enable
+#extension GL_GOOGLE_include_directive : enable
+#extension GL_EXT_debug_printf : enable
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_atomic_float : require
+
+#include "di_commons.h"
+#include "../common.glsl"
+#include "../bsdf.glsl"
+#include "../util.glsl"
+
+layout(location = 0) rayPayloadEXT HitPayload hitPayload;
+layout(location = 1) rayPayloadEXT AnyHitPayload any_hit_payload;
+layout(push_constant) uniform _PushConstantRay { RestirDIPC pc_ray; };
+#include "../trace_common.glsl"
+#include "restir_di.glsl"
+
+void main() {
+    pixel_idx = gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;
+    seed      = init_rng(gl_LaunchIDEXT.xy, gl_LaunchSizeEXT.xy, pc_ray.frame_num);
+
+    RestirReservoir r = init_restir_reservoir();
+
+    const vec2 pixelCenter = vec2(gl_LaunchIDEXT.xy) + vec2(0.5);
+    const vec2 inUV        = pixelCenter / vec2(gl_LaunchSizeEXT.xy);
+    vec2       d           = inUV * 2.0 - 1.0;
+
+    vec3 origin    = (scene_ubo.viewInverse * vec4(0, 0, 0, 1)).xyz;
+    vec4 target    = scene_ubo.projInverse * vec4(d.x, d.y, 1, 1);
+    vec4 direction = scene_ubo.viewInverse * vec4(normalize(target.xyz / target.w), 0);
+
+    {
+        uint  rayFlags = gl_RayFlagsOpaqueEXT;
+        uint  cullMask = 0xff;
+        float tmin     = 0.001;
+        float tmax     = 10000.0;
+        traceRayEXT(tlas, rayFlags, cullMask, 0, 0, 0, origin.xyz, tmin, direction.xyz, tmax, 0);
+    }
+
+    bool found_intersect = hitPayload.material_idx != uint(-1);
+    if (!found_intersect) {
+        store_gbuffer_invalid_current(pixel_idx);
+        pass_reservoir.r[pixel_idx]       = r;
+        return;
+    }
+    HitPayload primary_hit = hitPayload;
+
+    SurfaceScatterEvent event = make_surface_scatter_event(hitPayload, -direction.xyz);
+
+    uint            light_sample_count = max(1u, pc_ray.per_frame_light_sample_count);
+    uint            brdf_sample_count  = pc_ray.per_frame_brdf_sample_count;
+    RestirReservoir light_reservoir    = SampleLightRestirDI(event, seed, light_sample_count);
+    RestirReservoir brdf_reservoir     = SampleBRDFRestirDI(event, seed, brdf_sample_count);
+    RestirReservoir r_new           = init_restir_reservoir();
+    combine_reservoir(r_new, light_reservoir, event);
+    combine_reservoir(r_new, brdf_reservoir, event);
+
+    if (r_new.weightSum > 0) {
+        finalize_reservoir(r_new);
+        r = r_new;
+    }
+
+    pass_reservoir.r[pixel_idx] = r;
+    hitPayload = primary_hit;
+
+    GBuffer gb;
+    gb.normal       = primary_hit.n_g;
+    gb.position     = primary_hit.p;
+    gb.uv           = primary_hit.uv;
+    gb.material_idx = primary_hit.material_idx;
+    gb.pad          = vec2(0);
+    gb.pad2         = 0;
+    store_gbuffer_current(pixel_idx, gb);
+}

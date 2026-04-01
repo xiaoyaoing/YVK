@@ -9,12 +9,12 @@
 //     SimpleIntegrator(Device& device);
 // protected:
 //     PipelineLayout * layout;
-//     struct 
+//     struct
 //     {
 //         glm::mat4 viewInverse;
 //         glm::mat4 projInverse;
 //     } cameraUbo;
-//     
+//
 // };
 //
 //

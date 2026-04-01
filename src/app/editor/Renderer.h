@@ -18,6 +18,7 @@ public:
     virtual void initialize(EditorApplication& editor) = 0;
     virtual void onActivated(EditorApplication& editor) = 0;
     virtual void onSceneLoaded(EditorApplication& editor) = 0;
+    virtual void onResize(EditorApplication& editor, uint32_t width, uint32_t height) {}
     virtual void render(EditorApplication& editor, RenderGraph& renderGraph) = 0;
     virtual void updateGui(EditorApplication& editor) = 0;
 

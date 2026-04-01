@@ -11,11 +11,12 @@ public:
 
     virtual void init();
     virtual void initScene(RTSceneEntry& entry);
+    virtual void onResize(uint32_t newWidth, uint32_t newHeight);
     virtual void render(RenderGraph& renderGraph) = 0;
     virtual void updateGui();
     virtual void destroy();
     virtual void update();
-    void initLightAreaDistribution(RenderGraph& graph);
+    void         initLightAreaDistribution(RenderGraph& graph);
 
     virtual void bindRaytracingResources(CommandBuffer& commandBuffer);
     virtual void onUpdateGUI() {}
@@ -24,12 +25,12 @@ public:
     uint32_t getHeight() const { return height; }
 
 protected:
-    RTSceneEntry* entry_;
-    const Scene* mScene{nullptr};
-    PipelineLayout* computePrimAreaLayout;
+    RTSceneEntry*            entry_;
+    const Scene*             mScene{nullptr};
+    PipelineLayout*          computePrimAreaLayout;
     std::shared_ptr<SgImage> storageImage;
-    uint32_t width, height;
-    std::shared_ptr<Camera> camera{nullptr};
-    RenderContext* renderContext;
-    Device& device;
+    uint32_t                 width, height;
+    std::shared_ptr<Camera>  camera{nullptr};
+    RenderContext*           renderContext;
+    Device&                  device;
 };

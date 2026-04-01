@@ -4,6 +4,7 @@
 #include "SceneLoader/SceneLoaderInterface.h"
 
 #include <Scene/Scene.h>
+#include <iterator>
 
 uint32_t getIndexStride(VkIndexType indexType) {
     switch (indexType) {
@@ -143,17 +144,48 @@ void RuntimeSceneManager::addSponzaRestirLight(Scene& scene) {
     scene.updateSceneUniformBuffer();
 }
 void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
-    for (int i = 0; i < 4; ++i) {
-        for (int j = 0; j < 4; ++j) {
-            glm::vec3 pos = glm::vec3(-100.0f, 128.0f, -225.0f);
-            pos.x += i * 400;
-            pos.z += j * 140;
-            pos.y = 8;
+    const BBox sceneBBox = scene.getSceneBBox();
+    const glm::vec3 bmin   = sceneBBox.min();
+    const glm::vec3 bmax   = sceneBBox.max();
+    const glm::vec3 extent = sceneBBox.extent();
+
+    const int gridX = 4;
+    const int gridZ = 4;
+    const float marginX = extent.x * 0.1f;
+    const float marginZ = extent.z * 0.1f;
+    const float yLevel  = bmin.y + extent.y * 0.75f;
+
+    const float minX = bmin.x + marginX;
+    const float maxX = bmax.x - marginX;
+    const float minZ = bmin.z + marginZ;
+    const float maxZ = bmax.z - marginZ;
+
+    const float stepX = (gridX > 1) ? (maxX - minX) / float(gridX - 1) : 0.0f;
+    const float stepZ = (gridZ > 1) ? (maxZ - minZ) / float(gridZ - 1) : 0.0f;
+
+    const glm::vec3 kPalette[] = {
+        glm::vec3(1.00f, 0.22f, 0.22f),// red
+        glm::vec3(1.00f, 0.55f, 0.10f),// orange
+        glm::vec3(1.00f, 0.90f, 0.20f),// yellow
+        glm::vec3(0.30f, 1.00f, 0.35f),// green
+        glm::vec3(0.25f, 0.85f, 1.00f),// cyan
+        glm::vec3(0.35f, 0.50f, 1.00f),// blue
+        glm::vec3(0.75f, 0.35f, 1.00f),// purple
+        glm::vec3(1.00f, 0.35f, 0.75f) // magenta
+    };
+
+    for (int i = 0; i < gridX; ++i) {
+        for (int j = 0; j < gridZ; ++j) {
+            glm::vec3 pos = glm::vec3(minX + stepX * float(i), yLevel, minZ + stepZ * float(j));
+
+            int       paletteIdx = (i * gridZ + j) % static_cast<int>(std::size(kPalette));
+            glm::vec3 lightColor = kPalette[paletteIdx];
+            float     strength   = 85.0f + 20.0f * ((i + j) % 2);
 
             LightProperties props;
-            props.color      = glm::vec3(1.0f, 1.0f, 1.0f) * 100.f;
+            props.color      = lightColor * strength;
             props.intensity  = 1.f;
-            props.position   = pos / 10.f;
+            props.position   = pos;
             props.prim_index = 0;
             scene.addLight(SgLight{.type = LIGHT_TYPE::Point, .lightProperties = props});
         }

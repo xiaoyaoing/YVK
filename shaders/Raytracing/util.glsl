@@ -4,12 +4,12 @@
 #include "../common/sampling.glsl"
 #include "../common/microfacet.glsl"
 
-
-struct HitPayload{
+struct HitPayload {
     vec3 n_g;
     vec3 n_s;
     vec3 p;
     vec2 uv;
+    vec2 bary_uv;
     uint material_idx;
     uint triangle_idx;
     uint prim_idx;
@@ -19,20 +19,17 @@ struct AnyHitPayload {
     int hit;
 };
 
-struct BsdfSampleRecord{
-    vec3 f;
+struct BsdfSampleRecord {
+    vec3  f;
     float pdf;
-    uint sample_flags;
+    uint  sample_flags;
 };
 
-
-
-
-struct SurfaceScatterEvent{
-    vec3 wo;
-    vec3 wi;
-    vec3 p;
-    vec2 uv;
+struct SurfaceScatterEvent {
+    vec3  wo;
+    vec3  wi;
+    vec3  p;
+    vec2  uv;
     Frame frame;
 
     uint material_idx;
@@ -40,8 +37,7 @@ struct SurfaceScatterEvent{
     uint triangle_idx;
 };
 
-uint jenkinsHash(uint a)
-{
+uint jenkinsHash(uint a) {
     a = (a + 0x7ed55d16) + (a << 12);
     a = (a ^ 0xc761c23cu) ^ (a >> 19);
     a = (a + 0x165667b1) + (a << 5);
@@ -51,8 +47,7 @@ uint jenkinsHash(uint a)
     return a;
 }
 
-vec3 pseudocolor(uint value)
-{
+vec3 pseudocolor(uint value) {
     uint h = jenkinsHash(value);
     return (uvec3(h, h >> 8, h >> 16) & 0xffu) / 255.f;
 }
@@ -61,39 +56,32 @@ float luminance(vec3 v) {
     return 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z;
 }
 
-bool isBlack(vec3 v){
+bool isBlack(vec3 v) {
     return luminance(v) < 1e-6f;
 }
 
-
-void copy_event(in SurfaceScatterEvent src, out SurfaceScatterEvent dst){
-    dst.wo = src.wo;
-    dst.wi = src.wi;
-    dst.p = src.p;
-    dst.uv = src.uv;
-    dst.frame = src.frame;
+void copy_event(in SurfaceScatterEvent src, out SurfaceScatterEvent dst) {
+    dst.wo           = src.wo;
+    dst.wi           = src.wi;
+    dst.p            = src.p;
+    dst.uv           = src.uv;
+    dst.frame        = src.frame;
     dst.material_idx = src.material_idx;
     dst.triangle_idx = src.triangle_idx;
-    dst.prim_idx = src.prim_idx;
+    dst.prim_idx     = src.prim_idx;
 }
 
-float get_cos_theta(const vec3 v){
+float get_cos_theta(const vec3 v) {
     return v.z;
 }
-
-
-
 
 float power_heuristic(float a, float b) {
     return (a * a) / (a * a + b * b);
 }
 
-
-bool hasNaN(const vec3 v){
+bool hasNaN(const vec3 v) {
     return any(isnan(v));
 }
-
-
 
 float dielectricReflectance(float eta, float cosThetaI, out float cosThetaT) {
     if (cosThetaI < 0.0) {
@@ -133,18 +121,18 @@ float conductorReflectance(float eta, float k, float cosThetaI) {
     float a          = sqrt(max((aSqPlusBSq + innerTerm) * 0.5f, 0.0f));
 
     float Rs = ((aSqPlusBSq + cosThetaISq) - (2.0f * a * cosThetaI)) /
-    ((aSqPlusBSq + cosThetaISq) + (2.0f * a * cosThetaI));
+               ((aSqPlusBSq + cosThetaISq) + (2.0f * a * cosThetaI));
     float Rp = ((cosThetaISq * aSqPlusBSq + sinThetaIQu) - (2.0f * a * cosThetaI * sinThetaISq)) /
-    ((cosThetaISq * aSqPlusBSq + sinThetaIQu) + (2.0f * a * cosThetaI * sinThetaISq));
+               ((cosThetaISq * aSqPlusBSq + sinThetaIQu) + (2.0f * a * cosThetaI * sinThetaISq));
 
     return 0.5f * (Rs + Rs * Rp);
 }
 
 vec3 conductorReflectanceVec3(const vec3 eta, const vec3 k, float cosThetaI) {
     return vec3(
-    conductorReflectance(eta.x, k.x, cosThetaI),
-    conductorReflectance(eta.y, k.y, cosThetaI),
-    conductorReflectance(eta.z, k.z, cosThetaI));
+        conductorReflectance(eta.x, k.x, cosThetaI),
+        conductorReflectance(eta.y, k.y, cosThetaI),
+        conductorReflectance(eta.z, k.z, cosThetaI));
 }
 
 float diffuseReflectance(float eta, float sampleCount) {
@@ -159,28 +147,29 @@ float diffuseReflectance(float eta, float sampleCount) {
     return float(diffuseFresnel);
 }
 
-bool sample_microfacet_reflection(const vec3 wo, float roughness, const vec2 rand, out vec3 wi){
+bool sample_microfacet_reflection(const vec3 wo, float roughness, const vec2 rand, out vec3 wi) {
     return false;
 }
 
-HitPayload init_hit_payload(){
+HitPayload init_hit_payload() {
     HitPayload payload;
-    payload.n_g = vec3(0);
-    payload.n_s = vec3(0);
-    payload.p = vec3(0);
-    payload.uv = vec2(0);
+    payload.n_g          = vec3(0);
+    payload.n_s          = vec3(0);
+    payload.p            = vec3(0);
+    payload.uv           = vec2(0);
+    payload.bary_uv      = vec2(0);
     payload.material_idx = -1;
     payload.triangle_idx = -1;
-    payload.prim_idx = -1;
+    payload.prim_idx     = -1;
     return payload;
 }
 
-bool found_intersection(const HitPayload payload){
+bool found_intersection(const HitPayload payload) {
     return payload.material_idx != -1 && payload.prim_idx != -1;
 }
 
-bool has_nan(const vec3 v){
+bool has_nan(const vec3 v) {
     return any(isnan(v));
 }
 
-#endif 
+#endif

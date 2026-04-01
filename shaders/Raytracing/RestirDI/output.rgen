@@ -8,66 +8,126 @@
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_shader_atomic_float : require
 
-
-
 #include "di_commons.h"
 #include "../common.glsl"
-#include  "../bsdf.glsl"
+#include "../bsdf.glsl"
 #include "../util.glsl"
-
 
 layout(binding = 0, set = 2, rgba32f) uniform image2D image;
 layout(location = 0) rayPayloadEXT HitPayload hitPayload;
 layout(location = 1) rayPayloadEXT AnyHitPayload any_hit_payload;
+layout(push_constant) uniform _PushConstantRay { RestirDIPC pc_ray; };
+#include "../trace_common.glsl"
 #include "restir_di.glsl"
 
-#include "../trace_common.glsl"
+vec3 hash_color_from_id(const uint id) {
+    float x = float(id) + 1.0;
+    float r = fract(sin(x * 12.9898) * 43758.5453);
+    float g = fract(sin(x * 78.233) * 96234.3452);
+    float b = fract(sin(x * 39.425) * 12741.1234);
+    return vec3(r, g, b);
+}
 
-layout(push_constant) uniform _PushConstantRay { RestirDIPC pc_ray; };
+vec3 grayscale(const float v) {
+    return vec3(v);
+}
 
-
-void main()
-{
-    //    return ;
-    pixel_idx =  gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;
+void main() {
+    pixel_idx = gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;
+    if (pc_ray.light_num == 0) {
+        if (!(pc_ray.output_additive > 0 && pc_ray.debug_mode == 0)) {
+            imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(0, 0, 0, 1));
+        }
+        temporal_reservoirs.r[pixel_idx] = init_restir_reservoir();
+        return;
+    }
     load_gbuffer();
-    uint light_idx = spatial_reservoirs.r[pixel_idx].s.light_idx;
+    uint light_idx = spatial_reservoirs.r[pixel_idx].selectedSample.light_idx;
 
-    if (light_idx == -1 || gBuffer_material_idx == -1)
-    {
-        //   debugPrintfEXT("light_idx: %d, material_idx: %d\n", light_idx, gBuffer_material_idx);
-        imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(0, 0, 0, 1));
+    bool invalid_reservoir = spatial_reservoirs.r[pixel_idx].M == 0 || light_idx == uint(-1);
+    if (invalid_reservoir || gBuffer_material_idx == uint(-1)) {
+        if (pc_ray.debug_mode == 0 && pc_ray.output_additive == 0 && pc_ray.enable_accumulation > 0 && pc_ray.frame_num_from_view_changed > 0) {
+            float w       = 1.0 / float(pc_ray.frame_num_from_view_changed + 1);
+            vec3  old_col = imageLoad(image, ivec2(gl_LaunchIDEXT.xy)).xyz;
+            imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(mix(old_col, vec3(0), w), 1));
+        } else if (!(pc_ray.output_additive > 0 && pc_ray.debug_mode == 0)) {
+            imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(0, 0, 0, 1));
+        }
         temporal_reservoirs.r[pixel_idx] = init_restir_reservoir();
         return;
     }
 
     const vec2 pixelCenter = vec2(gl_LaunchIDEXT.xy) + vec2(0.5);
-    const vec2 inUV = pixelCenter/vec2(gl_LaunchSizeEXT.xy);
-    vec2 d = inUV * 2.0 - 1.0;
-    vec3 origin = (scene_ubo.viewInverse * vec4(0, 0, 0, 1)).xyz;
-    vec4 target = scene_ubo.projInverse * vec4(d.x, d.y, 1, 1);
-    vec4 direction = scene_ubo.viewInverse*vec4(normalize(target.xyz / target.w), 0);
-
+    const vec2 inUV        = pixelCenter / vec2(gl_LaunchSizeEXT.xy);
+    vec2       d           = inUV * 2.0 - 1.0;
+    vec3       origin      = (scene_ubo.viewInverse * vec4(0, 0, 0, 1)).xyz;
+    vec4       target      = scene_ubo.projInverse * vec4(d.x, d.y, 1, 1);
+    vec4       direction   = scene_ubo.viewInverse * vec4(normalize(target.xyz / target.w), 0);
 
     SurfaceScatterEvent event = make_surface_scatter_event(-direction.xyz, gBuffer_normal, gBuffer_position, gBuffer_uv, gBuffer_material_idx);
-    copy_event(event, g_event);
 
     RestirReservoir spatial_reservoir = spatial_reservoirs.r[pixel_idx];
 
     temporal_reservoirs.r[pixel_idx] = spatial_reservoir;
 
-    if (spatial_reservoir.W == 0){
-        imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(0, 0, 0, 1));
+    if (spatial_reservoir.reservoirWeight == 0 && pc_ray.debug_mode == 0) {
+        if (pc_ray.output_additive == 0 && pc_ray.enable_accumulation > 0 && pc_ray.frame_num_from_view_changed > 0) {
+            float w       = 1.0 / float(pc_ray.frame_num_from_view_changed + 1);
+            vec3  old_col = imageLoad(image, ivec2(gl_LaunchIDEXT.xy)).xyz;
+            imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(mix(old_col, vec3(0), w), 1));
+        } else {
+            imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(0, 0, 0, 1));
+        }
         return;
     }
 
-    vec3 color =  calc_L_vis(spatial_reservoir);
-    color *=  spatial_reservoir.W * 48;
-
-    if (color == vec3(1, 0, 0)){
-        printf_restir_reservoir(spatial_reservoir);
+    vec3 color = vec3(0);
+    switch (pc_ray.debug_mode) {
+        case 0: {
+            vec3 primary_emission = materials.m[gBuffer_material_idx].emissiveFactor;
+            color = calc_L_vis(spatial_reservoir, event);
+            color += primary_emission;
+            break;
+        }
+        case 1: {
+            color = hash_color_from_id(spatial_reservoir.selectedSample.light_idx);
+            break;
+        }
+        case 2: {
+            color = grayscale(spatial_reservoir.reservoirWeight * pc_ray.debug_scale);
+            break;
+        }
+        case 3: {
+            uint  sample_count = max(1u, pc_ray.per_frame_light_sample_count + pc_ray.per_frame_brdf_sample_count);
+            float denom        = float(max(1u, pc_ray.max_history_length * sample_count * max(1u, pc_ray.spatial_sample_count + 1u)));
+            color              = grayscale((spatial_reservoir.M / denom) * pc_ray.debug_scale);
+            break;
+        }
+        case 4: {
+            float p_hat = calc_p_hat(spatial_reservoir, event);
+            color       = grayscale(p_hat * pc_ray.debug_scale);
+            break;
+        }
+        case 5: {
+            color = grayscale(spatial_reservoir.weightSum * pc_ray.debug_scale);
+            break;
+        }
+        default: {
+            color = vec3(1, 0, 1);
+            break;
+        }
     }
 
-    imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(color, 1.f));
+    vec3 out_color = color;
+    if (pc_ray.output_additive > 0 && pc_ray.debug_mode == 0) {
+        out_color += imageLoad(image, ivec2(gl_LaunchIDEXT.xy)).xyz;
+    }
 
+    if (pc_ray.debug_mode == 0 && pc_ray.output_additive == 0 && pc_ray.enable_accumulation > 0 && pc_ray.frame_num_from_view_changed > 0) {
+        float w       = 1.0 / float(pc_ray.frame_num_from_view_changed + 1);
+        vec3  old_col = imageLoad(image, ivec2(gl_LaunchIDEXT.xy)).xyz;
+        out_color     = mix(old_col, out_color, w);
+    }
+
+    imageStore(image, ivec2(gl_LaunchIDEXT.xy), vec4(out_color, 1.f));
 }

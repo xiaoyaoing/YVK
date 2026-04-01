@@ -9,12 +9,10 @@
 
 #include <variant>
 
-class IBLRenderer{};
-class RayTracerRenderer{};
-class DeferredRenderer{};
-class DDGIRenderer{};
-
-
+class IBLRenderer {};
+class RayTracerRenderer {};
+class DeferredRenderer {};
+class DDGIRenderer {};
 
 using Renderer = std::variant<IBLRenderer, RayTracerRenderer, DeferredRenderer, DDGIRenderer>;
 
@@ -24,26 +22,27 @@ class DDGIIntegrator : public Integrator {
 public:
     void init() override;
     void initScene(RTSceneEntry& entry) override;
-    DDGIIntegrator(Device& device,DDGIConfig config);
+    void onResize(uint32_t newWidth, uint32_t newHeight) override;
+    DDGIIntegrator(Device& device, DDGIConfig config);
     void onUpdateGUI() override;
 
 protected:
     DDGIConfig config;
     struct DDGIBuffers;
-    DDGIBuffers * buffers{nullptr};
-    DDGIUbo ubo;
-    PCPath pc_ray;
-    uint ping = 0;
-    uint pong = 0;
-    std::unique_ptr<GBufferPass> gbufferPass;
+    DDGIBuffers*                   buffers{nullptr};
+    DDGIUbo                        ubo;
+    PCPath                         pc_ray;
+    uint                           ping = 0;
+    uint                           pong = 0;
+    std::unique_ptr<GBufferPass>   gbufferPass;
     std::unique_ptr<ShadowMapPass> shadowMapPass;
-    bool debugDDGI = true;
-    bool showIndirect = true;
-    bool relocate = false;
-    bool showDirect = false;
-    uint frameCount = 0;
-    std::unique_ptr<Primitive> spherePrimitive;
-    bool useRTGBuffer = true;
+    bool                           debugDDGI    = true;
+    bool                           showIndirect = true;
+    bool                           relocate     = false;
+    bool                           showDirect   = false;
+    uint                           frameCount   = 0;
+    std::unique_ptr<Primitive>     spherePrimitive;
+    bool                           useRTGBuffer = true;
     // class Impl;
     // Impl* impl;
 };

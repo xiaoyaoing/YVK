@@ -89,6 +89,7 @@ static RTLight toRTLightRuntime(Device& device, RTSceneEntry& entry, const SgLig
 }
 
 static void rebuildRuntimeLights(Device& device, RTSceneEntry& entry) {
+    static bool s_logged_emissive_once = false;
     if (!entry.scene) {
         return;
     }
@@ -99,6 +100,7 @@ static void rebuildRuntimeLights(Device& device, RTSceneEntry& entry) {
         rtSceneLights.clear();
     }
 
+    uint32_t emissivePrimitiveCount = 0;
     for (size_t i = 0; i < entry.primitives.size(); ++i) {
         auto& primitive = entry.primitives[i];
         if (primitive.light_index >= rtSceneLights.size()) {
@@ -107,6 +109,17 @@ static void rebuildRuntimeLights(Device& device, RTSceneEntry& entry) {
 
         if (primitive.material_index < entry.materials.size() &&
             entry.materials[primitive.material_index].emissiveFactor != vec3(0.0f)) {
+            if (!s_logged_emissive_once) {
+                const vec3 emissive = entry.materials[primitive.material_index].emissiveFactor;
+                LOGI("RT emissive material found: prim_idx={}, material_idx={}, emissive=({}, {}, {})",
+                     i,
+                     primitive.material_index,
+                     emissive.x,
+                     emissive.y,
+                     emissive.z);
+            }
+            emissivePrimitiveCount++;
+
             SgLight areaLight{};
             areaLight.type = LIGHT_TYPE::Area;
             areaLight.name = "Emissive Area";
@@ -115,6 +128,15 @@ static void rebuildRuntimeLights(Device& device, RTSceneEntry& entry) {
             primitive.light_index = static_cast<uint32_t>(rtSceneLights.size());
             rtSceneLights.emplace_back(areaLight);
         }
+    }
+
+    if (!s_logged_emissive_once) {
+        if (emissivePrimitiveCount == 0) {
+            LOGI("RT emissive material check: no emissive materials found in primitives.");
+        } else {
+            LOGI("RT emissive material check: {} emissive primitive(s) found.", emissivePrimitiveCount);
+        }
+        s_logged_emissive_once = true;
     }
 
     if (rtSceneLights.empty()) {

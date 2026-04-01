@@ -8,6 +8,7 @@ public:
     void initialize(EditorApplication& editor) override;
     void onActivated(EditorApplication& editor) override;
     void onSceneLoaded(EditorApplication& editor) override;
+    void onResize(EditorApplication& editor, uint32_t width, uint32_t height) override;
     void render(EditorApplication& editor, RenderGraph& renderGraph) override;
     void updateGui(EditorApplication& editor) override;
     std::string getHdrImageToSave() const override;

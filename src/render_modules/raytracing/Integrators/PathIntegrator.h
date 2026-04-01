@@ -8,10 +8,10 @@
 class PathIntegrator : public Integrator {
 public:
     void render(RenderGraph& renderGraph) override;
-    void initScene(RTSceneEntry & entry) override;
+    void initScene(RTSceneEntry& entry) override;
     void onUpdateGUI() override;
 
-    PathIntegrator(Device& device,PathTracingConfig config);
+    PathIntegrator(Device& device, PathTracingConfig config);
 
     // ~PathIntegrator();
 protected:

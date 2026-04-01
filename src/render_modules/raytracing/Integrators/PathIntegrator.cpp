@@ -9,7 +9,7 @@
 
 #include <numeric>
 
-#define OFFSET(structure, member) ((int64_t) & ((structure*)0)->member)// 64位系统
+#define OFFSET(structure, member) ((int64_t)&((structure*)0)->member)// 64位系统
 
 void PathIntegrator::render(RenderGraph& renderGraph) {
     pcPath.light_num = static_cast<uint32_t>(entry_->lights.size());
@@ -84,7 +84,7 @@ void PathIntegrator::onUpdateGUI() {
     ImGui::Checkbox("Visual Material Type", reinterpret_cast<bool*>(&pcPath.visual_material_type));
     ImGui::Checkbox("Visual Albedo", reinterpret_cast<bool*>(&pcPath.visual_albedo));
 }
-PathIntegrator::PathIntegrator(Device& device, PathTracingConfig config):Integrator(device) {
+PathIntegrator::PathIntegrator(Device& device, PathTracingConfig config) : Integrator(device) {
     layout = std::make_unique<PipelineLayout>(device, ShaderPipelineKey{
                                                           "Raytracing/PT/raygen.rgen",
                                                           "Raytracing/PT/miss.rmiss",
@@ -100,7 +100,4 @@ PathIntegrator::PathIntegrator(Device& device, PathTracingConfig config):Integra
     pcPath.enable_accumulation = true;
     pcPath.max_depth           = config.max_depth;
     pcPath.min_depth           = config.min_depth;
-
-    
 }
-

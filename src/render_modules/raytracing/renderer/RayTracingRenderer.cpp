@@ -35,7 +35,19 @@ void RTRenderer::onSceneLoaded(Device& device, Scene& scene) {
     integrator->init();
 }
 
+void RTRenderer::onResize(uint32_t width, uint32_t height) {
+    if (!integrator) {
+        return;
+    }
+    integrator->onResize(width, height);
+}
+
 void RTRenderer::render(RenderGraph& renderGraph, Camera& camera) {
+    VkExtent2D extent = g_context->getViewPortExtent();
+    if (integrator && (integrator->getWidth() != extent.width || integrator->getHeight() != extent.height)) {
+        integrator->onResize(extent.width, extent.height);
+    }
+
     RTSceneBuilder::syncLights(g_context->getDevice(), *rtSceneEntry);
 
     sceneUbo.projInverse = camera.projInverse();

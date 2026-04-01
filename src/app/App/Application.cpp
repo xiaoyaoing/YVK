@@ -23,6 +23,7 @@
 #include "Scene/SceneLoader/ObjLoader.hpp"
 #include "Scene/SceneLoader/SceneLoaderInterface.h"
 #include "Scene/SceneLoader/gltfloader.h"
+#include "Scene/RuntimeSceneManager.h"
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/stdout_color_sinks.h"
 #include <imgui.h>
@@ -30,6 +31,7 @@
 #include "Core/SwapChain.h"
 #include <volk.h>
 #include <algorithm>
+#include <cctype>
 
 namespace {
 ImGuiID getEditorDockspaceId() {
@@ -628,19 +630,18 @@ void Application::setFocused(bool focused) {
 // }
 
 void Application::inputEvent(const InputEvent& inputEvent) {
+    const auto source = inputEvent.getSource();
+
     if (gui) {
         const bool capturedByGui = gui->inputEvent(inputEvent);
         if (capturedByGui) {
-            const auto source = inputEvent.getSource();
             const bool pointerEvent = source == EventSource::Mouse || source == EventSource::TouchScreen;
-            const bool allowViewportInput = mViewportHovered || mViewportFocused;
+            const bool allowViewportInput = mViewportHovered;
             if (!(pointerEvent && allowViewportInput)) {
                 return;
             }
         }
     }
-
-    auto source = inputEvent.getSource();
     if (source == EventSource::KeyBoard) {
         const auto& keyEvent = static_cast<const KeyInputEvent&>(inputEvent);
         auto        action   = keyEvent.getAction();
@@ -715,6 +716,25 @@ void Application::inputEvent(const InputEvent& inputEvent) {
     }
     if (source == EventSource::Mouse) {
         const auto& mouseEvent = static_cast<const MouseButtonInputEvent&>(inputEvent);
+        if (!mViewportHovered) {
+            if (mouseEvent.getAction() == MouseAction::Up) {
+                switch (mouseEvent.getButton()) {
+                    case MouseButton::Left:
+                        camera->mouseButtons.left = false;
+                        break;
+                    case MouseButton::Right:
+                        camera->mouseButtons.right = false;
+                        break;
+                    case MouseButton::Middle:
+                        camera->mouseButtons.middle = false;
+                        break;
+                    default:
+                        break;
+                }
+            }
+            return;
+        }
+
         handleMouseMove(mouseEvent.getPosX(), mouseEvent.getPosY());
         auto action = mouseEvent.getAction();
         auto button = mouseEvent.getButton();
@@ -756,6 +776,12 @@ void Application::inputEvent(const InputEvent& inputEvent) {
         }
     } else if (source == EventSource::TouchScreen) {
         const auto& touchEvent = static_cast<const TouchInputEvent&>(inputEvent);
+        if (!mViewportHovered) {
+            if (touchEvent.getAction() == TouchAction::Up) {
+                camera->mouseButtons.left = false;
+            }
+            return;
+        }
 
         if (touchEvent.getAction() == TouchAction::Down) {
             //   touchDown = true;
@@ -804,11 +830,18 @@ void Application::inputEvent(const InputEvent& inputEvent) {
 void Application::onResize(uint32_t width, uint32_t height) {
     this->mWidth  = width;
     this->mHeight = height;
+    if (camera) {
+        camera->resize(static_cast<float>(width), static_cast<float>(height));
+    }
 }
 
 void Application::loadScene(const std::string& path) {
     scene = SceneLoaderInterface::LoadSceneFromFile(*device, path, sceneLoadingConfig);
-    //RuntimeSceneManager::addSponzaRestirLight(*scene);
+    std::string lowerPath = path;
+    std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (lowerPath.find("sponza") != std::string::npos) {
+        RuntimeSceneManager::addSponzaRestirPointLight(*scene);
+    }
 }
 
 void Application::onSceneLoaded() {

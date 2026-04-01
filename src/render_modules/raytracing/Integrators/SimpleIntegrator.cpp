@@ -12,7 +12,7 @@
 //         settings.pipelineLayout = layout;
 //         settings.rTPipelineSettings.dims = {width,height,1};
 //         settings.rTPipelineSettings.maxDepth = 5;
-//         
+//
 //         auto output = renderGraph.createTexture("RT output",{width,height,TextureUsage::STORAGE | TextureUsage::TRANSFER_SRC});
 //         builder.writeTexture(output,TextureUsage::STORAGE);
 //         renderGraph.getBlackBoard().put("RT",output); }, [&](RenderPassContext& context) {

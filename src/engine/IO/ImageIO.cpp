@@ -13,6 +13,9 @@
 #define TINYDDSLOADER_IMPLEMENTATION
 #include "tinyddsloader.h"
 
+#define TINYEXR_USE_MINIZ 0
+#define TINYEXR_USE_NANOZLIB 1
+#define TINYEXR_IMPLEMENTATION
 #include <ext/tinyexr/tinyexr.h>
 
 namespace tinyddsloader {
@@ -212,11 +215,11 @@ void ImageIO::saveImage(const std::string& path, std::shared_ptr<std::vector<uin
 
     ctpl::thread_pool pool(1);
 
-    std::future<void> future = pool.push([path, ldr, hdr, width, height, data](int id) {
+    std::future<void> future = pool.push([path, ldr, hdr, width, height, channels, data](int id) {
         if (ldr)
-            ImageIO::saveLdr(path, data->data(), width, height, 4);
+            ImageIO::saveLdr(path, data->data(), width, height, channels);
         if (hdr)
-            ImageIO::saveHdr(path, data->data(), width, height, 4);
+            ImageIO::saveHdr(path, data->data(), width, height, channels);
     });
 }
 void ImageIO::saveLdr(const std::string& path, void* data, int width, int height, int channels) {
@@ -232,5 +235,22 @@ void ImageIO::saveLdr(const std::string& path, void* data, int width, int height
 }
 
 void ImageIO::saveHdr(const std::string& path, void* data, int width, int height, int channels) {
-   
+    if (!data || width <= 0 || height <= 0 || channels <= 0) {
+        LOGE("saveHdr invalid input");
+        return;
+    }
+
+    auto path_not_overwrite = FileUtils::getFilePath(path, "exr", false);
+    const float* float_data = reinterpret_cast<const float*>(data);
+    const char* err         = nullptr;
+    int ret                 = SaveEXR(float_data, width, height, channels, 0, path_not_overwrite.c_str(), &err);
+    if (ret != TINYEXR_SUCCESS) {
+        LOGE("Failed to save EXR {}: {}", path_not_overwrite, err ? err : "unknown");
+        if (err) {
+            FreeEXRErrorMessage(err);
+        }
+        return;
+    }
+
+    LOGI("Saving EXR to {}", path_not_overwrite.c_str());
 }

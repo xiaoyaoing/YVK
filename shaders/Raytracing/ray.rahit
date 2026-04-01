@@ -9,12 +9,11 @@
 
 #include "util.glsl"
 
-
 hitAttributeEXT vec2 attribs;
 
 layout(set = 3, binding = 0) uniform accelerationStructureEXT tlas;
 layout(location = 1) rayPayloadInEXT AnyHitPayload payload;
 #extension GL_EXT_debug_printf : enable
-void main() { 
-    terminateRayEXT; 
+void main() {
+    terminateRayEXT;
 }

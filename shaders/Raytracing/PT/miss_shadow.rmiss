@@ -7,8 +7,7 @@
 #include "../util.glsl"
 layout(location = 1) rayPayloadInEXT AnyHitPayload payload;
 
-void main()
-{
+void main() {
     payload.hit = 0;
     //  debugPrintfEXT("AnyHit\n");
 }

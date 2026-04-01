@@ -7,7 +7,6 @@
 #include "../util.glsl"
 layout(location = 0) rayPayloadInEXT HitPayload payload;
 
-void main()
-{
-   payload.material_idx = -1;
+void main() {
+    payload.material_idx = -1;
 }
