@@ -167,13 +167,51 @@ void finalize_reservoir_with_normalization(inout RestirReservoir reservoir,
 }
 
 vec3 eval_env_restir(vec3 dir) {
-    dir = normalize(dir);
-    if (scene_desc.envmap_idx == uint(-1)) {
-        return vec3(0);
+    return eval_environment_light(dir);
+}
+
+LightSample sample_reservoir_di_light(const RTLight light,
+                                      const SurfaceScatterEvent event,
+                                      const uint triangle_idx,
+                                      const vec2 light_uv);
+
+bool build_reservoir_light_sample(const RestirData sample_data, in SurfaceScatterEvent event, out LightSample light_sample) {
+    uint light_idx = sample_data.light_idx;
+    if (light_idx == uint(-1) || light_idx >= pc_ray.light_num) {
+        return false;
     }
-    mat4 m      = transpose(lights[scene_desc.envmap_idx].world_matrix);
-    vec2 dir_uv = envdir_to_uv(m, dir);
-    return texture(scene_textures[lights[scene_desc.envmap_idx].light_texture_id], dir_uv).xyz;
+    const RTLight light = lights[light_idx];
+    light_sample =
+        sample_reservoir_di_light(light, event, sample_data.triangle_idx, sample_data.light_uv);
+    return light_sample.pdf > 0 && !isBlack(light_sample.indensity);
+}
+
+vec3 eval_light_sample_unshadowed(inout SurfaceScatterEvent event, const LightSample light_sample) {
+    return eval_unshadowed_light_sample_contrib(event, light_sample);
+}
+
+bool test_light_sample_visibility(in SurfaceScatterEvent event, const LightSample light_sample) {
+    if (light_sample.pdf <= 0 || isBlack(light_sample.indensity)) {
+        return false;
+    }
+
+    vec3  shadow_origin = offset_ray_origin(event.p, event.frame.n, light_sample.wi, 8.0, 2.0);
+    float shadow_tmax   = max(light_sample.dist - EPS, 0.0);
+
+    any_hit_payload.hit = 1;
+    traceRayEXT(tlas,
+                gl_RayFlagsTerminateOnFirstHitEXT |
+                    gl_RayFlagsSkipClosestHitShaderEXT,
+                0xFF,
+                1,
+                0,
+                1,
+                shadow_origin,
+                0.0,
+                light_sample.wi,
+                shadow_tmax,
+                1);
+    return any_hit_payload.hit == 0;
 }
 
 vec3 restir_sample_light(inout SurfaceScatterEvent event,
@@ -211,14 +249,7 @@ vec3 restir_sample_light(inout SurfaceScatterEvent event,
         light_uv = vec2(1.0 - su, light_sample_rand.z * su);
     }
 
-    uint material_idx = event.material_idx;
-    event.wi          = to_local(event.frame, light_sample.wi);
-
-    vec3 bsdf = eval_bsdf(materials.m[material_idx], event);
-
-    if (light_sample.pdf > 0) {
-        result = light_sample.indensity * bsdf / light_sample.pdf;
-    }
+    result = eval_light_sample_unshadowed(event, light_sample);
     //result = vec3(1, 0, 0);
     light_sample.pdf /= light_num;
 
@@ -326,143 +357,12 @@ RestirReservoir SampleBRDFRestirDI(in SurfaceScatterEvent event, inout uvec4 rng
     return reservoir;
 }
 
-vec3 restir_sample_light(inout SurfaceScatterEvent event, const vec4 rand, const uint light_num) {
-    vec3 result = vec3(0);
-    if (light_num == 0) {
-        return result;
-    }
-
-    float light_choose_rand = rand.x;
-
-    uint light_idx = min(uint(light_choose_rand * light_num), light_num - 1);
-
-    vec3 light_sample_rand = rand.yzw;
-
-    const RTLight light = lights[light_idx];
-
-    LightSample light_sample = sample_li(light, event, light_sample_rand);
-
-    uint material_idx = event.material_idx;
-    event.wi          = to_local(event.frame, light_sample.wi);
-
-    vec3 bsdf = eval_bsdf(materials.m[material_idx], event);
-
-    if (light_sample.pdf > 0) {
-        result = light_sample.indensity * bsdf / light_sample.pdf;
-    }
-    return result;
-}
-
-vec3 restir_sample_light_with_vis(inout SurfaceScatterEvent event, const vec4 rand, const uint light_num) {
-    vec3 result = vec3(0);
-    if (light_num == 0) {
-        return result;
-    }
-
-    float light_choose_rand = rand.x;
-
-    uint light_idx = min(uint(light_choose_rand * light_num), light_num - 1);
-
-    vec3 light_sample_rand = rand.yzw;
-
-    const RTLight light = lights[light_idx];
-
-    LightSample light_sample = sample_li(light, event, light_sample_rand);
-
-    if (light_sample.pdf == 0 || isBlack(light_sample.indensity)) {
-        return vec3(0);
-    }
-
-    bool visible = true;
-    if (light_sample.pdf > 0) {
-        traceRayEXT(tlas,
-                    gl_RayFlagsTerminateOnFirstHitEXT |
-                        gl_RayFlagsSkipClosestHitShaderEXT,
-                    0xFF,
-                    1,
-                    0,
-                    1,
-                    event.p,
-                    EPS,
-                    light_sample.wi,
-                    light_sample.dist - EPS,
-                    1);
-        visible = any_hit_payload.hit == 0;
-    }
-    if (!visible) {
-        return vec3(0);
-    }
-
-    uint material_idx = event.material_idx;
-    event.wi          = to_local(event.frame, light_sample.wi);
-
-    vec3 bsdf = eval_bsdf(materials.m[material_idx], event);
-
-    if (light_sample.pdf > 0) {
-        result = light_sample.indensity * bsdf / light_sample.pdf;
-    }
-    return result;
-}
-
 LightSample sample_reservoir_di_light(const RTLight light,
                                       const SurfaceScatterEvent event,
                                       const uint triangle_idx,
                                       const vec2 light_uv) {
     if (light.light_type == RT_LIGHT_TYPE_AREA && triangle_idx != uint(-1)) {
-        LightSample result;
-        result.indensity = light.L;
-
-        RTPrimitive mesh_info    = prim_infos.p[light.prim_idx];
-        uint        index_offset = mesh_info.index_offset + triangle_idx * 3;
-        ivec3       ind          = ivec3(indices.i[index_offset + 0], indices.i[index_offset + 1], indices.i[index_offset + 2]) + ivec3(mesh_info.vertex_offset);
-
-        vec3 p0 = (light.world_matrix * vec4(vertices.v[ind.x], 1.0)).xyz;
-        vec3 p1 = (light.world_matrix * vec4(vertices.v[ind.y], 1.0)).xyz;
-        vec3 p2 = (light.world_matrix * vec4(vertices.v[ind.z], 1.0)).xyz;
-
-        vec4 n0 = vec4(normals.n[ind.x], 1.0);
-        vec4 n1 = vec4(normals.n[ind.y], 1.0);
-        vec4 n2 = vec4(normals.n[ind.z], 1.0);
-
-        vec3 bary = vec3(1.0 - light_uv.x - light_uv.y, light_uv.x, light_uv.y);
-        vec3 pos  = p0 * bary.x + p1 * bary.y + p2 * bary.z;
-
-        mat4 inv_tr_mat = transpose(inverse(light.world_matrix));
-        vec3 nrm        = normalize(vec3(inv_tr_mat * normalize(n0 * bary.x + n1 * bary.y + n2 * bary.z)));
-
-        vec3  wi   = pos - event.p;
-        float dist = length(wi);
-        if (dist <= EPS) {
-            result.wi        = vec3(0);
-            result.n         = nrm;
-            result.p         = pos;
-            result.dist      = 0;
-            result.pdf       = 0;
-            result.indensity = vec3(0);
-            return result;
-        }
-        wi /= dist;
-        dist -= EPS;
-
-        float cos_theta_light = dot(nrm, -wi);
-        if (cos_theta_light <= 1e-4) {
-            result.wi        = wi;
-            result.n         = nrm;
-            result.p         = pos;
-            result.dist      = dist;
-            result.pdf       = 0;
-            result.indensity = vec3(0);
-            return result;
-        }
-
-        float area_pdf = 2.0 / length(cross(p1 - p0, p2 - p0));
-        result.wi           = wi;
-        result.n            = nrm;
-        result.p            = pos;
-        result.dist         = dist;
-        result.pdf          = area_pdf * dist * dist / abs(cos_theta_light);
-        result.triangle_idx = triangle_idx;
-        return result;
+        return sample_li_area_light_with_uv(light, event, triangle_idx, light_uv);
     }
 
     LightSample result;
@@ -533,81 +433,30 @@ vec3 calc_primary_hit_emission(const vec3 ray_dir) {
 }
 
 vec3 calc_L(const RestirReservoir r, in SurfaceScatterEvent event) {
-    uint light_idx = r.selectedSample.light_idx;
-    if (light_idx == uint(-1) || light_idx >= pc_ray.light_num) {
+    LightSample light_sample;
+    if (!build_reservoir_light_sample(r.selectedSample, event, light_sample)) {
         return vec3(0);
     }
-
-    const RTLight       light  = lights[light_idx];
-    LightSample         light_sample =
-        sample_reservoir_di_light(light, event, r.selectedSample.triangle_idx, r.selectedSample.light_uv);
-
-    if (light_sample.pdf <= 0 || isBlack(light_sample.indensity)) {
-        return vec3(0);
-    }
-
-    event.wi = to_local(event.frame, light_sample.wi);
-    vec3 bsdf = eval_bsdf(materials.m[event.material_idx], event);
-    return light_sample.indensity * bsdf / light_sample.pdf;
+    return eval_light_sample_unshadowed(event, light_sample);
 }
 
 float calc_target_pdf_for_sample(const RestirData sample_data, in SurfaceScatterEvent event) {
-    uint light_idx = sample_data.light_idx;
-    if (light_idx == uint(-1) || light_idx >= pc_ray.light_num) {
+    LightSample light_sample;
+    if (!build_reservoir_light_sample(sample_data, event, light_sample)) {
         return 0.0;
     }
-
-    const RTLight light = lights[light_idx];
-    LightSample   light_sample =
-        sample_reservoir_di_light(light, event, sample_data.triangle_idx, sample_data.light_uv);
-
-    if (light_sample.pdf <= 0 || isBlack(light_sample.indensity)) {
-        return 0.0;
-    }
-
-    event.wi = to_local(event.frame, light_sample.wi);
-    vec3 bsdf = eval_bsdf(materials.m[event.material_idx], event);
-    return length(light_sample.indensity * bsdf / light_sample.pdf);
+    return length(eval_light_sample_unshadowed(event, light_sample));
 }
 
 vec3 calc_L_vis(const RestirReservoir r, in SurfaceScatterEvent event) {
-    uint light_idx = r.selectedSample.light_idx;
-    if (light_idx == uint(-1) || light_idx >= pc_ray.light_num) {
+    LightSample light_sample;
+    if (!build_reservoir_light_sample(r.selectedSample, event, light_sample)) {
         return vec3(0);
     }
-
-    const RTLight       light  = lights[light_idx];
-    LightSample         light_sample =
-        sample_reservoir_di_light(light, event, r.selectedSample.triangle_idx, r.selectedSample.light_uv);
-    if (light_sample.pdf <= 0 || isBlack(light_sample.indensity)) {
+    if (!test_light_sample_visibility(event, light_sample)) {
         return vec3(0);
     }
-
-    // Bias the shadow ray origin to reduce self-intersection from GBuffer reconstruction.
-    vec3 shadow_origin = offset_ray_origin(event.p, event.frame.n, light_sample.wi, 8.0, 2.0);
-    float shadow_tmax   = max(light_sample.dist - EPS, 0.0);
-
-    any_hit_payload.hit = 1;
-    traceRayEXT(tlas,
-                gl_RayFlagsTerminateOnFirstHitEXT |
-                    gl_RayFlagsSkipClosestHitShaderEXT,
-                0xFF,
-                1,
-                0,
-                1,
-                shadow_origin,
-                0.0,
-                light_sample.wi,
-                shadow_tmax,
-                1);
-    bool visible = any_hit_payload.hit == 0;
-    if (!visible) {
-        return vec3(0);
-    }
-
-    event.wi = to_local(event.frame, light_sample.wi);
-    vec3 bsdf = eval_bsdf(materials.m[event.material_idx], event);
-    return r.reservoirWeight * light_sample.indensity * bsdf / light_sample.pdf;
+    return r.reservoirWeight * eval_light_sample_unshadowed(event, light_sample);
 }
 
 float calc_p_hat(const RestirReservoir r, in SurfaceScatterEvent event) {

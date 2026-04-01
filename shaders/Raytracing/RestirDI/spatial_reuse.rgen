@@ -39,14 +39,15 @@ void main() {
 
     const RestirReservoir curr_reservoir = pass_reservoir.r[pixel_idx];
     RestirReservoir       r              = init_restir_reservoir();
-    const uint            kMaxSpatialCandidates = 64u;
-    uint                  neighbor_indices[64];
-    float                 neighbor_M[64];
+    const uint            kMaxSpatialCandidates = 32u;
+    const uint            spatial_sample_count = min(pc_ray.spatial_sample_count, kMaxSpatialCandidates);
+    uint                  neighbor_indices[32];
+    float                 neighbor_M[32];
     uint                  valid_neighbor_count = 0u;
     int                   selected_neighbor_slot = -1;
     {
         combine_reservoir(r, curr_reservoir, event);
-        for (uint i = 0; i < pc_ray.spatial_sample_count; ++i) {
+        for (uint i = 0; i < spatial_sample_count; ++i) {
             // Choose a neighbor pixel
             const float randa = rand1(seed) * 2 * PI;
             const float randr = sqrt(rand1(seed)) * max_r;

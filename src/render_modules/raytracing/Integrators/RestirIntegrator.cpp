@@ -285,7 +285,7 @@ void RestirIntegrator::onUpdateGUI() {
         pcPath.enable_accumulation = enableAccumulation ? 1u : 0u;
         pcPath.frame_num_from_view_changed = 0;
     }
-    ImGui::SliderInt("Spatial sample count", reinterpret_cast<int*>(&pcPath.spatial_sample_count), 1, 9);
+    ImGui::SliderInt("Spatial sample count", reinterpret_cast<int*>(&pcPath.spatial_sample_count), 1, 32);
     ImGui::SliderFloat("Temporal depth threshold", &pcPath.temporal_depth_threshold, 0.001f, 1.0f, "%.4f", ImGuiSliderFlags_Logarithmic);
     ImGui::SliderFloat("Temporal normal threshold", &pcPath.temporal_normal_threshold, 0.0f, 1.0f);
     ImGui::SliderInt("Temporal search radius", reinterpret_cast<int*>(&pcPath.temporal_search_radius), 0, 16);

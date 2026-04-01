@@ -50,6 +50,10 @@ struct MeshSampleRecord {
     uint  triangle_idx;
 };
 
+// Forward declarations for cross-include order (common.glsl is included before bsdf.glsl in several shaders).
+vec3 eval_bsdf(const RTMaterial mat, const SurfaceScatterEvent event);
+LightSample sample_li_area_light_with_uv(const RTLight light, const SurfaceScatterEvent event, const uint triangle_index, const vec2 light_uv);
+
 vec3 visualize_normal(vec3 n) {
     return (n + 1.f) / 2.f;
 }
@@ -133,50 +137,42 @@ uint binary_search(float u, const float[5] cdf, uint cdf_begin, uint cdf_end) {
     return left;
 }
 
-MeshSampleRecord uniform_sample_on_mesh(uint mesh_idx, vec3 rands, in mat4 world_matrix, const uint triangle_idx) {
+vec2 sample_triangle_bary_uv(const vec2 rand_uv) {
+    float su = sqrt(rand_uv.x);
+    return vec2(1.0 - su, rand_uv.y * su);
+}
+
+MeshSampleRecord sample_mesh_triangle_with_bary_uv(uint mesh_idx, vec2 bary_uv, in mat4 world_matrix, const uint triangle_idx) {
     MeshSampleRecord result;
 
     RTPrimitive mesh_info    = prim_infos.p[mesh_idx];
     uint        index_offset = mesh_info.index_offset + triangle_idx * 3;
 
     ivec3 ind = ivec3(indices.i[index_offset + 0], indices.i[index_offset + 1], indices.i[index_offset + 2]);
+    ind += ivec3(mesh_info.vertex_offset);
 
-    uint vertex_offset = mesh_info.vertex_offset;
+    vec3 p0 = (world_matrix * vec4(vertices.v[ind.x], 1.0)).xyz;
+    vec3 p1 = (world_matrix * vec4(vertices.v[ind.y], 1.0)).xyz;
+    vec3 p2 = (world_matrix * vec4(vertices.v[ind.z], 1.0)).xyz;
 
-    ind += ivec3(vertex_offset);
+    vec4 n0 = vec4(normals.n[ind.x], 1.0);
+    vec4 n1 = vec4(normals.n[ind.y], 1.0);
+    vec4 n2 = vec4(normals.n[ind.z], 1.0);
 
-    const vec3 p0 = (world_matrix * vec4(vertices.v[ind.x], 1.f)).xyz;
-    const vec3 p1 = (world_matrix * vec4(vertices.v[ind.y], 1.f)).xyz;
-    const vec3 p2 = (world_matrix * vec4(vertices.v[ind.z], 1.f)).xyz;
+    vec3 barycentrics = vec3(1.0 - bary_uv.x - bary_uv.y, bary_uv.x, bary_uv.y);
+    mat4 inv_tr_mat   = transpose(inverse(world_matrix));
+    vec4 nrm          = normalize(n0 * barycentrics.x + n1 * barycentrics.y + n2 * barycentrics.z);
 
-    vec3 p0_ = vertices.v[ind.x];
-    vec3 p1_ = vertices.v[ind.y];
-    vec3 p2_ = vertices.v[ind.z];
-
-    const vec4 n0 = vec4(normals.n[ind.x], 1.f);
-    const vec4 n1 = vec4(normals.n[ind.y], 1.f);
-    const vec4 n2 = vec4(normals.n[ind.z], 1.f);
-
-    float      u            = 1 - sqrt(rands.y);
-    float      v            = rands.z * sqrt(rands.y);
-    const vec3 barycentrics = vec3(1.0 - u - v, u, v);
-
-    mat4x4 inv_tr_mat = transpose(inverse(world_matrix));
-
-    const vec4 nrm = normalize(n0 * barycentrics.x + n1 * barycentrics.y +
-                               n2 * barycentrics.z);
-
-    result.pdf = 2.f / length(cross(p1 - p0, p2 - p0));
-
-    result.n = normalize(vec3(inv_tr_mat * nrm));
-    //    result.p = barycentrics.x * p0 + p1 * barycentrics.y + p2 * barycentrics.z;
-
-    vec3 pos = p0_ * barycentrics.x + p1_ * barycentrics.y + p2_ * barycentrics.z;
-    result.p = (world_matrix * vec4(pos, 1.f)).xyz;
-
+    result.pdf = 2.0 / length(cross(p1 - p0, p2 - p0));
+    result.n   = normalize(vec3(inv_tr_mat * nrm));
+    result.p   = p0 * barycentrics.x + p1 * barycentrics.y + p2 * barycentrics.z;
     result.triangle_idx = triangle_idx;
-
     return result;
+}
+
+MeshSampleRecord uniform_sample_on_mesh(uint mesh_idx, vec3 rands, in mat4 world_matrix, const uint triangle_idx) {
+    vec2 bary_uv = sample_triangle_bary_uv(rands.yz);
+    return sample_mesh_triangle_with_bary_uv(mesh_idx, bary_uv, world_matrix, triangle_idx);
 }
 
 MeshSampleRecord uniform_sample_on_mesh(uint mesh_idx, vec3 rands, in mat4 world_matrix) {
@@ -243,6 +239,25 @@ vec3 eval_light(const RTLight light, const vec3 p, const vec3 n_g, const vec3 w)
         return light.L / dist2;
     }
     return vec3(0);
+}
+
+vec3 eval_environment_light(vec3 dir) {
+    dir = normalize(dir);
+    if (scene_desc.envmap_idx == uint(-1)) {
+        return vec3(0);
+    }
+    mat4 m      = transpose(lights[scene_desc.envmap_idx].world_matrix);
+    vec2 dir_uv = envdir_to_uv(m, dir);
+    return texture(scene_textures[lights[scene_desc.envmap_idx].light_texture_id], dir_uv).xyz;
+}
+
+vec3 eval_unshadowed_light_sample_contrib(inout SurfaceScatterEvent event, const LightSample light_sample) {
+    if (light_sample.pdf <= 0 || isBlack(light_sample.indensity)) {
+        return vec3(0);
+    }
+    event.wi = to_local(event.frame, light_sample.wi);
+    vec3 bsdf = eval_bsdf(materials.m[event.material_idx], event);
+    return light_sample.indensity * bsdf / light_sample.pdf;
 }
 
 float get_triangle_area(const uint prim_idx, const uint triangle_idx) {
@@ -357,14 +372,16 @@ float eval_light_pdf(const RTLight light, const vec3 p, const vec3 light_p, cons
 }
 
 LightSample sample_li_area_light_with_idx(const RTLight light, const SurfaceScatterEvent event, const vec3 rand, const uint triangle_index) {
+    vec2 light_uv = sample_triangle_bary_uv(rand.yz);
+    return sample_li_area_light_with_uv(light, event, triangle_index, light_uv);
+}
 
+LightSample sample_li_area_light_with_uv(const RTLight light, const SurfaceScatterEvent event, const uint triangle_index, const vec2 light_uv) {
     LightSample result;
 
     result.indensity = light.L;
 
-    float pdf;
-    //sample one point on primitive
-    MeshSampleRecord record = uniform_sample_on_mesh(light.prim_idx, rand, light.world_matrix, triangle_index);
+    MeshSampleRecord record = sample_mesh_triangle_with_bary_uv(light.prim_idx, light_uv, light.world_matrix, triangle_index);
 
     vec3 light_p = record.p;
     vec3 p       = event.p;
@@ -384,7 +401,7 @@ LightSample sample_li_area_light_with_idx(const RTLight light, const SurfaceScat
         result.pdf       = 0;
         return result;
     }
-    pdf = record.pdf * dist * dist / abs(cos_theta_light);
+    float pdf = record.pdf * dist * dist / abs(cos_theta_light);
 
     //    if(pdf > 1000000000){
     //        debugPrintfEXT("pdf %f %f %f %f %f %f %f %f %f\n", pdf, cos_theta_light, dist, light_p.x, light_p.y, light_p.z, p.x, p.y, p.z);
