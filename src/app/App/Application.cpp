@@ -849,19 +849,7 @@ void Application::onSceneLoaded() {
     std::string lowerPath = scene->getPath().string();
     std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (lowerPath.find("sponza") != std::string::npos) {
-        if (scene->getFirstLightByType(LIGHT_TYPE::Directional) == nullptr) {
-            scene->addDirectionalLight(glm::normalize(glm::vec3(-0.5f, -1.0f, -0.25f)), glm::vec3(1.0f), 1.0f);
-        }
-        bool hasRestirGridLight = false;
-        for (const auto& light : scene->getLights()) {
-            if (light.name.rfind("RestirGridLight_", 0) == 0) {
-                hasRestirGridLight = true;
-                break;
-            }
-        }
-        if (!hasRestirGridLight) {
-            RuntimeSceneManager::addSponzaRestirPointLight(*scene);
-        }
+        RuntimeSceneManager::setDebugSinglePointLightOnly(*scene);
     }
 
     sceneFirstLoad = false;

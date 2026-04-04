@@ -129,7 +129,7 @@ RestirGIReservoir init_restir_gi_reservoir() {
 }
 
 bool is_valid_gi_sample(const RestirGISample sample_data) {
-    return !isBlack(sample_data.radiance) && sample_data.prim_idx != uint(-1);
+    return sample_data.prim_idx != uint(-1);
 }
 
 bool stream_reservoir(inout RestirGIReservoir reservoir,
@@ -138,13 +138,18 @@ bool stream_reservoir(inout RestirGIReservoir reservoir,
                       const float source_pdf_inv,
                       const float sample_count,
                       inout uvec4 rng_state) {
+    if (sample_count <= 0) {
+        return false;
+    }
+
+    reservoir.M += sample_count;
+
     float w = target_pdf * source_pdf_inv;
-    if (w <= 0 || sample_count <= 0) {
+    if (w <= 0) {
         return false;
     }
 
     reservoir.weightSum += w;
-    reservoir.M += sample_count;
     bool selected = rand1(rng_state) < w / reservoir.weightSum;
     if (selected) {
         reservoir.selectedSample = candidate;
@@ -311,10 +316,6 @@ bool restir_sample_gi(in SurfaceScatterEvent event,
     vec3 direct_radiance = sample_secondary_direct_lighting(secondary_event, rng_state);
     vec3 emissive_radiance = calc_primary_hit_emission(-secondary_ray_dir);
     vec3 secondary_radiance = direct_radiance + emissive_radiance;
-    if (isBlack(secondary_radiance)) {
-        return false;
-    }
-
     sample_data.position = hitPayload.p;
     sample_data.normal   = hitPayload.n_g;
     sample_data.radiance = secondary_radiance;
@@ -419,9 +420,6 @@ bool combine_reservoir(inout RestirGIReservoir r1,
         return false;
     }
     reevaluated_target_pdf = calc_target_pdf_for_sample(r2.selectedSample, event);
-    if (reevaluated_target_pdf <= 0) {
-        return false;
-    }
     return stream_reservoir(r1, r2.selectedSample, reevaluated_target_pdf, r2.reservoirWeight * r2.M, r2.M, rng_state);
 }
 
@@ -440,9 +438,6 @@ bool combine_reservoir_with_jacobian(inout RestirGIReservoir r1,
         return false;
     }
     reevaluated_target_pdf = calc_target_pdf_for_sample(r2.selectedSample, event);
-    if (reevaluated_target_pdf <= 0) {
-        return false;
-    }
     float source_pdf_inv = (r2.reservoirWeight * r2.M) * jacobian;
     return stream_reservoir(r1, r2.selectedSample, reevaluated_target_pdf, source_pdf_inv, r2.M, rng_state);
 }

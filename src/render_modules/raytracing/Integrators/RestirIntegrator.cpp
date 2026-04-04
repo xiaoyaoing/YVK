@@ -10,12 +10,14 @@ constexpr const char* kRestirDiOutputName = "restir_di_output";
 constexpr const char* kRestirGiOutputName = "restir_gi_output";
 
 uint32_t frameUniformRandom(const uint32_t frameNum) {
-    uint32_t x = frameNum + 0x9e3779b9u;
-    x ^= x >> 16;
-    x *= 0x7feb352du;
-    x ^= x >> 15;
-    x *= 0x846ca68bu;
-    x ^= x >> 16;
+    // Match RTXDI JenkinsHash(frameIndex) used for temporal uniform random.
+    uint32_t x = frameNum;
+    x          = (x + 0x7ed55d16u) + (x << 12u);
+    x          = (x ^ 0xc761c23cu) ^ (x >> 19u);
+    x          = (x + 0x165667b1u) + (x << 5u);
+    x          = (x + 0xd3a2646cu) ^ (x << 9u);
+    x          = (x + 0xfd7046c5u) + (x << 3u);
+    x          = (x ^ 0xb55a4f09u) ^ (x >> 16u);
     return x;
 }
 
@@ -338,7 +340,7 @@ void RestirIntegrator::initScene(RTSceneEntry& entry) {
     pcPath.light_num                    = entry.lights.size();
     pcPath.max_depth                    = 1;
     pcPath.min_depth                    = 0;
-    pcPath.enable_accumulation          = 1;
+    pcPath.enable_accumulation          = 0;
     pcPath.frame_num                    = 0;
     pcPath.do_spatial_reuse             = false;
     pcPath.do_temporal_reuse            = false;
@@ -371,6 +373,8 @@ void RestirIntegrator::initScene(RTSceneEntry& entry) {
 
     diReuseSettings = ReuseSettings{};
     giReuseSettings = ReuseSettings{};
+    diReuseSettings.do_temporal_reuse            = 1;
+    giReuseSettings.do_temporal_reuse            = 1;
     // Align GI temporal defaults with RTXDI official defaults (ReSTIRGI.cpp).
     giReuseSettings.temporal_depth_threshold       = 0.1f;
     giReuseSettings.temporal_normal_threshold      = 0.6f;

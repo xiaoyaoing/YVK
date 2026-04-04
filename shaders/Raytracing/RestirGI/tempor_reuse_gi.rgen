@@ -97,11 +97,11 @@ void main() {
 
     if (pc_ray.do_temporal_reuse > 0 && pc_ray.frame_num > 0) {
         vec4  prev_pos        = scene_ubo.prev_proj * scene_ubo.prev_view * vec4(gBuffer_position, 1);
-        if (abs(prev_pos.w) <= 1e-6) {
-            spatial_reservoirs.r[pixel_idx] = combined_reservoir;
-            return;
+        bool  valid_reprojection = abs(prev_pos.w) > 1e-6;
+        ivec2 prev_screen_pos    = ivec2(0);
+        if (valid_reprojection) {
+            prev_screen_pos = ivec2(round((prev_pos.xy / prev_pos.w + 1.0) * 0.5 * vec2(gl_LaunchSizeEXT.xy)));
         }
-        ivec2 prev_screen_pos = ivec2(round((prev_pos.xy / prev_pos.w + 1.0) * 0.5 * vec2(gl_LaunchSizeEXT.xy)));
         uint  history_pixel_index    = uint(0);
         vec3  history_surface_normal = vec3(0);
         vec3  history_surface_pos    = vec3(0);
@@ -119,7 +119,7 @@ void main() {
                 offset = calculate_temporal_resampling_offset(temporal_sample_start_idx + i, radius);
             }
 
-            ivec2 base_pos  = is_fallback_sample ? ivec2(gl_LaunchIDEXT.xy) : prev_screen_pos;
+            ivec2 base_pos  = (is_fallback_sample || !valid_reprojection) ? ivec2(gl_LaunchIDEXT.xy) : prev_screen_pos;
             ivec2 probe_pos = base_pos + offset;
             if ((pc_ray.gi_enable_permutation_sampling > 0u && is_first_sample) || is_fallback_sample) {
                 probe_pos = apply_temporal_permutation(probe_pos, pc_ray.gi_uniform_random_number);
@@ -171,7 +171,9 @@ void main() {
                                                        history_surface_pos,
                                                        history_surface_uv,
                                                        history_material_idx);
-            history_reservoir.M = min(history_reservoir.M, float(pc_ray.max_history_length));
+            float current_history_m_limit = float(pc_ray.max_history_length) * max(current_reservoir.M, 1.0);
+            history_reservoir.M = min(history_reservoir.M, min(current_history_m_limit, 255.0));
+            history_reservoir.selectedSample.age = min(history_reservoir.selectedSample.age + 1u, 255u);
             if (pc_ray.gi_max_reservoir_age > 0u &&
                 history_reservoir.selectedSample.age > pc_ray.gi_max_reservoir_age) {
                 found_history_surface = false;
@@ -202,6 +204,7 @@ void main() {
     if (is_valid_gi_sample(combined_reservoir.selectedSample) &&
         selected_target_pdf > 0.0 &&
         combined_reservoir.M > 0.0) {
+        combined_reservoir.targetPdf = selected_target_pdf;
         if (pc_ray.gi_temporal_bias_correction_mode >= GI_BIAS_CORRECTION_BASIC) {
             float pi    = selected_target_pdf;
             float piSum = selected_target_pdf * max(current_reservoir.M, 0.0);
@@ -226,7 +229,7 @@ void main() {
             finalize_reservoir_with_normalization(combined_reservoir, 1.0, max(combined_reservoir.M, 0.0));
         }
         if (selected_history_sample) {
-            combined_reservoir.selectedSample.age = min(history_reservoir.selectedSample.age + 1u, 255u);
+            combined_reservoir.selectedSample.age = history_reservoir.selectedSample.age;
         } else {
             combined_reservoir.selectedSample.age = 0u;
         }
