@@ -849,7 +849,7 @@ void Application::onSceneLoaded() {
     std::string lowerPath = scene->getPath().string();
     std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (lowerPath.find("sponza") != std::string::npos) {
-        RuntimeSceneManager::setDebugSinglePointLightOnly(*scene);
+        RuntimeSceneManager::addSponzaRestirPointLight(*scene);
     }
 
     sceneFirstLoad = false;
