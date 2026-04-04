@@ -852,7 +852,16 @@ void Application::onSceneLoaded() {
         if (scene->getFirstLightByType(LIGHT_TYPE::Directional) == nullptr) {
             scene->addDirectionalLight(glm::normalize(glm::vec3(-0.5f, -1.0f, -0.25f)), glm::vec3(1.0f), 1.0f);
         }
-        RuntimeSceneManager::addSponzaRestirPointLight(*scene);
+        bool hasRestirGridLight = false;
+        for (const auto& light : scene->getLights()) {
+            if (light.name.rfind("RestirGridLight_", 0) == 0) {
+                hasRestirGridLight = true;
+                break;
+            }
+        }
+        if (!hasRestirGridLight) {
+            RuntimeSceneManager::addSponzaRestirPointLight(*scene);
+        }
     }
 
     sceneFirstLoad = false;

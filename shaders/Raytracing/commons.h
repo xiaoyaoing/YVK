@@ -154,6 +154,9 @@ struct PCPath {
     vec3  padding1;
     float backface_threshold;
     float min_frontface_distance;
+
+    uint  debug_mode;
+    float debug_scale;
 };
 
 struct GBuffer {

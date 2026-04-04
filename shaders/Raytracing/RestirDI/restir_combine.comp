@@ -1,0 +1,40 @@
+#version 460
+#extension GL_GOOGLE_include_directive : enable
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 1, binding = 0) uniform sampler2D di_image;
+layout(set = 1, binding = 1) uniform sampler2D gi_image;
+layout(set = 2, binding = 0, rgba32f) uniform image2D output_image;
+
+layout(push_constant) uniform RestirCombinePC {
+    uint enable_di;
+    uint enable_gi;
+    uint enable_accumulation;
+    uint frame_num_from_view_changed;
+    uint debug_mode;
+} pc;
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size  = imageSize(output_image);
+    if (pixel.x >= size.x || pixel.y >= size.y) {
+        return;
+    }
+
+    vec3 color = vec3(0.0);
+    if (pc.enable_di > 0u) {
+        color += texelFetch(di_image, pixel, 0).xyz;
+    }
+    if (pc.enable_gi > 0u) {
+        color += texelFetch(gi_image, pixel, 0).xyz;
+    }
+
+    if (pc.debug_mode == 0u && pc.enable_accumulation > 0u && pc.frame_num_from_view_changed > 0u) {
+        float w       = 1.0 / float(pc.frame_num_from_view_changed + 1u);
+        vec3  old_col = imageLoad(output_image, pixel).xyz;
+        color         = mix(old_col, color, w);
+    }
+
+    imageStore(output_image, pixel, vec4(color, 1.0));
+}

@@ -29,8 +29,14 @@ struct RestirDIPC {
     uint  enable_sample_bsdf;
     uint  enable_sample_light;
     uint  enable_accumulation;
+    // Active chain toggles used by shaders for current DI/GI pass execution.
     uint  do_temporal_reuse;
     uint  do_spatial_reuse;
+    // UI/runtime toggles for DI and GI chains.
+    uint  do_temporal_reuse_di;
+    uint  do_spatial_reuse_di;
+    uint  do_temporal_reuse_gi;
+    uint  do_spatial_reuse_gi;
     uint  spatial_sample_count;
     float temporal_depth_threshold;
     float temporal_normal_threshold;
@@ -50,12 +56,15 @@ struct RestirDIPC {
     uint  output_additive;
     uint  gi_sample_count;
     float gi_scale;
-    uint  gi_padding0;
-    uint  gi_padding1;
+    uint  gi_temporal_bias_correction_mode; // 0: off, 1: basic, 2: ray-traced
+    uint  gi_spatial_bias_correction_mode;  // 0: off, 1: basic, 2: ray-traced
+    uint  gi_max_reservoir_age;
+    uint  gi_enable_permutation_sampling;
+    uint  gi_enable_fallback_sampling;
+    uint  gi_uniform_random_number;
     uint  debug_mode;
     float debug_scale;
     uint  debug_padding0;
-    uint  debug_padding1;
 };
 
 struct RestirReservoir {

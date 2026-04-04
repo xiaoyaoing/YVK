@@ -90,27 +90,15 @@ void main() {
             break;
         }
         case 1: {
-            color = hash_color_from_id(spatial_reservoir.selectedSample.light_idx);
+            color = vec3(0);
             break;
         }
         case 2: {
-            color = grayscale(spatial_reservoir.reservoirWeight * pc_ray.debug_scale);
+            color = vec3(0);
             break;
         }
         case 3: {
-            uint  sample_count = max(1u, pc_ray.per_frame_light_sample_count + pc_ray.per_frame_brdf_sample_count);
-            uint  spatial_samples = min(pc_ray.spatial_sample_count, 32u);
-            float denom        = float(max(1u, pc_ray.max_history_length * sample_count * max(1u, spatial_samples + 1u)));
-            color              = grayscale((spatial_reservoir.M / denom) * pc_ray.debug_scale);
-            break;
-        }
-        case 4: {
-            float p_hat = calc_p_hat(spatial_reservoir, event);
-            color       = grayscale(p_hat * pc_ray.debug_scale);
-            break;
-        }
-        case 5: {
-            color = grayscale(spatial_reservoir.weightSum * pc_ray.debug_scale);
+            color = vec3(0);
             break;
         }
         default: {

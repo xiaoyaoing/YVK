@@ -187,7 +187,11 @@ void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
                 props.intensity  = 1.f;
                 props.position   = pos;
                 props.prim_index = 0;
-                scene.addLight(SgLight{.type = LIGHT_TYPE::Point, .lightProperties = props});
+                scene.addLight(SgLight{
+                    .name            = "RestirGridLight_" + std::to_string(ix) + "_" + std::to_string(iy) + "_" + std::to_string(iz),
+                    .type            = LIGHT_TYPE::Point,
+                    .lightProperties = props
+                });
             }
         }
     }

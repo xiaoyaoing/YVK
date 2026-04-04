@@ -1,0 +1,139 @@
+#version 460
+#extension GL_EXT_ray_tracing : require
+#extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_EXT_scalar_block_layout : enable
+#extension GL_GOOGLE_include_directive : enable
+#extension GL_EXT_debug_printf : enable
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_atomic_float : require
+
+#include "gi_commons.h"
+#include "../common.glsl"
+#include "../bsdf.glsl"
+#include "../util.glsl"
+
+layout(location = 0) rayPayloadEXT HitPayload hitPayload;
+layout(location = 1) rayPayloadEXT AnyHitPayload any_hit_payload;
+layout(push_constant) uniform _PushConstantRay { RestirDIPC pc_ray; };
+#include "../trace_common.glsl"
+#include "restir_gi.glsl"
+
+void main() {
+    pixel_idx = gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;
+    uvec4 rng_state = init_rng(gl_LaunchIDEXT.xy, gl_LaunchSizeEXT.xy, pc_ray.frame_num);
+
+    if (pc_ray.do_spatial_reuse == 0) {
+        spatial_reservoirs.r[pixel_idx] = pass_reservoir.r[pixel_idx];
+        return;
+    }
+    const float max_r = max(1.0, pc_ray.spatial_sampling_radius);
+    load_gbuffer();
+    if (gBuffer_material_idx == uint(-1)) {
+        spatial_reservoirs.r[pixel_idx] = init_restir_gi_reservoir();
+        return;
+    }
+    vec3                origin = (scene_ubo.viewInverse * vec4(0, 0, 0, 1)).xyz;
+    vec3                dir    = normalize(gBuffer_position - origin);
+    SurfaceScatterEvent event  = make_surface_scatter_event(-dir, gBuffer_normal, gBuffer_position, gBuffer_uv, gBuffer_material_idx);
+
+    const RestirGIReservoir curr_reservoir = pass_reservoir.r[pixel_idx];
+    RestirGIReservoir       r              = init_restir_gi_reservoir();
+    const uint            kMaxSpatialCandidates = 32u;
+    const uint            spatial_sample_count = min(pc_ray.spatial_sample_count, kMaxSpatialCandidates);
+    uint                  neighbor_indices[32];
+    float                 neighbor_M[32];
+    uint                  valid_neighbor_count = 0u;
+    int                   selected_neighbor_slot = -1;
+    float                 selected_target_pdf = 0.0;
+    {
+        if (curr_reservoir.reservoirWeight > 0.0 && curr_reservoir.M > 0.0 && is_valid_gi_sample(curr_reservoir.selectedSample)) {
+            combine_reservoir(r, curr_reservoir, event, rng_state);
+            selected_target_pdf = r.targetPdf;
+        }
+        for (uint i = 0; i < spatial_sample_count; ++i) {
+            // Choose a neighbor pixel
+            const float randa = rand1(rng_state) * 2 * PI;
+            const float randr = sqrt(rand1(rng_state)) * max_r;
+            ivec2       rand_offset =
+                ivec2(floor(cos(randa) * randr), floor(sin(randa) * randr));
+            const ivec2 coords =
+                clamp(ivec2(gl_LaunchIDEXT.xy) + rand_offset, ivec2(0), ivec2(gl_LaunchSizeEXT.xy) - 1);
+            const uint neighbor_idx = coords.y * gl_LaunchSizeEXT.x + coords.x;
+            vec3       neighbor_normal;
+            vec3       neighbor_position;
+            uint       neighbor_material_idx;
+            vec2       neighbor_uv;
+            if (!load_gbuffer_at_current(neighbor_idx, neighbor_normal, neighbor_position, neighbor_material_idx, neighbor_uv)) {
+                continue;
+            }
+            if (!is_similar_surface(gBuffer_normal,
+                                    gBuffer_position,
+                                    gBuffer_material_idx,
+                                    neighbor_normal,
+                                    neighbor_position,
+                                    neighbor_material_idx,
+                                    pc_ray.spatial_normal_threshold,
+                                    pc_ray.spatial_depth_threshold,
+                                    pc_ray.enable_material_similarity > 0)) {
+                continue;
+            }
+
+            const RestirGIReservoir r_n = pass_reservoir.r[neighbor_idx];
+            if (r_n.reservoirWeight <= 0.0 || r_n.M <= 0.0 || !is_valid_gi_sample(r_n.selectedSample)) {
+                continue;
+            }
+            uint slot = valid_neighbor_count;
+            if (slot < kMaxSpatialCandidates) {
+                neighbor_indices[slot] = neighbor_idx;
+                neighbor_M[slot]       = max(r_n.M, 0.0);
+                valid_neighbor_count++;
+            }
+
+            float ignored_target_pdf = 0.0;
+            bool  selected           = combine_reservoir_with_jacobian(r, r_n, event, neighbor_position, ignored_target_pdf, rng_state);
+            if (selected) {
+                selected_neighbor_slot = int(slot);
+                selected_target_pdf    = ignored_target_pdf;
+            }
+
+        }
+        if (is_valid_gi_sample(r.selectedSample) && selected_target_pdf > 0.0 && r.M > 0.0) {
+            if (pc_ray.gi_spatial_bias_correction_mode >= GI_BIAS_CORRECTION_BASIC) {
+                float pi    = selected_target_pdf;
+                float piSum = selected_target_pdf * max(curr_reservoir.M, 0.0);
+
+                for (uint i = 0; i < valid_neighbor_count; ++i) {
+                    vec3 neighbor_normal;
+                    vec3 neighbor_position;
+                    uint neighbor_material_idx;
+                    vec2 neighbor_uv;
+                    if (!load_gbuffer_at_current(neighbor_indices[i], neighbor_normal, neighbor_position, neighbor_material_idx, neighbor_uv)) {
+                        continue;
+                    }
+
+                vec3 neighbor_dir = normalize(neighbor_position - origin);
+                SurfaceScatterEvent neighbor_event = make_surface_scatter_event(-neighbor_dir, neighbor_normal, neighbor_position, neighbor_uv, neighbor_material_idx);
+                float ps = calc_p_hat(r, neighbor_event);
+                    if (pc_ray.gi_spatial_bias_correction_mode >= GI_BIAS_CORRECTION_RAY_TRACED && ps > 0.0) {
+                        if (!test_gi_sample_visibility(neighbor_event, r.selectedSample)) {
+                            ps = 0.0;
+                        }
+                    }
+                    if (int(i) == selected_neighbor_slot) {
+                        pi = ps;
+                    }
+                    piSum += ps * neighbor_M[i];
+                }
+
+                finalize_reservoir_with_normalization(r, pi, piSum);
+            } else {
+                finalize_reservoir_with_normalization(r, 1.0, max(r.M, 0.0));
+            }
+        } else {
+            r.reservoirWeight = 0;
+        }
+        
+    }
+    spatial_reservoirs.r[pixel_idx] = r;
+}
