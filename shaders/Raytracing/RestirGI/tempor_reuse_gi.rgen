@@ -67,6 +67,43 @@ bool is_temporal_surface_match(const vec3 center_normal,
     return true;
 }
 
+const uint TEMP_DBG_REPROJ_VALID_BIT        = 0u;
+const uint TEMP_DBG_REPROJ_IN_BOUNDS_BIT    = 1u;
+const uint TEMP_DBG_PREV_GBUFFER_VALID_BIT  = 2u;
+const uint TEMP_DBG_NORMAL_PASS_BIT         = 3u;
+const uint TEMP_DBG_DEPTH_PASS_BIT          = 4u;
+const uint TEMP_DBG_MATERIAL_PASS_BIT       = 5u;
+const uint TEMP_DBG_HISTORY_RES_VALID_BIT   = 6u;
+const uint TEMP_DBG_JACOBIAN_PASS_BIT       = 7u;
+const uint TEMP_DBG_TARGET_PDF_PASS_BIT     = 8u;
+const uint TEMP_DBG_AGE_PASS_BIT            = 9u;
+const uint TEMP_DBG_SELECTED_HISTORY_BIT    = 10u;
+const uint TEMP_DBG_FOUND_HISTORY_BIT       = 11u;
+
+const uint TEMP_FAIL_NONE                 = 0u;
+const uint TEMP_FAIL_REPROJ_INVALID       = 1u;
+const uint TEMP_FAIL_REPROJ_OOB           = 2u;
+const uint TEMP_FAIL_PREV_GBUFFER_INVALID = 3u;
+const uint TEMP_FAIL_NORMAL               = 4u;
+const uint TEMP_FAIL_DEPTH                = 5u;
+const uint TEMP_FAIL_MATERIAL             = 6u;
+const uint TEMP_FAIL_AGE                  = 7u;
+const uint TEMP_FAIL_HISTORY_RES          = 8u;
+const uint TEMP_FAIL_JACOBIAN             = 9u;
+const uint TEMP_FAIL_TARGET_PDF           = 10u;
+
+void set_dbg_bit(inout uint dbg_bits, const uint bit_index) {
+    dbg_bits |= (1u << bit_index);
+}
+
+uint pack_temporal_debug(const uint dbg_bits, const uint fail_reason, const uint tested_count, const uint matched_index) {
+    uint packed = dbg_bits & 0xFFFu;
+    packed |= (fail_reason & 0xFu) << 12u;
+    packed |= (tested_count & 0xFFu) << 16u;
+    packed |= (matched_index & 0xFFu) << 24u;
+    return packed;
+}
+
 void main() {
     pixel_idx = gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;
     uvec4 rng_state = init_rng(gl_LaunchIDEXT.xy, gl_LaunchSizeEXT.xy, pc_ray.frame_num);
@@ -87,6 +124,10 @@ void main() {
     bool selected_history_sample      = false;
     bool found_history_surface        = false;
     float selected_target_pdf         = 0.0;
+    uint temporal_dbg_bits            = 0u;
+    uint temporal_fail_reason         = TEMP_FAIL_NONE;
+    uint temporal_tested_count        = 0u;
+    uint temporal_matched_index       = 0u;
 
     if (current_reservoir.reservoirWeight > 0 &&
         current_reservoir.M > 0 &&
@@ -98,9 +139,19 @@ void main() {
     if (pc_ray.do_temporal_reuse > 0 && pc_ray.frame_num > 0) {
         vec4  prev_pos        = scene_ubo.prev_proj * scene_ubo.prev_view * vec4(gBuffer_position, 1);
         bool  valid_reprojection = abs(prev_pos.w) > 1e-6;
+        if (valid_reprojection) {
+            set_dbg_bit(temporal_dbg_bits, TEMP_DBG_REPROJ_VALID_BIT);
+        } else if (temporal_fail_reason == TEMP_FAIL_NONE) {
+            temporal_fail_reason = TEMP_FAIL_REPROJ_INVALID;
+        }
         ivec2 prev_screen_pos    = ivec2(0);
         if (valid_reprojection) {
             prev_screen_pos = ivec2(round((prev_pos.xy / prev_pos.w + 1.0) * 0.5 * vec2(gl_LaunchSizeEXT.xy)));
+            if (all(greaterThanEqual(prev_screen_pos, ivec2(0))) && all(lessThan(prev_screen_pos, ivec2(gl_LaunchSizeEXT.xy)))) {
+                set_dbg_bit(temporal_dbg_bits, TEMP_DBG_REPROJ_IN_BOUNDS_BIT);
+            } else if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                temporal_fail_reason = TEMP_FAIL_REPROJ_OOB;
+            }
         }
         uint  history_pixel_index    = uint(0);
         vec3  history_surface_normal = vec3(0);
@@ -127,6 +178,7 @@ void main() {
             if (any(lessThan(probe_pos, ivec2(0))) || any(greaterThanEqual(probe_pos, ivec2(gl_LaunchSizeEXT.xy)))) {
                 continue;
             }
+            temporal_tested_count++;
 
             uint probe_index = uint(probe_pos.y) * gl_LaunchSizeEXT.x + uint(probe_pos.x);
             vec3 neighbor_normal;
@@ -134,23 +186,47 @@ void main() {
             uint neighbor_material_idx;
             vec2 neighbor_uv;
             if (!load_gbuffer_at_previous(probe_index, neighbor_normal, neighbor_pos, neighbor_material_idx, neighbor_uv)) {
+                if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                    temporal_fail_reason = TEMP_FAIL_PREV_GBUFFER_INVALID;
+                }
                 continue;
             }
+            set_dbg_bit(temporal_dbg_bits, TEMP_DBG_PREV_GBUFFER_VALID_BIT);
 
             if (!is_fallback_sample) {
-                if (!is_temporal_surface_match(gBuffer_normal,
-                                               gBuffer_position,
-                                               gBuffer_material_idx,
-                                               neighbor_normal,
-                                               neighbor_pos,
-                                               neighbor_material_idx,
-                                               pc_ray.temporal_normal_threshold,
-                                               pc_ray.temporal_depth_threshold,
-                                               pc_ray.enable_material_similarity > 0)) {
+                float normal_similarity = dot(gBuffer_normal, neighbor_normal);
+                bool normal_pass        = normal_similarity >= pc_ray.temporal_normal_threshold;
+                if (normal_pass) {
+                    set_dbg_bit(temporal_dbg_bits, TEMP_DBG_NORMAL_PASS_BIT);
+                } else if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                    temporal_fail_reason = TEMP_FAIL_NORMAL;
+                }
+
+                float expected_prev_depth = max(linear_depth_in_view(scene_ubo.prev_view, gBuffer_position), 1e-4);
+                float prev_depth          = linear_depth_in_view(scene_ubo.prev_view, neighbor_pos);
+                float rel_depth_error     = abs(expected_prev_depth - prev_depth) / expected_prev_depth;
+                bool depth_pass           = rel_depth_error <= pc_ray.temporal_depth_threshold;
+                if (depth_pass) {
+                    set_dbg_bit(temporal_dbg_bits, TEMP_DBG_DEPTH_PASS_BIT);
+                } else if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                    temporal_fail_reason = TEMP_FAIL_DEPTH;
+                }
+
+                bool material_pass = !(pc_ray.enable_material_similarity > 0) || (gBuffer_material_idx == neighbor_material_idx);
+                if (material_pass) {
+                    set_dbg_bit(temporal_dbg_bits, TEMP_DBG_MATERIAL_PASS_BIT);
+                } else if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                    temporal_fail_reason = TEMP_FAIL_MATERIAL;
+                }
+
+                if (!(normal_pass && depth_pass && material_pass)) {
                     continue;
                 }
             }
             if (pc_ray.enable_material_similarity > 0 && neighbor_material_idx != gBuffer_material_idx) {
+                if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                    temporal_fail_reason = TEMP_FAIL_MATERIAL;
+                }
                 continue;
             }
 
@@ -160,6 +236,8 @@ void main() {
             history_material_idx   = neighbor_material_idx;
             history_surface_uv     = neighbor_uv;
             found_history_surface  = true;
+            temporal_matched_index = uint(i + 1);
+            set_dbg_bit(temporal_dbg_bits, TEMP_DBG_FOUND_HISTORY_BIT);
             break;
         }
 
@@ -177,6 +255,11 @@ void main() {
             if (pc_ray.gi_max_reservoir_age > 0u &&
                 history_reservoir.selectedSample.age > pc_ray.gi_max_reservoir_age) {
                 found_history_surface = false;
+                if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                    temporal_fail_reason = TEMP_FAIL_AGE;
+                }
+            } else {
+                set_dbg_bit(temporal_dbg_bits, TEMP_DBG_AGE_PASS_BIT);
             }
 
             float history_jacobian = calc_gi_jacobian(event.p, history_event.p, history_reservoir.selectedSample);
@@ -186,6 +269,9 @@ void main() {
                 history_target_pdf > 0.0 &&
                 history_reservoir.reservoirWeight > 0.0 &&
                 history_reservoir.M > 0.0) {
+                set_dbg_bit(temporal_dbg_bits, TEMP_DBG_HISTORY_RES_VALID_BIT);
+                set_dbg_bit(temporal_dbg_bits, TEMP_DBG_JACOBIAN_PASS_BIT);
+                set_dbg_bit(temporal_dbg_bits, TEMP_DBG_TARGET_PDF_PASS_BIT);
                 RestirGIReservoir history_reservoir_adjusted = history_reservoir;
                 history_reservoir_adjusted.reservoirWeight *= history_jacobian;
 
@@ -196,6 +282,21 @@ void main() {
                                                             rng_state);
                 if (selected_history_sample) {
                     selected_target_pdf = history_target_pdf;
+                    set_dbg_bit(temporal_dbg_bits, TEMP_DBG_SELECTED_HISTORY_BIT);
+                }
+            } else if (found_history_surface) {
+                if (history_reservoir.reservoirWeight <= 0.0 || history_reservoir.M <= 0.0) {
+                    if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                        temporal_fail_reason = TEMP_FAIL_HISTORY_RES;
+                    }
+                } else if (history_jacobian <= 0.0) {
+                    if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                        temporal_fail_reason = TEMP_FAIL_JACOBIAN;
+                    }
+                } else if (history_target_pdf <= 0.0) {
+                    if (temporal_fail_reason == TEMP_FAIL_NONE) {
+                        temporal_fail_reason = TEMP_FAIL_TARGET_PDF;
+                    }
                 }
             }
         }
@@ -233,8 +334,18 @@ void main() {
         } else {
             combined_reservoir.selectedSample.age = 0u;
         }
+        combined_reservoir.selectedSample.samplePad0 = found_history_surface ? 1u : 0u;
+        combined_reservoir.selectedSample.samplePad1 = pack_temporal_debug(temporal_dbg_bits,
+                                                                            temporal_fail_reason,
+                                                                            temporal_tested_count,
+                                                                            temporal_matched_index);
     } else {
         combined_reservoir.reservoirWeight = 0;
+        combined_reservoir.selectedSample.samplePad0 = 0u;
+        combined_reservoir.selectedSample.samplePad1 = pack_temporal_debug(temporal_dbg_bits,
+                                                                            temporal_fail_reason,
+                                                                            temporal_tested_count,
+                                                                            temporal_matched_index);
     }
     spatial_reservoirs.r[pixel_idx] = combined_reservoir;
 }

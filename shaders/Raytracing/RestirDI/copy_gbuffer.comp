@@ -1,0 +1,34 @@
+#version 460
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+struct GBuffer {
+    vec3 position;
+    uint material_idx;
+    vec2 uv;
+    vec2 pad;
+    vec3 normal;
+    uint pad2;
+};
+
+layout(std430, binding = 0) readonly buffer SrcGBuffer {
+    GBuffer src[];
+};
+
+layout(std430, binding = 1) buffer DstGBuffer {
+    GBuffer dst[];
+};
+
+layout(push_constant) uniform CopyPC {
+    uint dst_offset;
+    uint count;
+} pc;
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= pc.count) {
+        return;
+    }
+    dst[pc.dst_offset + idx] = src[idx];
+}
+

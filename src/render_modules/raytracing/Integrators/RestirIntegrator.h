@@ -1,17 +1,21 @@
 #pragma once
 #include <array>
 #include "Integrator.h"
+#include "RenderPasses/GBufferPass.h"
 #include "Raytracing/RestirDI/di_commons.h"
 #include "Raytracing/RestirGI/gi_commons.h"
 class RestirIntegrator : public Integrator {
 public:
     RestirIntegrator(Device& device);
+    void init() override;
     void render(RenderGraph& renderGraph) override;
     void initScene(RTSceneEntry& entry) override;
     void onResize(uint32_t newWidth, uint32_t newHeight) override;
     void onUpdateGUI() override;
 
 protected:
+    static constexpr uint32_t PassSceneDescBufferCount = 16;
+
     struct ReuseSettings {
         uint32_t do_temporal_reuse       = 0;
         uint32_t do_spatial_reuse        = 0;
@@ -42,6 +46,7 @@ protected:
     ReuseSettings diReuseSettings{};
     ReuseSettings giReuseSettings{};
     void       updateReservoirBinding(const std::array<std::unique_ptr<Buffer>, ReservoirCount>& buffers, uint32_t temporalSlot, uint32_t passSlot, uint32_t spatialSlot);
+    Buffer&    preparePassSceneDesc(const std::array<std::unique_ptr<Buffer>, ReservoirCount>& buffers, uint32_t temporalSlot, uint32_t passSlot, uint32_t spatialSlot);
 
     std::unique_ptr<PipelineLayout> initialLayout;
     std::unique_ptr<PipelineLayout> temporalLayout;
@@ -51,8 +56,14 @@ protected:
     std::unique_ptr<PipelineLayout> giTemporalLayout;
     std::unique_ptr<PipelineLayout> giSpatialLayout;
     std::unique_ptr<PipelineLayout> giOutputLayout;
+    std::unique_ptr<PipelineLayout> gbufferRtLayout;
+    std::unique_ptr<GBufferPass>    gbufferPass;
 
     std::array<std::unique_ptr<Buffer>, ReservoirCount> reservoirBuffers{};
     std::array<std::unique_ptr<Buffer>, ReservoirCount> giReservoirBuffers{};
+    std::array<std::unique_ptr<Buffer>, PassSceneDescBufferCount> passSceneDescBuffers{};
+    uint32_t                                                  passSceneDescCursor = 0;
     std::unique_ptr<Buffer>                             gBuffer{nullptr};
+    std::unique_ptr<Buffer>                             gBufferScratch{nullptr};
+    bool                                                useRasterGBuffer = false;
 };

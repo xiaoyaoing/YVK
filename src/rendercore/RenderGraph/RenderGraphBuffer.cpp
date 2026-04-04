@@ -17,8 +17,7 @@ void RenderGraphBuffer::devirtualize() {
 }
 
 void RenderGraphBuffer::destroy() {
-    delete this;
-    //todo
+    // Lifetime is owned by RenderGraph; do not delete from compile/execute path.
 }
 
 RenderResourceType RenderGraphBuffer::getType() const {

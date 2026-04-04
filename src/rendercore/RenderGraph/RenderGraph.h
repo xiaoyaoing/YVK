@@ -189,6 +189,8 @@ public:
     ~RenderGraph() {
         for (const auto& passNode : mPassNodes)
             delete passNode;
+        for (const auto& resource : mResources)
+            delete resource;
     }
 
     bool getCutUnUsedResources() const;

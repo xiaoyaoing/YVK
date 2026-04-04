@@ -29,8 +29,7 @@ void RenderGraphTexture::devirtualize() {
 }
 
 void RenderGraphTexture::destroy() {
-    //todo handle this
-    delete this;
+    // Lifetime is owned by RenderGraph; do not delete from compile/execute path.
 }
 
 RenderResourceType RenderGraphTexture::getType() const {

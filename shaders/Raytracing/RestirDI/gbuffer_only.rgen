@@ -1,0 +1,53 @@
+#version 460
+#extension GL_EXT_ray_tracing : require
+#extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_EXT_scalar_block_layout : enable
+#extension GL_GOOGLE_include_directive : enable
+#extension GL_EXT_debug_printf : enable
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_atomic_float : require
+
+#include "di_commons.h"
+#include "../common.glsl"
+#include "../bsdf.glsl"
+#include "../util.glsl"
+
+layout(location = 0) rayPayloadEXT HitPayload hitPayload;
+layout(location = 1) rayPayloadEXT AnyHitPayload any_hit_payload;
+layout(push_constant) uniform _PushConstantRay { RestirDIPC pc_ray; };
+#include "../trace_common.glsl"
+#include "restir_di.glsl"
+
+void main() {
+    pixel_idx = gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;
+
+    const vec2 pixelCenter = vec2(gl_LaunchIDEXT.xy) + vec2(0.5);
+    const vec2 inUV        = pixelCenter / vec2(gl_LaunchSizeEXT.xy);
+    vec2       d           = inUV * 2.0 - 1.0;
+
+    vec3 origin    = (scene_ubo.viewInverse * vec4(0, 0, 0, 1)).xyz;
+    vec4 target    = scene_ubo.projInverse * vec4(d.x, d.y, 1, 1);
+    vec4 direction = scene_ubo.viewInverse * vec4(normalize(target.xyz / target.w), 0);
+
+    uint  rayFlags = gl_RayFlagsOpaqueEXT;
+    uint  cullMask = 0xff;
+    float tmin     = 0.001;
+    float tmax     = 10000.0;
+    traceRayEXT(tlas, rayFlags, cullMask, 0, 0, 0, origin.xyz, tmin, direction.xyz, tmax, 0);
+
+    if (hitPayload.material_idx == uint(-1)) {
+        store_gbuffer_invalid_current(pixel_idx);
+        return;
+    }
+
+    GBuffer gb;
+    gb.normal       = hitPayload.n_g;
+    gb.position     = hitPayload.p;
+    gb.uv           = hitPayload.uv;
+    gb.material_idx = hitPayload.material_idx;
+    gb.pad          = vec2(0);
+    gb.pad2         = 0;
+    store_gbuffer_current(pixel_idx, gb);
+}
+

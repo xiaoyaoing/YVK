@@ -122,10 +122,14 @@ void Integrator::initLightAreaDistribution(RenderGraph& _graph) {
 Integrator::~Integrator() {
 }
 
-void Integrator::bindRaytracingResources(CommandBuffer& commandBuffer)
+void Integrator::bindRaytracingResources(CommandBuffer& commandBuffer, Buffer* sceneDescOverride)
 
 {
-    g_context->bindAcceleration(0, entry_->tlas).bindBuffer(2, *entry_->sceneUboBuffer, 0, sizeof(SceneUbo)).bindBuffer(3, *entry_->sceneDescBuffer).bindBuffer(4, *entry_->rtLightBuffer);
+    Buffer* sceneDescBuffer = sceneDescOverride ? sceneDescOverride : entry_->sceneDescBuffer.get();
+    g_context->bindAcceleration(0, entry_->tlas)
+        .bindBuffer(2, *entry_->sceneUboBuffer, 0, sizeof(SceneUbo))
+        .bindBuffer(3, *sceneDescBuffer)
+        .bindBuffer(4, *entry_->rtLightBuffer);
     uint32_t arrayElement = 0;
     for (const auto& texture : mScene->getTextures()) {
         g_context->bindImageSampler(6, texture->getImage().getVkImageView(), texture->getSampler(), 1, arrayElement++);

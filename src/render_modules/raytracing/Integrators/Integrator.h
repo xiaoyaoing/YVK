@@ -18,7 +18,7 @@ public:
     virtual void update();
     void         initLightAreaDistribution(RenderGraph& graph);
 
-    virtual void bindRaytracingResources(CommandBuffer& commandBuffer);
+    virtual void bindRaytracingResources(CommandBuffer& commandBuffer, Buffer* sceneDescOverride = nullptr);
     virtual void onUpdateGUI() {}
 
     uint32_t getWidth() const { return width; }

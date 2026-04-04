@@ -146,7 +146,11 @@ PassNode::PassNode(const std::string& passName) {
 void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
     ResourceBarrierInfo barrierInfo;
     for (auto& resourceIt : mResourceUsage) {
-        auto  resource     = renderGraph.getResource(resourceIt.first);
+        auto resource = renderGraph.getResource(resourceIt.first);
+        if (!resource) {
+            LOGE("PassNode::resolveResourceUsages invalid resource handle in pass '{}', handle_index={}", getName(), resourceIt.first.index);
+            CHECK_RESULT(false);
+        }
         auto& stateTracker = renderGraph.getResourceStateTracker();
 
         auto state = stateTracker.getResourceState(resourceIt.first);
@@ -162,6 +166,14 @@ void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& co
             srcUsage = std::get<1>(state);
         }
         stateTracker.setResourceState(resourceIt.first, this, resourceIt.second);
+        if (resource->handle != resourceIt.first) {
+            LOGE("PassNode::resolveResourceUsages handle mismatch in pass '{}': key_index={}, resource_handle_index={}",
+                 getName(),
+                 resourceIt.first.index,
+                 resource->handle.index);
+            CHECK_RESULT(false);
+        }
+
         resource->resloveUsage(barrierInfo, srcUsage, resourceIt.second, srcState, getType());
     }
     VkDependencyInfo dependencyInfo{};
@@ -241,7 +253,7 @@ void RayTracingPassNode::execute(RenderGraph& renderGraph, CommandBuffer& comman
     if (settings.pipelineLayout)
         g_context->getPipelineState().setPipelineLayout(*settings.pipelineLayout);
     else {
-        CHECK_RESULT(settings.shaderPaths.size() > 0, "No shader paths provided for ray tracing pass");
+        CHECK_RESULT(settings.shaderPaths.size() > 0);
         g_context->bindShaders(settings.shaderPaths);
     }
     g_context->bindAcceleration(0, *settings.accel);

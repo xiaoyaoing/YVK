@@ -51,7 +51,8 @@ void main() {
     vec3 color = vec3(0);
     switch (pc_ray.debug_mode) {
         case 0: {
-            color = calc_L_vis(spatial_reservoir, event) * pc_ray.gi_scale;
+            vec3 gi_l = (pc_ray.gi_enable_final_visibility > 0u) ? calc_L_vis(spatial_reservoir, event) : calc_L(spatial_reservoir, event);
+            color     = gi_l * pc_ray.gi_scale;
             break;
         }
         case 1: {

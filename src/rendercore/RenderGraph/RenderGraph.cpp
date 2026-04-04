@@ -231,6 +231,14 @@ void RenderGraph::setUp() {
 }
 
 ResourceNode* RenderGraph::getResource(RenderGraphHandle handle) const {
+    if (!handle.isInitialized()) {
+        LOGE("RenderGraph::getResource called with uninitialized handle");
+        CHECK_RESULT(false);
+    }
+    if (handle.index >= mResources.size()) {
+        LOGE("RenderGraph::getResource handle out of range: index={}, resource_count={}", handle.index, mResources.size());
+        CHECK_RESULT(false);
+    }
     return mResources[handle.index];
 }
 
@@ -354,10 +362,8 @@ void RenderGraph::compile() {
         edge.resource->resourceUsage = edge.resource->resourceUsage | edge.usage;
     }
 
-    for (const auto& node : mResources) {
-        if (needToCutResource(node))
-            node->destroy();
-    }
+    // Do not destroy resource nodes here. Compile/execute still keep handles and pointers
+    // into mResources; node lifetime is owned by RenderGraph and released in its destructor.
 }
 void RenderGraph::clearPass() {
     for (const auto& passNode : mPassNodes)

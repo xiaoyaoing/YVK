@@ -62,6 +62,7 @@ struct RestirDIPC {
     uint  gi_enable_permutation_sampling;
     uint  gi_enable_fallback_sampling;
     uint  gi_uniform_random_number;
+    uint  gi_enable_final_visibility;
     uint  debug_mode;
     float debug_scale;
     uint  debug_padding0;

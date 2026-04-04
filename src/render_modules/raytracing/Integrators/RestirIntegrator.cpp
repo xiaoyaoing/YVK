@@ -31,6 +31,14 @@ struct RestirCombinePC {
 }
 
 RestirIntegrator::RestirIntegrator(Device& device) : Integrator(device) {
+    gbufferRtLayout = std::make_unique<PipelineLayout>(device, ShaderPipelineKey{
+                                                                   "Raytracing/RestirDI/gbuffer_only.rgen",
+                                                                   "Raytracing/PT/miss.rmiss",
+                                                                   "Raytracing/PT/miss_shadow.rmiss",
+                                                                   "Raytracing/PT/closesthit.rchit",
+                                                                   "Raytracing/ray.rahit",
+                                                               });
+
     initialLayout = std::make_unique<PipelineLayout>(device, ShaderPipelineKey{
                                                                  "Raytracing/RestirDI/initial_sample.rgen",
                                                                  "Raytracing/PT/miss.rmiss",
@@ -93,6 +101,12 @@ RestirIntegrator::RestirIntegrator(Device& device) : Integrator(device) {
                                                               });
 }
 
+void RestirIntegrator::init() {
+    Integrator::init();
+    gbufferPass = std::make_unique<GBufferPass>();
+    gbufferPass->init();
+}
+
 void RestirIntegrator::updateReservoirBinding(const std::array<std::unique_ptr<Buffer>, ReservoirCount>& buffers, uint32_t temporalSlot, uint32_t passSlot, uint32_t spatialSlot) {
     if (temporalSlot >= ReservoirCount || passSlot >= ReservoirCount || spatialSlot >= ReservoirCount) {
         LOGE("ReSTIR reservoir slot index out of range: temporal={}, pass={}, spatial={}", temporalSlot, passSlot, spatialSlot);
@@ -108,7 +122,37 @@ void RestirIntegrator::updateReservoirBinding(const std::array<std::unique_ptr<B
     entry_->sceneDescBuffer->uploadData(&entry_->sceneDesc, sizeof(SceneDesc));
 }
 
+Buffer& RestirIntegrator::preparePassSceneDesc(const std::array<std::unique_ptr<Buffer>, ReservoirCount>& buffers, uint32_t temporalSlot, uint32_t passSlot, uint32_t spatialSlot) {
+    if (temporalSlot >= ReservoirCount || passSlot >= ReservoirCount || spatialSlot >= ReservoirCount) {
+        LOGE("ReSTIR reservoir slot index out of range: temporal={}, pass={}, spatial={}", temporalSlot, passSlot, spatialSlot);
+        CHECK_RESULT(false);
+    }
+    if (!buffers[temporalSlot] || !buffers[passSlot] || !buffers[spatialSlot]) {
+        LOGE("ReSTIR reservoir buffer is null: temporal={}, pass={}, spatial={}", temporalSlot, passSlot, spatialSlot);
+        CHECK_RESULT(false);
+    }
+    auto& sceneDescBuffer = passSceneDescBuffers[passSceneDescCursor];
+    if (!sceneDescBuffer) {
+        LOGE("ReSTIR per-pass scene desc buffer not initialized: slot={}", passSceneDescCursor);
+        CHECK_RESULT(false);
+    }
+
+    SceneDesc passSceneDesc                         = entry_->sceneDesc;
+    passSceneDesc.restir_temporal_reservoir_addr   = buffers[temporalSlot]->getDeviceAddress();
+    passSceneDesc.restir_pass_reservoir_addr       = buffers[passSlot]->getDeviceAddress();
+    passSceneDesc.restir_spatial_reservoir_addr    = buffers[spatialSlot]->getDeviceAddress();
+    sceneDescBuffer->uploadData(&passSceneDesc, sizeof(SceneDesc));
+
+    Buffer& result = *sceneDescBuffer;
+    passSceneDescCursor = (passSceneDescCursor + 1u) % PassSceneDescBufferCount;
+    return result;
+}
+
 void RestirIntegrator::render(RenderGraph& renderGraph) {
+    if (pcPath.debug_mode > 3u) {
+        pcPath.debug_mode = 0u;
+    }
+    passSceneDescCursor = 0;
     pcPath.light_num = static_cast<uint32_t>(entry_->lights.size());
 
     if (!entry_->primAreaBuffersInitialized) {
@@ -126,10 +170,70 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
     if (pcPath.enable_di == 0 && pcPath.enable_gi == 0) {
         pcPath.enable_gi = 1;
     }
+    const bool runDi = pcPath.enable_di > 0;
+    const bool runGi = pcPath.enable_gi > 0;
 
-    auto addRestirChain = [this, &renderGraph](
+    auto gbufferHandle = renderGraph.importBuffer("restir_gbuffer_pingpong", gBuffer.get());
+    auto importReservoirHandles = [&renderGraph](const char* baseName, const std::array<std::unique_ptr<Buffer>, ReservoirCount>& buffers) {
+        std::array<RenderGraphHandle, ReservoirCount> handles{};
+        for (uint32_t i = 0; i < ReservoirCount; ++i) {
+            handles[i] = renderGraph.importBuffer(std::string(baseName) + "_" + std::to_string(i), buffers[i].get());
+        }
+        return handles;
+    };
+    std::array<RenderGraphHandle, ReservoirCount> diReservoirHandles{};
+    std::array<RenderGraphHandle, ReservoirCount> giReservoirHandles{};
+    if (runDi) {
+        diReservoirHandles = importReservoirHandles("restir_di_reservoir", reservoirBuffers);
+    }
+    if (runGi) {
+        giReservoirHandles = importReservoirHandles("restir_gi_reservoir", giReservoirBuffers);
+    }
+
+    if (useRasterGBuffer && gBufferScratch) {
+        auto scratchHandle  = renderGraph.importBuffer("restir_gbuffer_scratch", gBufferScratch.get());
+        gbufferPass->renderToBuffer(renderGraph, scratchHandle);
+
+        struct CopyGBufferPC {
+            uint32_t dst_offset;
+            uint32_t count;
+        };
+
+        renderGraph.addComputePass(
+            "ReSTIR GBuffer Copy",
+            [scratchHandle, gbufferHandle](RenderGraph::Builder& builder, ComputePassSettings& settings) {
+                builder.readBuffer(scratchHandle, BufferUsage::READ);
+                builder.writeBuffer(gbufferHandle, BufferUsage::STORAGE);
+            },
+            [this](RenderPassContext& context) {
+                CopyGBufferPC pc{
+                    .dst_offset = pcPath.gbuffer_current_index * width * height,
+                    .count      = width * height,
+                };
+                g_context->bindShaders({"Raytracing/RestirDI/copy_gbuffer.comp"});
+                g_context->bindBuffer(0, *gBufferScratch).bindBuffer(1, *gBuffer).bindPushConstants(pc).flushAndDispatch(context.commandBuffer, (pc.count + 63u) / 64u, 1, 1);
+            });
+    } else {
+        renderGraph.addRaytracingPass(
+            "ReSTIR GBuffer",
+            [this, gbufferHandle](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
+                settings.accel                       = &entry_->tlas;
+                settings.pipelineLayout              = gbufferRtLayout.get();
+                settings.rTPipelineSettings.dims     = {width, height, 1};
+                settings.rTPipelineSettings.maxDepth = 2;
+                builder.writeBuffer(gbufferHandle, BufferUsage::STORAGE);
+            },
+            [this](RenderPassContext& context) {
+                bindRaytracingResources(context.commandBuffer);
+                renderContext->bindPushConstants(pcPath);
+                renderContext->traceRay(context.commandBuffer, {width, height, 1});
+            });
+    }
+
+    auto addRestirChain = [this, &renderGraph, gbufferHandle](
                               const char*                                                passPrefix,
                               const std::array<std::unique_ptr<Buffer>, ReservoirCount>& buffers,
+                              std::array<RenderGraphHandle, ReservoirCount>              bufferHandles,
                               const RestirDIPC&                                          chainPc,
                               const RenderGraphHandle                                     chainOutput,
                               const std::string&                                          chainOutputName) {
@@ -151,16 +255,18 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
 
         renderGraph.addRaytracingPass(
             std::string(passPrefix) + " Initial Sample",
-            [this, chainOutput, chainInitialLayout](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
+            [this, chainOutput, chainInitialLayout, bufferHandles, gbufferHandle](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
                 settings.accel                       = &entry_->tlas;
                 settings.pipelineLayout              = chainInitialLayout;
                 settings.rTPipelineSettings.dims     = {width, height, 1};
                 settings.rTPipelineSettings.maxDepth = 5;
                 builder.writeTexture(chainOutput, TextureUsage::STORAGE);
+                builder.readBuffer(gbufferHandle, BufferUsage::READ);
+                builder.writeBuffer(bufferHandles[ReservoirWorkA], BufferUsage::STORAGE);
             },
             [this, &renderGraph, buffersPtr, chainPc, chainOutputName](RenderPassContext& context) {
-                updateReservoirBinding(*buffersPtr, ReservoirHistory, ReservoirWorkA, ReservoirWorkB);
-                bindRaytracingResources(context.commandBuffer);
+                Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, ReservoirWorkA, ReservoirWorkB);
+                bindRaytracingResources(context.commandBuffer, &passSceneDesc);
                 renderContext->bindPushConstants(chainPc);
                 renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
                 renderContext->traceRay(context.commandBuffer, {width, height, 1});
@@ -169,16 +275,20 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         if (runTemporalPass) {
             renderGraph.addRaytracingPass(
                 std::string(passPrefix) + " Temporal",
-                [this, chainOutput, chainTemporalLayout](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
+                [this, chainOutput, chainTemporalLayout, bufferHandles, gbufferHandle, temporalInputSlot, temporalOutputSlot](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
                     settings.accel                       = &entry_->tlas;
                     settings.pipelineLayout              = chainTemporalLayout;
                     settings.rTPipelineSettings.dims     = {width, height, 1};
                     settings.rTPipelineSettings.maxDepth = 5;
                     builder.writeTexture(chainOutput, TextureUsage::STORAGE);
+                    builder.readBuffer(gbufferHandle, BufferUsage::READ);
+                    builder.readBuffer(bufferHandles[ReservoirHistory], BufferUsage::READ);
+                    builder.readBuffer(bufferHandles[temporalInputSlot], BufferUsage::READ);
+                    builder.writeBuffer(bufferHandles[temporalOutputSlot], BufferUsage::STORAGE);
                 },
                 [this, &renderGraph, buffersPtr, chainPc, chainOutputName, temporalInputSlot, temporalOutputSlot](RenderPassContext& context) {
-                    updateReservoirBinding(*buffersPtr, ReservoirHistory, temporalInputSlot, temporalOutputSlot);
-                    bindRaytracingResources(context.commandBuffer);
+                    Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, temporalInputSlot, temporalOutputSlot);
+                    bindRaytracingResources(context.commandBuffer, &passSceneDesc);
                     renderContext->bindPushConstants(chainPc);
                     renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
                     renderContext->traceRay(context.commandBuffer, {width, height, 1});
@@ -188,16 +298,19 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         if (runSpatialPass) {
             renderGraph.addRaytracingPass(
                 std::string(passPrefix) + " Spatial",
-                [this, chainOutput, chainSpatialLayout](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
+                [this, chainOutput, chainSpatialLayout, bufferHandles, gbufferHandle, spatialInputSlot, spatialOutputSlot](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
                     settings.accel                       = &entry_->tlas;
                     settings.pipelineLayout              = chainSpatialLayout;
                     settings.rTPipelineSettings.dims     = {width, height, 1};
                     settings.rTPipelineSettings.maxDepth = 5;
                     builder.writeTexture(chainOutput, TextureUsage::STORAGE);
+                    builder.readBuffer(gbufferHandle, BufferUsage::READ);
+                    builder.readBuffer(bufferHandles[spatialInputSlot], BufferUsage::READ);
+                    builder.writeBuffer(bufferHandles[spatialOutputSlot], BufferUsage::STORAGE);
                 },
                 [this, &renderGraph, buffersPtr, chainPc, chainOutputName, spatialInputSlot, spatialOutputSlot](RenderPassContext& context) {
-                    updateReservoirBinding(*buffersPtr, ReservoirHistory, spatialInputSlot, spatialOutputSlot);
-                    bindRaytracingResources(context.commandBuffer);
+                    Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, spatialInputSlot, spatialOutputSlot);
+                    bindRaytracingResources(context.commandBuffer, &passSceneDesc);
                     renderContext->bindPushConstants(chainPc);
                     renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
                     renderContext->traceRay(context.commandBuffer, {width, height, 1});
@@ -207,24 +320,25 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         const std::string finalPassName = chainPc.restir_mode == 1 ? "Restir GI Pass" : "Restir DI Pass";
         renderGraph.addRaytracingPass(
             finalPassName,
-            [this, chainOutput, chainOutputLayout](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
+            [this, chainOutput, chainOutputLayout, bufferHandles, gbufferHandle, finalInputSlot](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
                 settings.accel                       = &entry_->tlas;
                 settings.pipelineLayout              = chainOutputLayout;
                 settings.rTPipelineSettings.dims     = {width, height, 1};
                 settings.rTPipelineSettings.maxDepth = 5;
                 builder.writeTexture(chainOutput, TextureUsage::STORAGE);
+                builder.readBuffer(gbufferHandle, BufferUsage::READ);
+                builder.readBuffer(bufferHandles[finalInputSlot], BufferUsage::READ);
+                builder.writeBuffer(bufferHandles[ReservoirHistory], BufferUsage::STORAGE);
             },
             [this, &renderGraph, buffersPtr, chainPc, chainOutputName, finalInputSlot](RenderPassContext& context) {
-                updateReservoirBinding(*buffersPtr, ReservoirHistory, finalInputSlot, finalInputSlot);
-                bindRaytracingResources(context.commandBuffer);
+                Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, finalInputSlot, finalInputSlot);
+                bindRaytracingResources(context.commandBuffer, &passSceneDesc);
                 renderContext->bindPushConstants(chainPc);
                 renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
                 renderContext->traceRay(context.commandBuffer, {width, height, 1});
             });
     };
 
-    const bool runDi = pcPath.enable_di > 0;
-    const bool runGi = pcPath.enable_gi > 0;
     const auto outputFormat = VK_FORMAT_R32G32B32A32_SFLOAT;
     auto diOutput = renderGraph.getBlackBoard().contains(kRestirDiOutputName)
                         ? renderGraph.getBlackBoard().getHandle(kRestirDiOutputName)
@@ -258,10 +372,11 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         diPc.gi_enable_permutation_sampling   = 0;
         diPc.gi_enable_fallback_sampling      = 0;
         diPc.gi_uniform_random_number         = 0;
+        diPc.gi_enable_final_visibility       = 0;
         diPc.restir_mode     = 0;
         diPc.output_additive = 0;
         diPc.enable_accumulation = 0;
-        addRestirChain("ReSTIR DI", reservoirBuffers, diPc, diOutput, kRestirDiOutputName);
+        addRestirChain("ReSTIR DI", reservoirBuffers, diReservoirHandles, diPc, diOutput, kRestirDiOutputName);
     }
 
     if (runGi) {
@@ -283,10 +398,11 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         giPc.gi_enable_permutation_sampling   = giReuseSettings.enable_permutation_sampling;
         giPc.gi_enable_fallback_sampling      = giReuseSettings.enable_fallback_sampling;
         giPc.gi_uniform_random_number         = frameUniformRandom(giPc.frame_num);
+        giPc.gi_enable_final_visibility       = pcPath.gi_enable_final_visibility;
         giPc.restir_mode     = 1;
         giPc.output_additive = 0;
         giPc.enable_accumulation = 0;
-        addRestirChain("ReSTIR GI", giReservoirBuffers, giPc, giOutput, kRestirGiOutputName);
+        addRestirChain("ReSTIR GI", giReservoirBuffers, giReservoirHandles, giPc, giOutput, kRestirGiOutputName);
     }
 
     renderGraph.addComputePass(
@@ -334,6 +450,19 @@ void RestirIntegrator::initScene(RTSceneEntry& entry) {
             VMA_MEMORY_USAGE_GPU_ONLY);
     }
     gBuffer = std::make_unique<Buffer>(device, sizeof(GBuffer) * width * height * 2, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_GPU_ONLY);
+    gBufferScratch = std::make_unique<Buffer>(
+        device,
+        sizeof(GBuffer) * width * height,
+        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+        VMA_MEMORY_USAGE_GPU_ONLY);
+    for (uint32_t i = 0; i < PassSceneDescBufferCount; ++i) {
+        passSceneDescBuffers[i] = std::make_unique<Buffer>(
+            device,
+            sizeof(SceneDesc),
+            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+            VMA_MEMORY_USAGE_CPU_TO_GPU);
+    }
+    passSceneDescCursor = 0;
     entry.sceneDesc.gbuffer_addr = gBuffer->getDeviceAddress();
     updateReservoirBinding(reservoirBuffers, ReservoirHistory, ReservoirWorkA, ReservoirWorkB);
 
@@ -342,8 +471,8 @@ void RestirIntegrator::initScene(RTSceneEntry& entry) {
     pcPath.min_depth                    = 0;
     pcPath.enable_accumulation          = 0;
     pcPath.frame_num                    = 0;
-    pcPath.do_spatial_reuse             = false;
-    pcPath.do_temporal_reuse            = false;
+    pcPath.do_spatial_reuse             = true;
+    pcPath.do_temporal_reuse            = true;
     pcPath.spatial_sample_count         = 0;
     pcPath.temporal_depth_threshold     = 0.1f;
     pcPath.temporal_normal_threshold    = 0.5f;
@@ -356,7 +485,7 @@ void RestirIntegrator::initScene(RTSceneEntry& entry) {
     pcPath.max_history_length           = 20;
     pcPath.per_frame_light_sample_count = 4;
     pcPath.per_frame_brdf_sample_count  = 0;
-    pcPath.enable_di                    = 0;
+    pcPath.enable_di                    = 1;
     pcPath.enable_gi                    = 1;
     pcPath.restir_mode                  = 0;
     pcPath.output_additive              = 0;
@@ -368,13 +497,18 @@ void RestirIntegrator::initScene(RTSceneEntry& entry) {
     pcPath.gi_enable_permutation_sampling   = 0;
     pcPath.gi_enable_fallback_sampling      = 1;
     pcPath.gi_uniform_random_number         = 0;
+    pcPath.gi_enable_final_visibility       = 1;
     pcPath.debug_mode                   = 0;
     pcPath.debug_scale                  = 1.0f;
 
     diReuseSettings = ReuseSettings{};
     giReuseSettings = ReuseSettings{};
     diReuseSettings.do_temporal_reuse            = 1;
+    diReuseSettings.do_spatial_reuse             = 1;
+    diReuseSettings.spatial_sample_count         = 1; // RTXDI DI default
     giReuseSettings.do_temporal_reuse            = 1;
+    giReuseSettings.do_spatial_reuse             = 1;
+    giReuseSettings.spatial_sample_count         = 2; // RTXDI GI default
     // Align GI temporal defaults with RTXDI official defaults (ReSTIRGI.cpp).
     giReuseSettings.temporal_depth_threshold       = 0.1f;
     giReuseSettings.temporal_normal_threshold      = 0.6f;
@@ -412,6 +546,12 @@ void RestirIntegrator::onResize(uint32_t newWidth, uint32_t newHeight) {
         sizeof(GBuffer) * width * height * 2,
         VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
         VMA_MEMORY_USAGE_GPU_ONLY);
+    gBufferScratch = std::make_unique<Buffer>(
+        device,
+        sizeof(GBuffer) * width * height,
+        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+        VMA_MEMORY_USAGE_GPU_ONLY);
+    passSceneDescCursor = 0;
     entry_->sceneDesc.gbuffer_addr = gBuffer->getDeviceAddress();
     updateReservoirBinding(reservoirBuffers, ReservoirHistory, ReservoirWorkA, ReservoirWorkB);
 
@@ -422,21 +562,50 @@ void RestirIntegrator::onResize(uint32_t newWidth, uint32_t newHeight) {
 
 void RestirIntegrator::onUpdateGUI() {
     Integrator::onUpdateGUI();
-    ImGui::TextUnformatted("ReSTIR");
+    const uint32_t prevEnableDi = pcPath.enable_di;
+    const uint32_t prevEnableGi = pcPath.enable_gi;
+    const uint32_t prevDiTemporal = diReuseSettings.do_temporal_reuse;
+    const uint32_t prevDiSpatial  = diReuseSettings.do_spatial_reuse;
+    const uint32_t prevGiTemporal = giReuseSettings.do_temporal_reuse;
+    const uint32_t prevGiSpatial  = giReuseSettings.do_spatial_reuse;
+    const bool     prevUseRasterGBuffer = useRasterGBuffer;
+
+    ImGui::SeparatorText("ReSTIR");
     ImGui::Checkbox("Enable DI", reinterpret_cast<bool*>(&pcPath.enable_di));
     ImGui::Checkbox("Enable GI", reinterpret_cast<bool*>(&pcPath.enable_gi));
     if (pcPath.enable_di == 0 && pcPath.enable_gi == 0) {
         pcPath.enable_gi = 1;
     }
+
+    if (pcPath.enable_di != prevEnableDi || pcPath.enable_gi != prevEnableGi) {
+        // Lightweight history reset on DI/GI mode switch.
+        pcPath.frame_num                   = 0;
+        pcPath.frame_num_from_view_changed = 0;
+        pcPath.gbuffer_current_index       = 0;
+    }
+
     bool enableAccumulation = pcPath.enable_accumulation > 0;
     if (ImGui::Checkbox("Enable Accumulation", &enableAccumulation)) {
         pcPath.enable_accumulation = enableAccumulation ? 1u : 0u;
         pcPath.frame_num_from_view_changed = 0;
     }
+    ImGui::Checkbox("Use Raster GBuffer Pass", &useRasterGBuffer);
+
+    static const char* kDebugModes[] = {
+        "Final Lighting",
+        "Primary BSDF f",
+        "Primary BSDF pdf",
+        "Secondary Radiance",
+    };
+    int debugMode = static_cast<int>(pcPath.debug_mode);
+    if (ImGui::Combo("Debug mode", &debugMode, kDebugModes, IM_ARRAYSIZE(kDebugModes))) {
+        pcPath.debug_mode = static_cast<uint>(debugMode);
+        pcPath.frame_num_from_view_changed = 0;
+    }
+    ImGui::SliderFloat("Debug scale", &pcPath.debug_scale, 0.01f, 100.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
 
     if (pcPath.enable_di > 0) {
-        ImGui::Separator();
-        ImGui::TextUnformatted("DI");
+        ImGui::SeparatorText("ReSTIR DI");
         ImGui::SliderInt("Per frame DI light sample count", reinterpret_cast<int*>(&pcPath.per_frame_light_sample_count), 1, 64);
         ImGui::SliderInt("Per frame DI BRDF sample count", reinterpret_cast<int*>(&pcPath.per_frame_brdf_sample_count), 0, 64);
         ImGui::Checkbox("DI temporal reuse", reinterpret_cast<bool*>(&diReuseSettings.do_temporal_reuse));
@@ -460,10 +629,10 @@ void RestirIntegrator::onUpdateGUI() {
     }
 
     if (pcPath.enable_gi > 0) {
-        ImGui::Separator();
-        ImGui::TextUnformatted("GI");
+        ImGui::SeparatorText("ReSTIR GI");
         ImGui::SliderInt("Per frame GI sample count", reinterpret_cast<int*>(&pcPath.gi_sample_count), 1, 64);
         ImGui::SliderFloat("GI scale", &pcPath.gi_scale, 0.0f, 10.0f);
+        ImGui::Checkbox("GI final visibility", reinterpret_cast<bool*>(&pcPath.gi_enable_final_visibility));
         ImGui::Checkbox("GI temporal reuse", reinterpret_cast<bool*>(&giReuseSettings.do_temporal_reuse));
         ImGui::Checkbox("GI spatial reuse", reinterpret_cast<bool*>(&giReuseSettings.do_spatial_reuse));
 
@@ -491,18 +660,14 @@ void RestirIntegrator::onUpdateGUI() {
         }
     }
 
-    ImGui::Separator();
-    ImGui::TextUnformatted("ReSTIR Debug View");
-    static const char* kDebugModes[] = {
-        "Final Lighting",
-        "Primary BSDF f",
-        "Primary BSDF pdf",
-        "Secondary Radiance",
-    };
-    int debugMode = static_cast<int>(pcPath.debug_mode);
-    if (ImGui::Combo("Debug mode", &debugMode, kDebugModes, IM_ARRAYSIZE(kDebugModes))) {
-        pcPath.debug_mode = static_cast<uint>(debugMode);
+    if (prevDiTemporal != diReuseSettings.do_temporal_reuse ||
+        prevDiSpatial != diReuseSettings.do_spatial_reuse ||
+        prevGiTemporal != giReuseSettings.do_temporal_reuse ||
+        prevGiSpatial != giReuseSettings.do_spatial_reuse ||
+        prevUseRasterGBuffer != useRasterGBuffer) {
+        // Reuse mode or GBuffer source changed: restart history to avoid mixing incompatible history chains.
+        pcPath.frame_num                   = 0;
         pcPath.frame_num_from_view_changed = 0;
+        pcPath.gbuffer_current_index       = 0;
     }
-    ImGui::SliderFloat("Debug scale", &pcPath.debug_scale, 0.01f, 100.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
 }
