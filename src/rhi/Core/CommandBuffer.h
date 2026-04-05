@@ -32,6 +32,27 @@ public:
     };
     CommandBuffer operator=(const CommandBuffer&) = delete;
     CommandBuffer(const CommandBuffer&) = delete;
+    CommandBuffer(CommandBuffer&& other) noexcept
+        : mQueueFlag(other.mQueueFlag),
+          mCommandBuffer(other.mCommandBuffer),
+          mDevice(other.mDevice),
+          mCommandPool(other.mCommandPool) {
+        other.mCommandBuffer = VK_NULL_HANDLE;
+    }
+    CommandBuffer& operator=(CommandBuffer&& other) noexcept {
+        if (this == &other) {
+            return *this;
+        }
+        if (mCommandBuffer != VK_NULL_HANDLE) {
+            vkFreeCommandBuffers(mDevice, mCommandPool, 1, &mCommandBuffer);
+        }
+        mQueueFlag            = other.mQueueFlag;
+        mCommandBuffer        = other.mCommandBuffer;
+        mDevice               = other.mDevice;
+        mCommandPool          = other.mCommandPool;
+        other.mCommandBuffer  = VK_NULL_HANDLE;
+        return *this;
+    }
     
     VkCommandBuffer getHandle() const { return mCommandBuffer; }
 

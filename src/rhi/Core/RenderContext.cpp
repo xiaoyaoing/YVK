@@ -2,6 +2,7 @@
 // Created by 鎵撳伐浜?on 2023/3/30.
 //
 #include "RenderContext.h"
+#include "CommandRecorder.h"
 #include "Core/CommandBuffer.h"
 #include "Core/Device/Device.h"
 #include "SwapChain.h"
@@ -26,10 +27,36 @@
 #include <unordered_set>
 
 RenderContext* g_context = nullptr;
+static thread_local std::vector<RenderContext::RecordingState*> tlsRecordingStateStack;
+
+RenderContext::RecordingState& RenderContext::currentRecordingState() {
+    if (!tlsRecordingStateStack.empty() && tlsRecordingStateStack.back()) {
+        return *tlsRecordingStateStack.back();
+    }
+    return defaultRecordingState;
+}
+
+const RenderContext::RecordingState& RenderContext::currentRecordingState() const {
+    if (!tlsRecordingStateStack.empty() && tlsRecordingStateStack.back()) {
+        return *tlsRecordingStateStack.back();
+    }
+    return defaultRecordingState;
+}
+
+void RenderContext::pushRecordingState(RecordingState* state) {
+    tlsRecordingStateStack.push_back(state ? state : &defaultRecordingState);
+}
+
+void RenderContext::popRecordingState() {
+    if (!tlsRecordingStateStack.empty()) {
+        tlsRecordingStateStack.pop_back();
+    }
+}
 
 void FrameResource::reset() {
     for (auto& it : bufferPools)
         it.second->reset();
+    secondaryCommandBuffers.clear();
 }
 
 FrameResource::FrameResource(Device& device) {
@@ -227,7 +254,7 @@ bool RenderContext::isPrepared() const {
 }
 
 PipelineState& RenderContext::getPipelineState() {
-    return pipelineState;
+    return currentRecordingState().pipelineState;
 }
 
 SgImage& RenderContext::getCurHwtexture() {
@@ -248,31 +275,35 @@ RenderContext& RenderContext::bindBuffer(uint32_t binding, const Buffer& buffer,
     if (range == 0) range = buffer.getSize();
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::UNIFORM);
-    resourceSets[setId].bindBuffer(buffer, offset, range, binding, array_element);
-    resourceSetsDirty = true;
+    auto& state = currentRecordingState();
+    state.resourceSets[setId].bindBuffer(buffer, offset, range, binding, array_element);
+    state.resourceSetsDirty = true;
     return *this;
 }
 
 RenderContext& RenderContext::bindImageSampler(uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::SAMPLER);
-    resourceSets[setId].bindImage(view, sampler, binding, array_element);
-    resourceSetsDirty = true;
+    auto& state = currentRecordingState();
+    state.resourceSets[setId].bindImage(view, sampler, binding, array_element);
+    state.resourceSetsDirty = true;
     return *this;
 }
 
 RenderContext& RenderContext::bindImage(uint32_t binding, const ImageView& view, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::INPUT);
-    resourceSets[setId].bindInput(view, binding, array_element);
-    resourceSetsDirty = true;
+    auto& state = currentRecordingState();
+    state.resourceSets[setId].bindInput(view, binding, array_element);
+    state.resourceSetsDirty = true;
     return *this;
 }
 RenderContext& RenderContext::bindSampler(uint32_t binding, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::SAMPLER);
-    resourceSets[setId].bindSampler(sampler, binding, array_element);
-    resourceSetsDirty = true;
+    auto& state = currentRecordingState();
+    state.resourceSets[setId].bindSampler(sampler, binding, array_element);
+    state.resourceSetsDirty = true;
     return *this;
 }
 
@@ -305,6 +336,7 @@ RenderContext& RenderContext::bindView(const View& view) {
 }
 
 RenderContext& RenderContext::bindPrimitiveGeom(CommandBuffer& commandBuffer, const Primitive& primitive) {
+    auto& pipelineState = currentRecordingState().pipelineState;
     VertexInputState vertexInputState;
     uint32_t         maxLoaction = 0;
 
@@ -360,6 +392,7 @@ RenderContext& RenderContext::bindPrimitiveGeom(CommandBuffer& commandBuffer, co
 }
 
 RenderContext& RenderContext::bindScene(CommandBuffer& commandBuffer, const Scene& scene) {
+    auto& pipelineState = currentRecordingState().pipelineState;
     VertexInputState vertexInputState;
     uint32_t         maxLoaction = 0;
     for (const auto& inputResource : pipelineState.getPipelineLayout().getShaderResources(ShaderResourceType::Input,
@@ -418,10 +451,11 @@ RenderContext& RenderContext::bindPrimitiveShading(CommandBuffer& commandBuffer,
 }
 
 const std::unordered_map<uint32_t, ResourceSet>& RenderContext::getResourceSets() const {
-    return resourceSets;
+    return currentRecordingState().resourceSets;
 }
 
 VkPipelineBindPoint RenderContext::getPipelineBindPoint() const {
+    const auto& pipelineState = currentRecordingState().pipelineState;
     switch (pipelineState.getPipelineType()) {
         case PIPELINE_TYPE::E_GRAPHICS:
             return VK_PIPELINE_BIND_POINT_GRAPHICS;
@@ -436,6 +470,8 @@ VkPipelineBindPoint RenderContext::getPipelineBindPoint() const {
 }
 
 void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelineBindPoint pipeline_bind_point) {
+    auto& recordingState = currentRecordingState();
+    auto& pipelineState  = recordingState.pipelineState;
     auto& pipelineLayout = pipelineState.getPipelineLayout();
 
     std::unordered_set<uint32_t> update_descriptor_sets;
@@ -443,18 +479,18 @@ void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelin
     for (auto& set_it : pipelineLayout.getShaderSets()) {
         uint32_t descriptor_set_id = set_it.first;
 
-        auto descriptor_set_layout_it = descriptor_set_layout_binding_state.find(descriptor_set_id);
+        auto descriptor_set_layout_it = recordingState.descriptorSetLayoutBindingState.find(descriptor_set_id);
 
-        if (descriptor_set_layout_it != descriptor_set_layout_binding_state.end()) {
+        if (descriptor_set_layout_it != recordingState.descriptorSetLayoutBindingState.end()) {
             if (descriptor_set_layout_it->second->getHandle() != pipelineLayout.getDescriptorLayout(descriptor_set_id).getHandle()) {
                 update_descriptor_sets.emplace(descriptor_set_id);
             }
         }
     }
 
-    for (auto set_it = descriptor_set_layout_binding_state.begin(); set_it != descriptor_set_layout_binding_state.end();) {
+    for (auto set_it = recordingState.descriptorSetLayoutBindingState.begin(); set_it != recordingState.descriptorSetLayoutBindingState.end();) {
         if (!pipelineLayout.hasLayout(set_it->first)) {
-            set_it = descriptor_set_layout_binding_state.erase(set_it);
+            set_it = recordingState.descriptorSetLayoutBindingState.erase(set_it);
         } else {
             ++set_it;
         }
@@ -463,11 +499,11 @@ void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelin
     //Two case wee need to update descriptor sets
     //1. descriptor set layout has been changed
     //2. resourceSets is dirty
-    if (resourceSetsDirty || !update_descriptor_sets.empty()) {
+    if (recordingState.resourceSetsDirty || !update_descriptor_sets.empty()) {
 
-        resourceSetsDirty = false;
+        recordingState.resourceSetsDirty = false;
 
-        for (auto& resourceSetIt : resourceSets) {
+        for (auto& resourceSetIt : recordingState.resourceSets) {
 
             //setId -> pair(binding,arrayElement)
             BindingMap<VkDescriptorBufferInfo>                       bufferInfos;
@@ -488,7 +524,7 @@ void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelin
                 continue;
 
             auto& descriptorSetLayout                            = pipelineLayout.getDescriptorLayout(descriptorSetID);
-            descriptor_set_layout_binding_state[descriptorSetID] = &descriptorSetLayout;
+            recordingState.descriptorSetLayoutBindingState[descriptorSetID] = &descriptorSetLayout;
 
             for (auto& bindingIt : resourceSet.getResourceBindings()) {
                 auto  bindingIndex     = bindingIt.first;
@@ -571,6 +607,7 @@ void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelin
 }
 
 void RenderContext::flushPipelineState(CommandBuffer& commandBuffer) {
+    auto& pipelineState = currentRecordingState().pipelineState;
     if (pipelineState.isDirty()) {
         commandBuffer.bindPipeline(device.getResourceCache().requestPipeline(this->getPipelineState()),
                                    getPipelineBindPoint());
@@ -614,6 +651,7 @@ void RenderContext::flushAndDrawMeshTasks(CommandBuffer& commandBuffer, uint gro
 }
 
 void RenderContext::beginRenderPass(CommandBuffer& commandBuffer, RenderTarget& renderTarget, const std::vector<SubpassInfo>& subpassInfos) {
+    auto& pipelineState = currentRecordingState().pipelineState;
     auto& renderPass  = device.getResourceCache().requestRenderPass(renderTarget.getAttachments(), subpassInfos);
     auto& framebuffer = device.getResourceCache().requestFrameBuffer(
         renderTarget, renderPass,renderTarget.getExtent());
@@ -631,9 +669,11 @@ void RenderContext::beginRenderPass(CommandBuffer& commandBuffer, RenderTarget& 
 }
 
 void RenderContext::nextSubpass(CommandBuffer& commandBuffer) {
+    auto& state = currentRecordingState();
+    auto& pipelineState = state.pipelineState;
     // clearPassResources();
     //   resourceSets.clear();
-    storePushConstants.clear();
+    state.pushConstants.clear();
 
     uint32_t subpassIdx = pipelineState.getSubpassIndex();
     pipelineState.setSubpassIndex(subpassIdx + 1);
@@ -646,19 +686,21 @@ void RenderContext::nextSubpass(CommandBuffer& commandBuffer) {
 }
 
 void RenderContext::flushPushConstantStage(CommandBuffer& commandBuffer) {
+    auto& state = currentRecordingState();
+    auto& pipelineState = state.pipelineState;
     // commandBuffer
-    if (storePushConstants.empty())
+    if (state.pushConstants.empty())
         return;
 
     auto& pipelineLayout    = pipelineState.getPipelineLayout();
-    auto  pushConstantRange = pipelineLayout.getPushConstantRangeStage(storePushConstants.size());
+    auto  pushConstantRange = pipelineLayout.getPushConstantRangeStage(state.pushConstants.size());
 
     if(pushConstantRange == 0) {
-         pushConstantRange = pipelineLayout.getPushConstantRangeStage(storePushConstants.size());
-        LOGE("Push Constant Size is too large,device support {},but current size is {}", maxPushConstantSize, storePushConstants.size());
+         pushConstantRange = pipelineLayout.getPushConstantRangeStage(state.pushConstants.size());
+        LOGE("Push Constant Size is too large,device support {},but current size is {}", maxPushConstantSize, state.pushConstants.size());
     }
-    vkCmdPushConstants(commandBuffer.getHandle(), pipelineLayout.getHandle(), pushConstantRange, 0, storePushConstants.size(), storePushConstants.data());
-    storePushConstants.clear();
+    vkCmdPushConstants(commandBuffer.getHandle(), pipelineLayout.getHandle(), pushConstantRange, 0, state.pushConstants.size(), state.pushConstants.data());
+    state.pushConstants.clear();
 }
 
 void RenderContext::flush(CommandBuffer& commandBuffer) {
@@ -668,6 +710,7 @@ void RenderContext::flush(CommandBuffer& commandBuffer) {
 }
 
 void RenderContext::endRenderPass(CommandBuffer& commandBuffer, RenderTarget& renderTarget) {
+    auto& pipelineState = currentRecordingState().pipelineState;
     commandBuffer.endPass();
     // resourceSets.clear();
 
@@ -684,20 +727,23 @@ void RenderContext::resetViewport(CommandBuffer& commandBuffer) {
 }
 
 void RenderContext::clearPassResources() {
-    resourceSets.clear();
-    storePushConstants.clear();
-    pipelineState.reset();
+    auto& state = currentRecordingState();
+    state.resourceSets.clear();
+    state.pushConstants.clear();
+    state.pipelineState.reset();
 }
 template<>
 RenderContext& RenderContext::bindPushConstants(const std::vector<uint8_t>& pushConstants) {
-    auto size = pushConstants.size() + storePushConstants.size();
+    auto& state = currentRecordingState();
+    auto size = pushConstants.size() + state.pushConstants.size();
     if (size > maxPushConstantSize) {
         LOGE("Push Constant Size is too large,device support {},but current size is {}", maxPushConstantSize, size);
     }
-    storePushConstants.insert(storePushConstants.end(), pushConstants.begin(), pushConstants.end());
+    state.pushConstants.insert(state.pushConstants.end(), pushConstants.begin(), pushConstants.end());
     return *this;
 }
 RenderContext &  RenderContext::bindShaders(const ShaderPipelineKey& shaderKeys) {
+    auto& pipelineState = currentRecordingState().pipelineState;
     auto & pipelineLayout = device.getResourceCache().requestPipelineLayout(shaderKeys);
     pipelineState.setPipelineLayout(pipelineLayout);
     return *this;
@@ -715,6 +761,18 @@ CommandBuffer& RenderContext::getGraphicCommandBuffer() {
 
 CommandBuffer& RenderContext::getComputeCommandBuffer() {
     return *frameResources[activeFrameIndex]->graphicCommandBuffer;
+}
+
+CommandBuffer& RenderContext::allocateSecondaryCommandBuffer(VkQueueFlags queueFlags) {
+    auto& frameResource = *frameResources[activeFrameIndex];
+    auto  cmd = std::make_unique<CommandBuffer>(
+        device.getCommandPool(queueFlags).allocateCommandBuffer(VK_COMMAND_BUFFER_LEVEL_SECONDARY, false, queueFlags));
+    frameResource.secondaryCommandBuffers.emplace_back(std::move(cmd));
+    return *frameResource.secondaryCommandBuffers.back();
+}
+
+CommandRecorder RenderContext::createRecorder(CommandBuffer& commandBuffer) {
+    return CommandRecorder(*this, commandBuffer);
 }
 
 Device& RenderContext::getDevice() {

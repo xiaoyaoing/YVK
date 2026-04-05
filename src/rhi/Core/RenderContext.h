@@ -26,6 +26,7 @@ class Sampler;
 
 class Scene;
 class View;
+class CommandRecorder;
 
 struct FrameResource {
     static constexpr uint32_t BUFFER_POOL_BLOCK_SIZE = 256;
@@ -61,6 +62,7 @@ struct FrameResource {
     // std::unique_ptr<CommandBuffer> computeComputeBuffer{nullptr};
 
     std::unordered_map<VkBufferUsageFlags, std::unique_ptr<BufferPool>> bufferPools{};
+    std::vector<std::unique_ptr<CommandBuffer>>         secondaryCommandBuffers{};
     Device*                                            device{nullptr};
     VkQueryPool                                        timestampQueryPool{VK_NULL_HANDLE};
     uint32_t                                           nextTimestampQuery{0};
@@ -103,6 +105,14 @@ enum class DescriptorSetPoints : uint32_t {
 
 class RenderContext {
 public:
+    struct RecordingState {
+        PipelineState                                       pipelineState;
+        std::unordered_map<uint32_t, DescriptorLayout*>     descriptorSetLayoutBindingState{};
+        std::unordered_map<uint32_t, ResourceSet>           resourceSets{};
+        bool                                                resourceSetsDirty{false};
+        std::vector<uint8_t>                                pushConstants{};
+    };
+
     // Resource Functions Begin
 
     RenderContext(Device& device, VkSurfaceKHR surface, Window& window);
@@ -112,8 +122,9 @@ public:
         if (setId == -1) {
             setId = static_cast<uint32_t>(DescriptorSetPoints::ACCELERATION);
         }
-        resourceSets[setId].bindAccel(acceleration, binding, array_element);
-        resourceSetsDirty = true;
+        auto& state = currentRecordingState();
+        state.resourceSets[setId].bindAccel(acceleration, binding, array_element);
+        state.resourceSetsDirty = true;
         return *this;
     }
     RenderContext& bindImageSampler(uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
@@ -203,6 +214,10 @@ public:
 
     CommandBuffer& getGraphicCommandBuffer();
     CommandBuffer& getComputeCommandBuffer();
+    CommandBuffer& allocateSecondaryCommandBuffer(VkQueueFlags queueFlags = VK_QUEUE_GRAPHICS_BIT);
+    CommandRecorder createRecorder(CommandBuffer& commandBuffer);
+    void pushRecordingState(RecordingState* state);
+    void popRecordingState();
     Device&        getDevice();
 
     void handleSurfaceChanges();
@@ -218,6 +233,9 @@ public:
     const FrameResource::TimestampProfile& getResolvedTimestampProfile() const;
 
 private:
+    RecordingState&       currentRecordingState();
+    const RecordingState& currentRecordingState() const;
+
     void resolveTimestampProfile(uint32_t frameIndex);
 
     bool        frameActive = false;
@@ -242,17 +260,11 @@ private:
         VkSemaphore graphicFinishedSem;
     } semaphores;
 
-    PipelineState pipelineState;
-
     std::vector<std::unique_ptr<FrameResource>> frameResources{};
 
     std::vector<SgImage> hwTextures;
 
-    std::unordered_map<uint32_t, DescriptorLayout*> descriptor_set_layout_binding_state;
-    std::unordered_map<uint32_t, ResourceSet>       resourceSets;
-    bool                                            resourceSetsDirty{false};
-
-    std::vector<uint8_t> storePushConstants;
+    RecordingState defaultRecordingState{};
     uint32_t             maxPushConstantSize;
     bool                 flipViewport = true;
     bool                 timestampProfilingSupported{false};
@@ -260,6 +272,7 @@ private:
 };
 
 extern RenderContext* g_context;
+using RenderDeviceContext = RenderContext;
 
 template<typename T>
 RenderContext& RenderContext::bindLight(const std::vector<SgLight>& lights, uint32_t setId, uint32_t binding) {

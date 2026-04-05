@@ -46,6 +46,7 @@ protected:
 };
 
 class CommandBuffer;
+class FrameGraphExecutor;
 
 class RenderGraph {
 public:
@@ -198,6 +199,7 @@ public:
     void setProfilingEnabled(bool enabled);
     bool isProfilingEnabled() const;
     const FrameProfile& getFrameProfile() const;
+    friend class FrameGraphExecutor;
     ResourceStateTracker& getResourceStateTracker(){
         return resourceStateTracker;
     }
