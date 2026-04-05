@@ -146,6 +146,12 @@ void RuntimeSceneManager::addSponzaRestirLight(Scene& scene) {
     scene.updateSceneUniformBuffer();
 }
 void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
+    for (const auto& light : scene.getLights()) {
+        if (light.name.rfind("RestirGridLight_", 0) == 0) {
+            return;
+        }
+    }
+
     const BBox sceneBBox = scene.getSceneBBox();
     const glm::vec3 bmin = sceneBBox.min();
     const glm::vec3 bmax = sceneBBox.max();

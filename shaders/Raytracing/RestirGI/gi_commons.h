@@ -7,15 +7,15 @@
 #ifdef __cplusplus
 struct ALIGN16 RestirGISample {
     vec3 position;
-    float pad0;
+    float reserved0;
     vec3 normal;
-    float pad1;
+    float reserved1;
     vec3 radiance;
-    float pad2;
+    float reserved2;
     uint age;
-    uint prim_idx;
-    uint samplePad0;
-    uint samplePad1;
+    uint reserved3;
+    uint reserved4;
+    uint reserved5;
 };
 
 struct ALIGN16 RestirGIReservoir {
@@ -31,15 +31,9 @@ static_assert(sizeof(RestirGIReservoir) == 80, "RestirGIReservoir host layout mu
 #else
 struct RestirGISample {
     vec3 position;
-    float pad0;
     vec3 normal;
-    float pad1;
     vec3 radiance;
-    float pad2;
     uint age;
-    uint prim_idx;
-    uint samplePad0;
-    uint samplePad1;
 };
 
 struct RestirGIReservoir {

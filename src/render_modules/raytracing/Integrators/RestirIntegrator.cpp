@@ -252,6 +252,11 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         PipelineLayout* chainOutputLayout   = isGi ? giOutputLayout.get() : outputLayout.get();
 
         const auto* buffersPtr = &buffers;
+        if (chainPc.do_temporal_reuse == 0) {
+            // RenderGraph currently culls resources by read-ref count.
+            // When temporal reuse is disabled, history can become write-only and be reported as unused.
+            renderGraph.setOutput(bufferHandles[ReservoirHistory]);
+        }
 
         renderGraph.addRaytracingPass(
             std::string(passPrefix) + " Initial Sample",
@@ -320,7 +325,7 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         const std::string finalPassName = chainPc.restir_mode == 1 ? "Restir GI Pass" : "Restir DI Pass";
         renderGraph.addRaytracingPass(
             finalPassName,
-            [this, chainOutput, chainOutputLayout, bufferHandles, gbufferHandle, finalInputSlot](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
+            [this, chainOutput, chainOutputLayout, bufferHandles, gbufferHandle, finalInputSlot, runTemporalPass](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
                 settings.accel                       = &entry_->tlas;
                 settings.pipelineLayout              = chainOutputLayout;
                 settings.rTPipelineSettings.dims     = {width, height, 1};
@@ -328,6 +333,11 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                 builder.writeTexture(chainOutput, TextureUsage::STORAGE);
                 builder.readBuffer(gbufferHandle, BufferUsage::READ);
                 builder.readBuffer(bufferHandles[finalInputSlot], BufferUsage::READ);
+                if (!runTemporalPass) {
+                    // Keep history reservoir alive in RenderGraph when this frame doesn't read it.
+                    // Otherwise the graph culler treats write-only imported resources as "unused".
+                    builder.readBuffer(bufferHandles[ReservoirHistory], BufferUsage::READ);
+                }
                 builder.writeBuffer(bufferHandles[ReservoirHistory], BufferUsage::STORAGE);
             },
             [this, &renderGraph, buffersPtr, chainPc, chainOutputName, finalInputSlot](RenderPassContext& context) {
@@ -612,7 +622,7 @@ void RestirIntegrator::onUpdateGUI() {
         ImGui::Checkbox("DI spatial reuse", reinterpret_cast<bool*>(&diReuseSettings.do_spatial_reuse));
 
         if (diReuseSettings.do_temporal_reuse || diReuseSettings.do_spatial_reuse) {
-            ImGui::SliderInt("DI max history length", reinterpret_cast<int*>(&diReuseSettings.max_history_length), 1, 100);
+            ImGui::SliderInt("DI max history length", reinterpret_cast<int*>(&diReuseSettings.max_history_length), 0, 100);
         }
         if (diReuseSettings.do_temporal_reuse) {
             ImGui::SliderFloat("DI temporal depth threshold", &diReuseSettings.temporal_depth_threshold, 0.001f, 1.0f, "%.4f", ImGuiSliderFlags_Logarithmic);
@@ -620,7 +630,7 @@ void RestirIntegrator::onUpdateGUI() {
             ImGui::SliderInt("DI temporal search radius", reinterpret_cast<int*>(&diReuseSettings.temporal_search_radius), 0, 16);
         }
         if (diReuseSettings.do_spatial_reuse) {
-            ImGui::SliderInt("DI spatial sample count", reinterpret_cast<int*>(&diReuseSettings.spatial_sample_count), 1, 32);
+            ImGui::SliderInt("DI spatial sample count", reinterpret_cast<int*>(&diReuseSettings.spatial_sample_count), 0, 32);
             ImGui::SliderFloat("DI spatial depth threshold", &diReuseSettings.spatial_depth_threshold, 0.001f, 1.0f, "%.4f", ImGuiSliderFlags_Logarithmic);
             ImGui::SliderFloat("DI spatial normal threshold", &diReuseSettings.spatial_normal_threshold, 0.0f, 1.1f);
             ImGui::SliderFloat("DI spatial radius", &diReuseSettings.spatial_sampling_radius, 1.0f, 32.0f);
@@ -637,7 +647,7 @@ void RestirIntegrator::onUpdateGUI() {
         ImGui::Checkbox("GI spatial reuse", reinterpret_cast<bool*>(&giReuseSettings.do_spatial_reuse));
 
         if (giReuseSettings.do_temporal_reuse || giReuseSettings.do_spatial_reuse) {
-            ImGui::SliderInt("GI max history length", reinterpret_cast<int*>(&giReuseSettings.max_history_length), 1, 100);
+            ImGui::SliderInt("GI max history length", reinterpret_cast<int*>(&giReuseSettings.max_history_length), 0, 100);
         }
         if (giReuseSettings.do_temporal_reuse) {
             ImGui::SliderFloat("GI temporal depth threshold", &giReuseSettings.temporal_depth_threshold, 0.001f, 1.0f, "%.4f", ImGuiSliderFlags_Logarithmic);
@@ -650,7 +660,7 @@ void RestirIntegrator::onUpdateGUI() {
             ImGui::Combo("GI temporal bias correction", reinterpret_cast<int*>(&giReuseSettings.temporal_bias_correction_mode), kGiBiasModes, IM_ARRAYSIZE(kGiBiasModes));
         }
         if (giReuseSettings.do_spatial_reuse) {
-            ImGui::SliderInt("GI spatial sample count", reinterpret_cast<int*>(&giReuseSettings.spatial_sample_count), 1, 32);
+            ImGui::SliderInt("GI spatial sample count", reinterpret_cast<int*>(&giReuseSettings.spatial_sample_count), 0, 32);
             ImGui::SliderFloat("GI spatial depth threshold", &giReuseSettings.spatial_depth_threshold, 0.001f, 1.0f, "%.4f", ImGuiSliderFlags_Logarithmic);
             ImGui::SliderFloat("GI spatial normal threshold", &giReuseSettings.spatial_normal_threshold, 0.0f, 1.1f);
             ImGui::SliderFloat("GI spatial radius", &giReuseSettings.spatial_sampling_radius, 1.0f, 32.0f);

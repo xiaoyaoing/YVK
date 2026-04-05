@@ -1,6 +1,10 @@
 #include "RayTracingEditorRenderer.h"
 
 #include "app/editor/EditorApplication.h"
+#include "Scene/RuntimeSceneManager.h"
+
+#include <algorithm>
+#include <cctype>
 
 RTRenderer& RayTracingEditorRendererBase::renderer() {
     return *mRenderer;
@@ -47,6 +51,21 @@ std::unique_ptr<RTRenderer> PathTracingEditorRenderer::createRenderer() const {
 
 std::unique_ptr<RTRenderer> DDGIEditorRenderer::createRenderer() const {
     return std::make_unique<DDGIRTRenderer>();
+}
+
+void RestirDIEditorRenderer::onSceneLoaded(EditorApplication& editor) {
+    editor.finalizeSceneLoaded();
+
+    Scene* scene = editor.getScene();
+    if (scene) {
+        std::string lowerPath = scene->getPath().string();
+        std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (lowerPath.find("sponza") != std::string::npos) {
+            RuntimeSceneManager::addSponzaRestirPointLight(*scene);
+        }
+    }
+
+    renderer().onSceneLoaded(editor.getDevice(), *editor.getScene());
 }
 
 std::unique_ptr<RTRenderer> RestirDIEditorRenderer::createRenderer() const {

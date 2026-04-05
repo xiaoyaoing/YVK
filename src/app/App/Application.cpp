@@ -23,7 +23,6 @@
 #include "Scene/SceneLoader/ObjLoader.hpp"
 #include "Scene/SceneLoader/SceneLoaderInterface.h"
 #include "Scene/SceneLoader/gltfloader.h"
-#include "Scene/RuntimeSceneManager.h"
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/stdout_color_sinks.h"
 #include <imgui.h>
@@ -845,12 +844,6 @@ void Application::onSceneLoaded() {
     }
     initView();
     Config::GetInstance().CameraFromConfig(*camera,scene->getName());
-
-    std::string lowerPath = scene->getPath().string();
-    std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (lowerPath.find("sponza") != std::string::npos) {
-        RuntimeSceneManager::addSponzaRestirPointLight(*scene);
-    }
 
     sceneFirstLoad = false;
 

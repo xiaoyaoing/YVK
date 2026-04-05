@@ -119,17 +119,11 @@ RestirGIReservoir init_restir_gi_reservoir() {
     reservoir.selectedSample.normal     = vec3(0);
     reservoir.selectedSample.radiance   = vec3(0);
     reservoir.selectedSample.age        = 0;
-    reservoir.selectedSample.prim_idx   = uint(-1);
-    reservoir.selectedSample.pad0       = 0;
-    reservoir.selectedSample.pad1       = 0;
-    reservoir.selectedSample.pad2       = 0;
-    reservoir.selectedSample.samplePad0 = 0;
-    reservoir.selectedSample.samplePad1 = 0;
     return reservoir;
 }
 
 bool is_valid_gi_sample(const RestirGISample sample_data) {
-    return sample_data.prim_idx != uint(-1);
+    return dot(sample_data.normal, sample_data.normal) > 0.0;
 }
 
 bool stream_reservoir(inout RestirGIReservoir reservoir,
@@ -177,17 +171,6 @@ void finalize_reservoir_with_normalization(inout RestirGIReservoir reservoir,
     reservoir.reservoirWeight = reservoir.weightSum * normalization_numerator / denom;
 }
 
-vec3 calc_primary_hit_emission(const vec3 ray_dir) {
-    if (hitPayload.material_idx == uint(-1) || hitPayload.prim_idx == uint(-1)) {
-        return vec3(0);
-    }
-    uint light_idx = prim_infos.p[hitPayload.prim_idx].light_index;
-    if (light_idx == uint(-1) || light_idx >= pc_ray.light_num) {
-        return vec3(0);
-    }
-    return eval_light(lights[light_idx], hitPayload.p, hitPayload.n_g, ray_dir);
-}
-
 vec3 eval_gi_sample_unshadowed(inout SurfaceScatterEvent event, const RestirGISample sample_data) {
     if (!is_valid_gi_sample(sample_data)) {
         return vec3(0);
@@ -205,35 +188,6 @@ vec3 eval_gi_sample_unshadowed(inout SurfaceScatterEvent event, const RestirGISa
 
 bool test_gi_sample_visibility(in SurfaceScatterEvent event, const RestirGISample sample_data) {
     vec3 to_sample = sample_data.position - event.p;
-    float dist     = length(to_sample);
-    if (dist <= EPS) {
-        return false;
-    }
-    vec3 wi_world      = to_sample / dist;
-    vec3 shadow_origin = offset_ray_origin(event.p, event.frame.n, wi_world, 8.0, 2.0);
-    float shadow_tmax  = max(dist - EPS, 0.0);
-
-    HitPayload saved_payload = hitPayload;
-    hitPayload.material_idx = uint(-1);
-    hitPayload.prim_idx     = uint(-1);
-    traceRayEXT(tlas,
-                gl_RayFlagsOpaqueEXT,
-                0xFF,
-                0,
-                0,
-                0,
-                shadow_origin,
-                0.0,
-                wi_world,
-                shadow_tmax + EPS,
-                0);
-    bool visible = hitPayload.prim_idx == sample_data.prim_idx;
-    hitPayload   = saved_payload;
-    return visible;
-}
-
-bool conservative_visibility_to_sample(in SurfaceScatterEvent event, const vec3 sample_position) {
-    vec3 to_sample = sample_position - event.p;
     float dist     = length(to_sample);
     if (dist <= EPS) {
         return false;
@@ -279,12 +233,6 @@ bool restir_sample_gi(in SurfaceScatterEvent event,
     sample_data.normal   = vec3(0);
     sample_data.radiance = vec3(0);
     sample_data.age      = 0;
-    sample_data.prim_idx = uint(-1);
-    sample_data.pad0     = 0;
-    sample_data.pad1     = 0;
-    sample_data.pad2     = 0;
-    sample_data.samplePad0 = 0;
-    sample_data.samplePad1 = 0;
     source_pdf_inv = 0.0;
 
     SurfaceScatterEvent local_event = event;
@@ -295,7 +243,6 @@ bool restir_sample_gi(in SurfaceScatterEvent event,
 
     vec3 secondary_ray_dir = to_world(local_event.frame, local_event.wi);
     hitPayload.material_idx = uint(-1);
-    hitPayload.prim_idx     = uint(-1);
     traceRayEXT(tlas,
                 gl_RayFlagsOpaqueEXT,
                 0xFF,
@@ -313,16 +260,11 @@ bool restir_sample_gi(in SurfaceScatterEvent event,
     }
 
     SurfaceScatterEvent secondary_event = make_surface_scatter_event(hitPayload, -secondary_ray_dir);
-    vec3 direct_radiance = sample_secondary_direct_lighting(secondary_event, rng_state);
-    vec3 emissive_radiance = calc_primary_hit_emission(-secondary_ray_dir);
-    vec3 secondary_radiance = direct_radiance + emissive_radiance;
+    vec3 secondary_radiance = sample_secondary_direct_lighting(secondary_event, rng_state) +
+                              materials.m[hitPayload.material_idx].emissiveFactor;
     sample_data.position = hitPayload.p;
     sample_data.normal   = hitPayload.n_g;
     sample_data.radiance = secondary_radiance;
-    sample_data.prim_idx = hitPayload.prim_idx;
-    sample_data.pad0     = luminance(bsdf_record.f);
-    sample_data.pad1     = bsdf_record.pdf;
-    sample_data.pad2     = luminance(secondary_radiance);
     source_pdf_inv       = 1.0 / max(bsdf_record.pdf, 1e-6);
 
     return true;

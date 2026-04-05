@@ -40,6 +40,7 @@ protected:
 class RestirDIEditorRenderer final : public RayTracingEditorRendererBase {
 public:
     std::string_view getName() const override { return "ReSTIR DI"; }
+    void onSceneLoaded(EditorApplication& editor) override;
 protected:
     std::unique_ptr<RTRenderer> createRenderer() const override;
 };
