@@ -12,13 +12,14 @@ class Device;
 class RenderGraph;
 class Scene;
 class Camera;
+class View;
 
 class RTRenderer {
 public:
     virtual ~RTRenderer() = default;
 
     void initialize(Device& device, const RTConfing& config);
-    void onSceneLoaded(Device& device, Scene& scene);
+    void onSceneLoaded(Device& device, Scene& scene, View* view);
     void onResize(uint32_t width, uint32_t height);
     void render(RenderGraph& renderGraph, Camera& camera);
     void updateGui();

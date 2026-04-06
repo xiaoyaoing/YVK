@@ -7,6 +7,7 @@
 #include <Scene/Scene.h>
 #include <cmath>
 #include <iterator>
+#include <algorithm>
 
 uint32_t getIndexStride(VkIndexType indexType) {
     switch (indexType) {
@@ -146,10 +147,17 @@ void RuntimeSceneManager::addSponzaRestirLight(Scene& scene) {
     scene.updateSceneUniformBuffer();
 }
 void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
-    for (const auto& light : scene.getLights()) {
-        if (light.name.rfind("RestirGridLight_", 0) == 0) {
-            return;
+    bool hasExistingRestirGrid = false;
+    for (auto& light : scene.getLights()) {
+        if (light.name.rfind("RestirGridLight_", 0) == 0 || light.name == "DebugSinglePointLight") {
+            light.visibility = LightVisibility::RayTracing;
         }
+        if (light.name.rfind("RestirGridLight_", 0) == 0) {
+            hasExistingRestirGrid = true;
+        }
+    }
+    if (hasExistingRestirGrid) {
+        return;
     }
 
     const BBox sceneBBox = scene.getSceneBBox();
@@ -196,10 +204,29 @@ void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
                 scene.addLight(SgLight{
                     .name            = "RestirGridLight_" + std::to_string(ix) + "_" + std::to_string(iy) + "_" + std::to_string(iz),
                     .type            = LIGHT_TYPE::Point,
-                    .lightProperties = props
+                    .lightProperties = props,
+                    .visibility      = LightVisibility::RayTracing
                 });
             }
         }
+    }
+}
+
+void RuntimeSceneManager::removeRestirComparisonPointLights(Scene& scene) {
+    auto& lights = scene.getLights();
+    const auto oldCount = lights.size();
+
+    std::erase_if(lights, [](const SgLight& light) {
+        if (light.type != LIGHT_TYPE::Point) {
+            return false;
+        }
+        return light.name.rfind("RestirGridLight_", 0) == 0 ||
+               light.name == "DebugSinglePointLight";
+    });
+
+    const auto removed = oldCount - lights.size();
+    if (removed > 0) {
+        LOGI("Removed {} ReSTIR comparison point lights for current renderer.", removed);
     }
 }
 
@@ -223,6 +250,7 @@ void RuntimeSceneManager::addDebugSinglePointLight(Scene& scene) {
         .name            = "DebugSinglePointLight",
         .type            = LIGHT_TYPE::Point,
         .lightProperties = props,
+        .visibility      = LightVisibility::RayTracing,
     });
 }
 

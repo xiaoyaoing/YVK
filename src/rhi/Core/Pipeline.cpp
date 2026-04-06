@@ -135,7 +135,7 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
         //todo add pipeline cache
         VK_CHECK_RESULT(vkCreateGraphicsPipelines(device.getHandle(), nullptr, 1, &createInfo, nullptr, &pipeline))
 
-        LOGI("Graphics pipeline created");
+        //LOGI("Graphics pipeline created");
     } else if (type == PIPELINE_TYPE::E_RAY_TRACING) {
         auto settings = pipelineState.getrTPipelineSettings();
 
@@ -186,14 +186,7 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
         }
 
         VkRayTracingPipelineCreateInfoKHR pipeline_CI = {VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_KHR};
-
-        std::vector<VkDynamicState> states = {
-            VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR
-        };
-        VkPipelineDynamicStateCreateInfo dynamicState{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-        dynamicState.dynamicStateCount = states.size();
-        dynamicState.pDynamicStates    = states.data();
-        pipeline_CI.pDynamicState                = &dynamicState;
+        pipeline_CI.pDynamicState                = nullptr;
         pipeline_CI.stageCount                   = stageCreateInfos.size();
         pipeline_CI.pStages                      = stageCreateInfos.data();
         pipeline_CI.groupCount                   = static_cast<uint32_t>(groups.size());
@@ -203,7 +196,7 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
         pipeline_CI.flags                        = 0;
         VK_CHECK_RESULT(vkCreateRayTracingPipelinesKHR(device.getHandle(), {}, {}, 1, &pipeline_CI, nullptr, &pipeline));
 
-        LOGI("Ray tracing pipeline created");
+        // LOGI("Ray tracing pipeline created");
 
         mSbtWarpper = std::make_unique<SbtWarpper>(device);
         mSbtWarpper->create(pipeline, pipeline_CI);
@@ -215,6 +208,6 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
         createInfo.stage  = stageCreateInfos[0];
         VK_CHECK_RESULT(vkCreateComputePipelines(device.getHandle(), nullptr, 1, &createInfo, nullptr, &pipeline))
 
-        LOGI("Compute pipeline created");
+        //LOGI("Compute pipeline created");
     }
 }

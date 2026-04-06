@@ -2,6 +2,7 @@
 #include "ClipmapRegion.h"
 #include "VxgiCommon.h"
 #include "Core/Buffer.h"
+#include "Core/Images/Sampler.h"
 #include "Core/PipelineLayout.h"
 #include "RenderGraph/RenderGraphId.h"
 #include "RenderPasses/RenderPassBase.h"
@@ -17,4 +18,5 @@ protected:
     std::unique_ptr<PipelineLayout> mPipelineLayout;
     std::vector<Buffer>             mUniformBuffers;
     std::unique_ptr<Primitive>      mVoxelPrimitive;
+    std::unique_ptr<Sampler>        mRadianceMapSampler;
 };

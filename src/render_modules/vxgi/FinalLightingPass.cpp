@@ -24,7 +24,6 @@ void FinalLightingPass::init() {
     ShaderPipelineKey shaderPaths{"vxgi/voxelConeTracing.vert", "vxgi/voxelConeTracing.frag"};
     mFinalLightingPipelineLayout = std::make_unique<PipelineLayout>(g_context->getDevice(), shaderPaths);
     mRadianceMapSampler          = std::make_unique<Sampler>(g_context->getDevice(), VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 0.0f);
-    g_manager->putPtr("radiance_map_sampler", mRadianceMapSampler.get());
 }
 void FinalLightingPass::render(RenderGraph& rg) {
     rg.addGraphicPass(
@@ -45,7 +44,7 @@ void FinalLightingPass::render(RenderGraph& rg) {
             builder.declare(desc);
         },
         [&](RenderPassContext& context) {
-            auto& view = *g_manager->fetchPtr<View>("view");
+            auto& view = requireView();
             view.bindViewBuffer().bindViewShading();
 
             auto& blackBoard  = rg.getBlackBoard();

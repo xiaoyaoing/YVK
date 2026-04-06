@@ -28,7 +28,7 @@ void VxgiRenderer::initialize(EditorApplication& editor) {
         return;
     }
 
-    GlslCompiler::forceRecompile = true;
+    GlslCompiler::setForceRecompile(false);
 
     if (VxgiContext::getBBoxes().empty()) {
         for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
@@ -43,6 +43,11 @@ void VxgiRenderer::initialize(EditorApplication& editor) {
     passes.emplace_back(std::make_unique<CopyAlphaPass>());
     passes.emplace_back(std::make_unique<FinalLightingPass>());
 
+    for (auto& pass : passes) {
+        pass->setView(editor.getView());
+    }
+    mVisualizeVoxelPass.setView(editor.getView());
+
     ClipMapCleaner::init();
     for (auto& pass : passes) {
         pass->init();
@@ -51,15 +56,17 @@ void VxgiRenderer::initialize(EditorApplication& editor) {
     mInitialized = true;
 }
 
-void VxgiRenderer::onActivated(EditorApplication&) {
+void VxgiRenderer::onActivated(EditorApplication& editor) {
     g_context->setFlipViewport(false);
+    (void)editor;
 }
 
 void VxgiRenderer::onSceneLoaded(EditorApplication& editor) {
     editor.finalizeSceneLoaded();
-    g_manager->putPtr("scene", editor.getScene());
-    g_manager->putPtr("view", editor.getView());
-    g_manager->putPtr("camera", &editor.getCamera());
+    for (auto& pass : passes) {
+        pass->setView(editor.getView());
+    }
+    mVisualizeVoxelPass.setView(editor.getView());
     updateClipRegions(editor);
 }
 

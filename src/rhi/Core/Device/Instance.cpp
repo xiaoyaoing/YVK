@@ -16,14 +16,11 @@ bool enableExtension(const char*                               requiredExtName,
             if (it != enabledExtensions.end()) {
                 // Extension is already enabled
             } else {
-                LOGI("Extension {} found, enabling it", requiredExtName);
                 enabledExtensions.emplace_back(requiredExtName);
             }
             return true;
         }
     }
-
-    LOGI("Extension {} not found", requiredExtName);
     return false;
 }
 
@@ -62,9 +59,6 @@ Instance::Instance(const std::string&                           application_name
     props.resize(extensionCount);
     vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, props.data());
 
-    LOGI("Available extension: ")
-    for (int i = 0; i < props.size(); i++)
-        LOGI(props[i].extensionName);
     for (const auto& requiredExtension : required_extensions) {
         if (!enableExtension(requiredExtension.first, props, enabledExtensions)) {
             if (requiredExtension.second) {

@@ -49,10 +49,10 @@ void LightingPass::render(RenderGraph& rg) {
         },
         [&](RenderPassContext& context) {
             auto& commandBuffer = context.commandBuffer;
-            auto  view          = g_manager->fetchPtr<View>("view");
+            auto& view          = requireView();
             auto& blackBoard    = rg.getBlackBoard();
             g_context->getPipelineState().setPipelineLayout(*mPipelineLayout).setRasterizationState({.cullMode = VK_CULL_MODE_NONE}).setDepthStencilState({.depthTestEnable = false});
-            view->bindViewBuffer().bindViewShading();
+            view.bindViewBuffer().bindViewShading();
             g_context->bindImage(0, blackBoard.getImageView("diffuse"))
                 .bindImage(1, blackBoard.getImageView("normal"))
                 .bindImage(2, blackBoard.getImageView("emission"))
@@ -77,10 +77,10 @@ void ForwardPass::render(RenderGraph& rg) {
             RenderGraphPassDescriptor desc{};
             desc.setTextures({output, depth}).addSubpass({.outputAttachments = {output,depth}});
             builder.declare(desc); }, [&](RenderPassContext& context) {
-            auto view = g_manager->fetchPtr<View>("view");
+            auto& view = requireView();
 
             g_context->getPipelineState().setPipelineLayout(*mPipelineLayout);
-            view->bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer);
+            view.bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer);
 
             auto& blackBoard     = rg.getBlackBoard();
             auto& irradianceCube = blackBoard.getImageView("irradianceCube");
@@ -89,7 +89,7 @@ void ForwardPass::render(RenderGraph& rg) {
 
             IBLLightingPassPushConstant constant;
             constant.prefilteredCubeMipLevels = prefilterCube.getImage().getMipLevelCount();
-            if (const auto* sky = getSkyLightFromView(view)) {
+            if (const auto* sky = getSkyLightFromView(&view)) {
                 constant.scaleIBLAmbient = sky->lightProperties.intensity;
                 constant.iblRotation = sky->lightProperties.world_matrix;
             }
@@ -101,7 +101,7 @@ void ForwardPass::render(RenderGraph& rg) {
             g_context->bindImageSampler(0, irradianceCube, irradianceCubeSampler).bindImageSampler(1, prefilterCube, prefilterCubeSampler).bindImageSampler(2, brdfLUT, brdfLUTSampler);
 
             g_context->getPipelineState().setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS});
-            view->drawPrimitives(context.commandBuffer, [&view](const Primitive& primitive) { return view->getAlphaMode(primitive) == AlphaMode::OPAQUE; });
+            view.drawPrimitives(context.commandBuffer, [&view](const Primitive& primitive) { return view.getAlphaMode(primitive) == AlphaMode::OPAQUE; });
 
             ColorBlendAttachmentState colorBlendAttachmentState{};
             colorBlendAttachmentState.blendEnable = VK_TRUE;
@@ -118,7 +118,7 @@ void ForwardPass::render(RenderGraph& rg) {
             g_context->getPipelineState().setColorBlendState(blendState);
 
             g_context->getPipelineState().setDepthStencilState({.depthTestEnable = false});
-            view->drawPrimitives(context.commandBuffer, [&view](const Primitive& primitive) { return view->getAlphaMode(primitive) == AlphaMode::BLEND; }); });
+            view.drawPrimitives(context.commandBuffer, [&view](const Primitive& primitive) { return view.getAlphaMode(primitive) == AlphaMode::BLEND; }); });
 }
 void ForwardPass::init() {
     PassBase::init();
@@ -151,10 +151,10 @@ void IBLLightingPass::render(RenderGraph& rg) {
         },
         [&](RenderPassContext& context) {
             auto& commandBuffer = context.commandBuffer;
-            auto  view          = g_manager->fetchPtr<View>("view");
+            auto& view          = requireView();
             auto& blackBoard    = rg.getBlackBoard();
             g_context->getPipelineState().setPipelineLayout(g_context->getDevice().getResourceCache().requestPipelineLayout(ShaderPipelineKey{"full_screen.vert", "pbrLab/lighting_ibl.frag"})).setRasterizationState({.cullMode = VK_CULL_MODE_NONE}).setDepthStencilState({.depthTestEnable = false});
-            view->bindViewBuffer();
+            view.bindViewBuffer();
 
             auto& irradianceCube = blackBoard.getImageView("irradianceCube");
             auto& prefilterCube  = blackBoard.getImageView("prefilterCube");
@@ -163,7 +163,7 @@ void IBLLightingPass::render(RenderGraph& rg) {
             IBLLightingPassPushConstant constant;
             constant.prefilteredCubeMipLevels = prefilterCube.getImage().getMipLevelCount();
             constant.debugMode                = debugMode;
-            if (const auto* sky = getSkyLightFromView(view)) {
+            if (const auto* sky = getSkyLightFromView(&view)) {
                 constant.scaleIBLAmbient = sky->lightProperties.intensity;
                 constant.iblRotation = sky->lightProperties.world_matrix;
             }
@@ -174,7 +174,7 @@ void IBLLightingPass::render(RenderGraph& rg) {
             auto& brdfLUTSampler        = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1);
             g_context->bindImageSampler(0, irradianceCube, irradianceCubeSampler).bindImageSampler(1, prefilterCube, prefilterCubeSampler).bindImageSampler(2, brdfLUT, brdfLUTSampler);
 
-            g_manager->getView()->bindViewShading();
+            requireView().bindViewShading();
 
             g_context->bindImage(0, blackBoard.getImageView("diffuse"))
                 .bindImage(1, blackBoard.getImageView("normal"))
@@ -235,7 +235,7 @@ void GBufferPass::render(RenderGraph& rg) {
 
             builder.writeTextures({diffuse,  emission, depth}, TextureUsage::COLOR_ATTACHMENT).writeTexture(depth, TextureUsage::DEPTH_ATTACHMENT); }, [&](RenderPassContext& context) {
             renderContext->getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
-            g_manager->fetchPtr<View>("view")->bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer); });
+            requireView().bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer); });
 }
 
 std::vector<std::string> outputToBufferDefines                  = {"OUTPUT_TO_BUFFER"};
@@ -269,11 +269,11 @@ void GBufferPass::renderToBuffer(RenderGraph& rg, RenderGraphHandle outputBuffer
             desc.setTextures(directLightingImage.isInitialized() ? std::vector{ directLightingImage, depth} : std::vector{depth});
             desc.addSubpass({.outputAttachments = desc.textures });
             builder.declare(desc);
-        }, [_outputBuffer = outputBuffer,_directLightingImage = directLightingImage,&rg](RenderPassContext& context) {
+        }, [this, _outputBuffer = outputBuffer, _directLightingImage = directLightingImage, &rg](RenderPassContext& context) {
 
             g_context->bindBuffer(5,*rg.getBuffer(_outputBuffer)->getHwBuffer());
             
             g_context->bindShaders(_directLightingImage.isInitialized() ? GBufferToBufferAndDirectLighting : GBufferToBuffer);   
             g_context->getPipelineState().setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
-            g_manager->fetchPtr<View>("view")->bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer); });
+            requireView().bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer); });
 }

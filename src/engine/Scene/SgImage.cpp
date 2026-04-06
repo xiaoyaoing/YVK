@@ -244,7 +244,6 @@ SgImage::SgImage(Device& device, const std::string& name, const VkExtent3D& exte
     auto mipLevels_string    = std::to_string(mipLevels);
     auto array_layers_string = std::to_string(array_layers);
     auto flags_string        = std::to_string(flags);
-    LOGI("SgImage::SgImage: name = {}, extent = {}, format = {}, image_usage = {}, memory_usage = {}, sample_count = {}, mipLevels = {}, array_layers = {}, flags = {}", name, extent_string, format_string, image_usage_string, memory_usage_string, sample_count_string, mipLevels_string, array_layers_string, flags_string);
 }
 
 uint64_t SgImage::getBufferSize() const {

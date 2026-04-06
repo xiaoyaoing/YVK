@@ -70,13 +70,6 @@ Device::Device(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, VkInstance
         }
     }
 
-    if (enabled_extensions.size() > 0) {
-        LOGI("Device supports the following requested extensions:");
-        for (auto& extension : enabled_extensions) {
-            LOGI("  \t{}", extension);
-        }
-    }
-
     if (unsupported_extensions.size() > 0) {
         auto error = false;
         for (auto& extension : unsupported_extensions) {
@@ -106,14 +99,6 @@ Device::Device(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, VkInstance
     // enable the device extensions todo checkExtension supported
     createInfo.enabledExtensionCount   = static_cast<uint32_t>(enabled_extensions.size());
     createInfo.ppEnabledExtensionNames = enabled_extensions.data();
-
-    // Display supported extensions
-    if (!enabled_extensions.empty()) {
-        LOGI("Device use the following extensions:");
-        for (auto& extension : enabled_extensions) {
-            LOGI("  \t{}", extension);
-        }
-    }
 
     auto enableExtension = [this](const char* extensionName) {
         return std::find_if(enabled_extensions.begin(), enabled_extensions.end(), [extensionName](const char* extension) {

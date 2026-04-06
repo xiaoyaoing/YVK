@@ -107,7 +107,7 @@ void RenderGraphTest::drawFrame(RenderGraph& rg) {
 }
 
 void RenderGraphTest::prepare() {
-    GlslCompiler::forceRecompile = true;
+    GlslCompiler::setForceRecompile(false);
     Application::prepare();
     passes.emplace_back(std::make_unique<GBufferPass>());
     passes.emplace_back(std::make_unique<ShadowMapPass>());
@@ -119,13 +119,14 @@ void RenderGraphTest::prepare() {
     }
     sceneLoadingConfig.indexType = VK_INDEX_TYPE_UINT32;
     loadScene(config.getScenePath());
-    RenderPtrManangr::Initalize();
-    g_manager->putPtr("view", view.get());
+    for (auto& pass : passes) {
+        pass->setView(view.get());
+    }
 }
 
 RenderGraphTest::RenderGraphTest() : Application("Defered Rendering Sponza", FileUtils::getResourcePath("render.json")) {
     addDeviceExtension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
-    GlslCompiler::forceRecompile = true;
+    GlslCompiler::setForceRecompile(false);
 }
 
 void RenderGraphTest::onUpdateGUI() {

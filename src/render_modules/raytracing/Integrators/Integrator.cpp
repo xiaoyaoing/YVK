@@ -4,6 +4,7 @@
 
 #include "Common/Distrib.hpp"
 #include "Common/ResourceCache.h"
+#include "render_modules/raytracing/scene/RTSceneBuilder.h"
 
 #include <numeric>
 
@@ -73,10 +74,10 @@ void Integrator::initLightAreaDistribution(RenderGraph& _graph) {
         mat4     model;
     };
 
-    for (auto& light : entry_->lights) {
-        if (light.light_type != RT_LIGHT_TYPE_AREA)
+    for (const auto& light : entry_->lights) {
+        if (light.type != LIGHT_TYPE::Area)
             continue;
-        auto prim_idx = light.prim_idx;
+        auto prim_idx = light.lightProperties.prim_index;
 
         uint32_t tri_count = entry_->primitives[prim_idx].index_count / 3;
         if (!entry_->primAreaBuffers.contains(prim_idx))
@@ -114,7 +115,7 @@ void Integrator::initLightAreaDistribution(RenderGraph& _graph) {
         //     }
         // }
     }
-    entry_->rtLightBuffer->uploadData(entry_->lights.data());
+    RTSceneBuilder::syncLights(device, *entry_);
     entry_->primitiveMeshBuffer->uploadData(entry_->primitives.data());
     entry_->primAreaBuffersInitialized = true;
 }

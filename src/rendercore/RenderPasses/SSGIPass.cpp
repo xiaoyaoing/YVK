@@ -41,13 +41,13 @@ void SSGIPass::render(RenderGraph& rg) {
         },
         [&](RenderPassContext& context) {
             auto& commandBuffer = context.commandBuffer;
-            auto  view          = g_manager->fetchPtr<View>("view");
+            auto& view          = requireView();
             auto& blackBoard    = rg.getBlackBoard();
-            view->bindViewBuffer();
+            view.bindViewBuffer();
             auto& sampler = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_FILTER_LINEAR, 1);
 
             mPushConstant.screen_size       = ivec2(g_context->getViewPortExtent().width, g_context->getViewPortExtent().height);
-            mPushConstant.use_inverse_depth = view->getCamera()->useInverseDepth;
+            mPushConstant.use_inverse_depth = view.getCamera()->useInverseDepth;
             mPushConstant.hiz_mip_count     = mResource->depth_hierrachy->getVkImage().getMipLevelCount();
             auto&      hizDepth             = rg.getBlackBoard().getImageView("depth_hiz");
             auto&      hizSampler           = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, VK_FILTER_LINEAR, hizDepth.getSubResourceRange().levelCount);

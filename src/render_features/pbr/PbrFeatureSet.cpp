@@ -20,7 +20,7 @@ struct SkyBoxPushConstant {
 }
 
 void PbrFeatureSet::initialize(Device& device) {
-    GlslCompiler::forceRecompile = true;
+    GlslCompiler::setForceRecompile(false);
 
     mForwardRenderPasses.push_back(std::make_unique<ShadowMapPass>());
     mForwardRenderPasses.push_back(std::make_unique<ForwardPass>());
@@ -43,6 +43,13 @@ void PbrFeatureSet::initialize(Device& device) {
 
 void PbrFeatureSet::render(RenderGraph& rg, RenderContext& renderContext, Device& device, View& view, float exposure, float gamma) {
     rg.setCutUnUsedResources(false);
+
+    for (auto& pass : mRenderPasses) {
+        pass->setView(&view);
+    }
+    for (auto& pass : mForwardRenderPasses) {
+        pass->setView(&view);
+    }
 
     if (environmentCubeAsync) {
         environmentCube = std::move(environmentCubeAsync);

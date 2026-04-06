@@ -652,7 +652,6 @@ void GLTFLoadingImpl::processNode(const tinygltf::Node& node, const tinygltf::Mo
             if (loadNewVertex) mVertexCount += primVertexCount;
             if (loadNewIndex) mIndexCount += curPrimitiveIndexCount;
 
-            LOGI("Primitive {} has {} vertices and {} indices {} {} material_idx", j, primVertexCount, curPrimitiveIndexCount, mIndexCount, primitive.material)
             auto transform          = modelTransforms[&node];
             auto min = transform.getLocalToWorldMatrix() * glm::vec4(posMin, 1.0f);
             auto max = transform.getLocalToWorldMatrix() * glm::vec4(posMax, 1.0f);
@@ -874,8 +873,6 @@ void GLTFLoadingImpl::loadMaterials(tinygltf::Model& gltfModel) {
             if (mat.name.find("red") == std::string::npos)
                 material.alphaMode = 2;
         }
-        LOGI("alpha mode {}", material.alphaMode);
-        LOGI("mat name {}", mat.name);
         material.doubleSided              = mat.doubleSided ? 1 : 0;
         material.emissiveFactor           = glm::vec3(mat.emissiveFactor[0], mat.emissiveFactor[1], mat.emissiveFactor[2]);
         material.emissiveTexture          = requestTexture(mat.emissiveTexture.index, gltfModel);
@@ -906,7 +903,6 @@ void GLTFLoadingImpl::loadMaterials(tinygltf::Model& gltfModel) {
         if (material.alphaMode == 2) {
             material.pbrBaseColorFactor.w = 0.2f;
         }
-        LOGI("base color factor {} {} {} {}", material.pbrBaseColorFactor.x, material.pbrBaseColorFactor.y, material.pbrBaseColorFactor.z, material.pbrBaseColorFactor.w);
         materials.emplace_back(material);
     }
     //   materials.resize(gltfModel.materials.size());

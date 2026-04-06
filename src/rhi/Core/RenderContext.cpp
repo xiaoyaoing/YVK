@@ -9,7 +9,7 @@
 #include "Queue.h"
 #include "Core/Images/Image.h"
 #include "RenderTarget.h"
-#include "View.h"
+#include "Core/View.h"
 #include "ctpl_stl.h"
 #include "Core/FrameBuffer.h"
 #include "Core/Buffer.h"
@@ -119,7 +119,12 @@ RenderContext::RenderContext(Device& device, VkSurfaceKHR surface, Window& windo
 
     for (uint32_t i = 0; i < getSwapChainImageCount(); i++) {
         frameResources.emplace_back(std::make_unique<FrameResource>(device));
-        frameResources.back()->graphicCommandBuffer = std::make_unique<CommandBuffer>(device.getHandle(),device.getCommandPool().getHandle(),vkGraphicCommandBuffers[i], VK_QUEUE_GRAPHICS_BIT);
+        frameResources.back()->graphicCommandBuffer = std::make_unique<CommandBuffer>(
+            device.getHandle(),
+            device.getCommandPool().getHandle(),
+            vkGraphicCommandBuffers[i],
+            VK_QUEUE_GRAPHICS_BIT,
+            VK_COMMAND_BUFFER_LEVEL_PRIMARY);
     }
 
     maxPushConstantSize = device.getProperties().limits.maxPushConstantsSize;
@@ -544,6 +549,15 @@ void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelin
                     auto& bindingInfo = descriptorSetLayout.getLayoutBindingInfo(bindingIndex);
 
                     if (buffer != nullptr) {
+                        if ((bindingInfo.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER ||
+                             bindingInfo.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC) &&
+                            (buffer->getUsageFlags() & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT) == 0) {
+                            LOGE("Descriptor set {} binding {} expects uniform buffer, but buffer usage is 0x{:x}",
+                                 descriptorSetID,
+                                 bindingIndex,
+                                 static_cast<uint32_t>(buffer->getUsageFlags()));
+                        }
+
                         VkDescriptorBufferInfo bufferInfo{
                             .buffer = buffer->getHandle(), .offset = resourceInfo.offset, .range = resourceInfo.range};
 
@@ -552,7 +566,7 @@ void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelin
 
                     if (imageView != nullptr || sampler != nullptr) {
                         VkDescriptorImageInfo imageInfo{
-                            .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                            .imageLayout = resourceInfo.layout,
                         };
 
                         if(imageView) {
@@ -565,13 +579,13 @@ void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelin
                             // Add image layout info based on descriptor type
                             switch (bindingInfo.descriptorType) {
                                 case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
-                                    imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                                    imageInfo.imageLayout = resourceInfo.layout;
                                     break;
                                 case VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT:
                                     if (isDepthOrStencilFormat(imageView->getFormat())) {
-                                        imageInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+                                        imageInfo.imageLayout = resourceInfo.layout;
                                     } else {
-                                        imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                                        imageInfo.imageLayout = resourceInfo.layout;
                                     }
                                     break;
                                 case VK_DESCRIPTOR_TYPE_SAMPLER:

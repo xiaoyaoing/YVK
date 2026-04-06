@@ -6,10 +6,12 @@
 class Camera;
 class PassBase;
 class RenderGraph;
+class View;
 
 class VxgiFeatureSet {
 public:
     void initialize();
+    void setView(View* view);
     void render(RenderGraph& rg, Camera& camera);
     void updateGui();
 
@@ -22,5 +24,6 @@ private:
     bool                                   mVisualizeClipRegion[6]{false, false, false, false, false, false};
     bool                                   mVisualizeRadiance = true;
     VisualizeVoxelPass                     mVisualizeVoxelPass;
+    View*                                  mView{nullptr};
     inline static uint32_t                 mClipRegionBBoxExtentL0 = 16;
 };

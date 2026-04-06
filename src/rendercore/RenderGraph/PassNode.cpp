@@ -184,8 +184,12 @@ void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& co
     dependencyInfo.pBufferMemoryBarriers    = barrierInfo.bufferBarriers.data();
     dependencyInfo.pImageMemoryBarriers     = barrierInfo.imageBarriers.data();
     dependencyInfo.pMemoryBarriers          = barrierInfo.memoryBarriers.data();
-    
+
+    if (dependencyInfo.bufferMemoryBarrierCount > 0 ||
+        dependencyInfo.imageMemoryBarrierCount > 0 ||
+        dependencyInfo.memoryBarrierCount > 0) {
         vkCmdPipelineBarrier2(commandBuffer.getHandle(), &dependencyInfo);
+    }
 }
 
 void PassNode::addResourceUsage(RenderGraphHandle handle, uint16_t usage) {

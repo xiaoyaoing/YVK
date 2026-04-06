@@ -73,7 +73,7 @@ void LightInjectionPass::render(RenderGraph& rg) {
                 auto & commandBuffer = context.commandBuffer;
 
                 auto & clipRegions = VxgiContext::getClipmapRegions();
-                auto& view       = *g_manager->fetchPtr<View>("view");
+                auto& view       = requireView();
                 g_context->getPipelineState().setPipelineLayout(*mLightInjectionPipelineLayout);
                 view.bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer);
                 g_context->bindImage(2, rg.getBlackBoard().getHwImage("radiance").getVkImageView(VK_IMAGE_VIEW_TYPE_3D, VK_FORMAT_R32_UINT));
@@ -87,9 +87,9 @@ void LightInjectionPass::render(RenderGraph& rg) {
                         if(i == firstLevel)
                             VxgiContext::SetVoxelzationViewPortPipelineState(commandBuffer, clipRegion.extent * 1);
                         g_context->bindBuffer(1, * VxgiContext::GetVoxelProjectionBuffer(i), 0, sizeof(ViewPortMatrix), 3);
-                        g_manager->fetchPtr<View>("view")->drawPrimitives(commandBuffer, [&](const Primitive& primitive) {
-                               return clipRegion.getBoundingBox().overlaps(primitive.getDimensions());
-                       });
+                        view.drawPrimitives(commandBuffer, [&](const Primitive& primitive) {
+                                 return clipRegion.getBoundingBox().overlaps(primitive.getDimensions());
+                         });
                         if(i == lastLevel)
                             g_context->resetViewport(commandBuffer);
 

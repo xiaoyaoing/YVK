@@ -31,7 +31,7 @@ struct RTSceneEntry {
     std::vector<Accel> blases;
     Accel tlas;
 
-    std::vector<RTLight> lights;
+    std::vector<SgLight> lights;
     std::vector<RTPrimitive> primitives;
     std::vector<RTMaterial> materials;
     std::vector<Texture*> textures{};

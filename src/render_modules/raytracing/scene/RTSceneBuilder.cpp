@@ -18,7 +18,6 @@ struct RTSceneEntryImpl : public RTSceneEntry {
     void           buildBLAS();
     void           buildTLAS();
     Accel          createAccel(VkAccelerationStructureCreateInfoKHR& accel);
-    RTLight        toRTLight(Scene& scene, const SgLight& light);
     Device&        device;
     RenderContext* renderContext{nullptr};
     ~RTSceneEntryImpl();
@@ -88,6 +87,18 @@ static RTLight toRTLightRuntime(Device& device, RTSceneEntry& entry, const SgLig
     return rtLight;
 }
 
+static std::vector<RTLight> packRTLights(Device& device, RTSceneEntry& entry, const std::vector<SgLight>& sceneLights) {
+    entry.sceneDesc.envmap_idx      = static_cast<uint32_t>(-1);
+    entry.sceneDesc.env_sampling_addr = 0;
+
+    std::vector<RTLight> packed;
+    packed.reserve(sceneLights.size());
+    for (uint32_t i = 0; i < sceneLights.size(); ++i) {
+        packed.emplace_back(toRTLightRuntime(device, entry, sceneLights[i], i));
+    }
+    return packed;
+}
+
 static void rebuildRuntimeLights(Device& device, RTSceneEntry& entry) {
     static bool s_logged_emissive_once = false;
     if (!entry.scene) {
@@ -95,7 +106,13 @@ static void rebuildRuntimeLights(Device& device, RTSceneEntry& entry) {
     }
 
     Scene* scene = entry.scene;
-    std::vector<SgLight> rtSceneLights = scene->getLights();
+    std::vector<SgLight> rtSceneLights;
+    rtSceneLights.reserve(scene->getLights().size());
+    for (const auto& light : scene->getLights()) {
+        if (isLightVisibleInRayTracing(light)) {
+            rtSceneLights.push_back(light);
+        }
+    }
     if (scene->getName().find("bistro") != std::string::npos) {
         rtSceneLights.clear();
     }
@@ -143,24 +160,23 @@ static void rebuildRuntimeLights(Device& device, RTSceneEntry& entry) {
         rtSceneLights.emplace_back(makeDefaultDirectionalLight());
     }
 
-    entry.sceneDesc.envmap_idx = static_cast<uint32_t>(-1);
-    entry.sceneDesc.env_sampling_addr = 0;
     entry.lights.clear();
     entry.lights.reserve(rtSceneLights.size());
     for (uint32_t i = 0; i < rtSceneLights.size(); ++i) {
-        entry.lights.emplace_back(toRTLightRuntime(device, entry, rtSceneLights[i], i));
+        entry.lights.emplace_back(rtSceneLights[i]);
     }
 
-    const VkDeviceSize lightBufferSize = sizeof(RTLight) * entry.lights.size();
+    auto packedLights = packRTLights(device, entry, entry.lights);
+    const VkDeviceSize lightBufferSize = sizeof(RTLight) * packedLights.size();
     if (!entry.rtLightBuffer || entry.rtLightBuffer->getSize() < lightBufferSize) {
         entry.rtLightBuffer = std::make_unique<Buffer>(
             device,
             lightBufferSize,
             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
             VMA_MEMORY_USAGE_CPU_TO_GPU,
-            entry.lights.data());
+            packedLights.data());
     } else {
-        entry.rtLightBuffer->uploadData(entry.lights.data(), lightBufferSize, 0);
+        entry.rtLightBuffer->uploadData(packedLights.data(), lightBufferSize, 0);
     }
 
     entry.sceneDescBuffer->uploadData(&entry.sceneDesc, sizeof(SceneDesc), 0);
@@ -176,39 +192,6 @@ Accel RTSceneEntryImpl::createAccel(VkAccelerationStructureCreateInfoKHR& accel)
     return result_accel;
 }
 
-RTLight RTSceneEntryImpl::toRTLight(Scene& scene, const SgLight& light) {
-
-    RTLight rtLight{};
-
-    if (light.type == LIGHT_TYPE::Area) {
-        uint32_t prim_idx    = light.lightProperties.prim_index;
-        rtLight.world_matrix = scene.getPrimitives()[prim_idx]->transform.getLocalToWorldMatrix();
-        rtLight.prim_idx     = prim_idx;
-        rtLight.L            = light.lightProperties.color;
-        rtLight.light_type   = RT_LIGHT_TYPE_AREA;
-    } else if (light.type == LIGHT_TYPE::Point) {
-        rtLight.position   = light.lightProperties.position;
-        rtLight.L          = light.lightProperties.color * light.lightProperties.intensity;
-        rtLight.light_type = RT_LIGHT_TYPE_POINT;
-    } else if (light.type == LIGHT_TYPE::Sky) {
-        HDRSampling hdrSampling;
-        rtLight.world_matrix                     = light.lightProperties.world_matrix;
-        rtLight.light_texture_id                 = light.lightProperties.texture_index;
-        rtLight.light_type                       = RT_LIGHT_TYPE_INFINITE;
-        Texture* tex                             = scene.getTextures().operator[](rtLight.light_texture_id).get();
-        auto                               aceel = hdrSampling.createEnvironmentAccel(reinterpret_cast<const float*>(tex->image->getData().data()), tex->image->getExtent2D());
-        infiniteSamplingBuffer                   = std::make_unique<Buffer>(device, sizeof(EnvAccel) * aceel.size(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, aceel.data());
-        sceneDesc.env_sampling_addr              = infiniteSamplingBuffer->getDeviceAddress();
-        sceneDesc.envmap_idx                     = lights.size();
-    } else if (light.type == LIGHT_TYPE::Directional) {
-        rtLight.L         = light.lightProperties.color * light.lightProperties.intensity;
-        rtLight.direction = light.lightProperties.direction;
-        rtLight.position  = light.lightProperties.position;
-        rtLight.light_type = RT_LIGHT_TYPE_DIRECTIONAL;
-    }
-
-    return rtLight;
-}
 RTSceneEntryImpl::~RTSceneEntryImpl() {
     for (auto& blas : blases) {
         vkDestroyAccelerationStructureKHR(device.getHandle(), blas.accel, nullptr);
@@ -235,7 +218,13 @@ void RTSceneEntryImpl::initScene(Scene& scene_) {
             materials.push_back(rtMaterial);
         }
 
-    std::vector<SgLight> rtSceneLights = scene->getLights();
+    std::vector<SgLight> rtSceneLights;
+    rtSceneLights.reserve(scene->getLights().size());
+    for (const auto& light : scene->getLights()) {
+        if (isLightVisibleInRayTracing(light)) {
+            rtSceneLights.push_back(light);
+        }
+    }
     if (scene->getName().find("bistro") != std::string::npos) {
         rtSceneLights.clear();
     }
@@ -290,14 +279,15 @@ void RTSceneEntryImpl::initScene(Scene& scene_) {
 
     //  RenderGraph graph(device);
 
-    sceneDesc.envmap_idx = -1;
+    sceneDesc.envmap_idx = static_cast<uint32_t>(-1);
     for (const auto& light : rtSceneLights) {
-        lights.push_back(toRTLight(*scene, light));
+        lights.push_back(light);
     }
 
+    auto packedLights = packRTLights(device, *this, lights);
     primitiveMeshBuffer = std::make_unique<Buffer>(device, sizeof(RTPrimitive) * primitives.size(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, primitives.data());
     materialsBuffer     = std::make_unique<Buffer>(device, sizeof(RTMaterial) * materials.size(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, materials.data());
-    rtLightBuffer       = std::make_unique<Buffer>(device, sizeof(RTLight) * lights.size(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, lights.data());
+    rtLightBuffer       = std::make_unique<Buffer>(device, sizeof(RTLight) * packedLights.size(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, packedLights.data());
 
     sceneUboBuffer           = std::make_unique<Buffer>(device, sizeof(SceneUbo), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU);
     sceneDesc.vertex_addr    = vertexBuffer->getDeviceAddress();

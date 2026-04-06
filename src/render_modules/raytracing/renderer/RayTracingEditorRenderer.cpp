@@ -26,7 +26,7 @@ void RayTracingEditorRendererBase::onActivated(EditorApplication&) {
 
 void RayTracingEditorRendererBase::onSceneLoaded(EditorApplication& editor) {
     editor.finalizeSceneLoaded();
-    renderer().onSceneLoaded(editor.getDevice(), *editor.getScene());
+    renderer().onSceneLoaded(editor.getDevice(), *editor.getScene(), editor.getView());
 }
 
 void RayTracingEditorRendererBase::onResize(EditorApplication&, uint32_t width, uint32_t height) {
@@ -65,7 +65,7 @@ void RestirDIEditorRenderer::onSceneLoaded(EditorApplication& editor) {
         }
     }
 
-    renderer().onSceneLoaded(editor.getDevice(), *editor.getScene());
+    renderer().onSceneLoaded(editor.getDevice(), *editor.getScene(), editor.getView());
 }
 
 std::unique_ptr<RTRenderer> RestirDIEditorRenderer::createRenderer() const {

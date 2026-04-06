@@ -22,7 +22,7 @@ void PbrRenderer::initialize(EditorApplication& editor) {
         return;
     }
 
-    GlslCompiler::forceRecompile = true;
+    GlslCompiler::setForceRecompile(false);
 
     mForwardRenderPasses.push_back(std::make_unique<ShadowMapPass>());
     mForwardRenderPasses.push_back(std::make_unique<ForwardPass>());
@@ -30,6 +30,13 @@ void PbrRenderer::initialize(EditorApplication& editor) {
     mRenderPasses.push_back(std::make_unique<GBufferPass>());
     mRenderPasses.push_back(std::make_unique<ShadowMapPass>());
     mRenderPasses.push_back(std::make_unique<IBLLightingPass>());
+
+    for (auto& pass : mRenderPasses) {
+        pass->setView(editor.getView());
+    }
+    for (auto& pass : mForwardRenderPasses) {
+        pass->setView(editor.getView());
+    }
 
     for (auto& pass : mRenderPasses) {
         pass->init();
@@ -44,11 +51,18 @@ void PbrRenderer::initialize(EditorApplication& editor) {
     mInitialized = true;
 }
 
-void PbrRenderer::onActivated(EditorApplication&) {
+void PbrRenderer::onActivated(EditorApplication& editor) {
     //g_context->setFlipViewport(true);
+    (void)editor;
 }
 
 void PbrRenderer::onSceneLoaded(EditorApplication& editor) {
+    for (auto& pass : mRenderPasses) {
+        pass->setView(editor.getView());
+    }
+    for (auto& pass : mForwardRenderPasses) {
+        pass->setView(editor.getView());
+    }
     if (editor.getScene()) {
         editor.getScene()->addDirectionalLight({0, -0.5f, -0.12f}, glm::vec3(1.0f), 1.5f, vec3(0, 50, 0));
         if (!editor.getScene()->getFirstLightByType(LIGHT_TYPE::Sky)) {

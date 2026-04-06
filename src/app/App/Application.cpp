@@ -165,7 +165,6 @@ void Application::prepare() {
     initGUI();
 
     TextureHelper::Initialize();
-    RenderPtrManangr::Initalize();
     SamplerManager::Initialize(*device);
     
     camera = std::make_shared<Camera>();
@@ -859,9 +858,7 @@ void Application::initView() {
     view->setScene(scene.get());
     view->setCamera(camera.get());
 
-   // RenderPtrManangr::init();
-    g_manager->putPtr("view", view.get());
-}
+  }
 
 
 void Application::handleMouseMove(float x, float y) {

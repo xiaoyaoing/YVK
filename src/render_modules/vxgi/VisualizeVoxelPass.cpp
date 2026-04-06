@@ -54,6 +54,7 @@ std::unique_ptr<Primitive> GetVoxelPrimitive(int resolution) {
 void VisualizeVoxelPass::init() {
     mPipelineLayout = std::make_unique<PipelineLayout>(
         g_context->getDevice(), ShaderPipelineKey{"vxgi/visualization/voxelVisualization.vert", "vxgi/visualization/voxelVisualization.geom", "vxgi/visualization/voxelVisualization.frag"});
+    mRadianceMapSampler = std::make_unique<Sampler>(g_context->getDevice(), VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 0.0f);
     mUniformBuffers.reserve(CLIP_MAP_LEVEL_COUNT);
     for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
         mUniformBuffers.emplace_back(g_context->getDevice(), sizeof(VisualizeParams), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU);
@@ -65,7 +66,7 @@ void VisualizeVoxelPass::render(RenderGraph& rg) {
 }
 void VisualizeVoxelPass::visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle texture, const ClipmapRegion& region, uint32_t clipmapLevel, ClipmapRegion* prevRegion, bool hasMultipleFaces, int numColorComponents, bool clearDepth) {
     VisualizeParams params;
-    params.u_viewProj            = g_manager->fetchPtr<View>("view")->getCamera()->viewProj();
+    params.u_viewProj            = requireView().getCamera()->viewProj();
     params.u_imageMin            = region.getMinPosImage(region.extent);
     params.u_regionMin           = region.minCoord;
     params.u_hasPrevClipmapLevel = prevRegion ? 1 : 0;
@@ -98,11 +99,11 @@ void VisualizeVoxelPass::visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle
         builder.readTextures({texture,output}).writeTextures({output,depth});
             if(!clearDepth) builder.readTexture(depth);
         builder.declare(desc); }, [texture, this, &rg, clipmapLevel](RenderPassContext& context) {
-            auto& view       = *g_manager->fetchPtr<View>("view");
+            auto& view       = requireView();
             g_context->getPipelineState().setPipelineLayout(*mPipelineLayout).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
 
             VisualizeFragConstant fragConstant;
-            g_context->bindImageSampler(0, rg.getTexture(texture)->getHwTexture()->getVkImageView(),*g_manager->fetchPtr<Sampler>("radiance_map_sampler")).bindPushConstants(fragConstant)
+            g_context->bindImageSampler(0, rg.getTexture(texture)->getHwTexture()->getVkImageView(), *mRadianceMapSampler).bindPushConstants(fragConstant)
             .bindPrimitiveGeom(context.commandBuffer,*mVoxelPrimitive)
             .bindBuffer(0, mUniformBuffers[clipmapLevel])
             .flushAndDraw(context.commandBuffer, mVoxelPrimitive->vertexCount ); });

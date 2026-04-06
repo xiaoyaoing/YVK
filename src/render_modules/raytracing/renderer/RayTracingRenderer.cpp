@@ -13,7 +13,7 @@
 
 void RTRenderer::initialize(Device& device, const RTConfing& config) {
     GlslCompiler::setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_6);
-    GlslCompiler::forceRecompile = true;
+    GlslCompiler::setForceRecompile(false);
     integrator = createIntegrator(device, config);
 }
 
@@ -29,8 +29,9 @@ void RTRenderer::configureSceneLoading(SceneLoadingConfig& sceneLoadingConfig, c
     sceneLoadingConfig.sceneTranslation = config.getSceneTranslation();
 }
 
-void RTRenderer::onSceneLoaded(Device& device, Scene& scene) {
+void RTRenderer::onSceneLoaded(Device& device, Scene& scene, View* view) {
     rtSceneEntry = RTSceneBuilder::build(device, scene);
+    integrator->setView(view);
     integrator->initScene(*rtSceneEntry);
     integrator->init();
 }

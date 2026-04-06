@@ -197,7 +197,6 @@ Shader::Shader(Device& device, const ShaderKey& key, VkShaderStageFlagBits spv_s
             if (spvUpdateTime > shaderUpdateTime && !GlslCompiler::forceRecompile && !HlslCompiler::forceRecompile) {
                 mode           = SPV;
                 shaderFilePath = spvPath;
-                LOGI("Cached shader spv found: {},Spv last update time {}", shaderFilePath, FileUtils::getFileTimeStr(spvPath));
             }
         }
     }
@@ -228,7 +227,6 @@ Shader::Shader(Device& device, const ShaderKey& key, VkShaderStageFlagBits spv_s
             if (!compileSuccess) {
                 LOGE("Failed to compile GLSL shader {}, Error: {}", shaderFilePath, shaderLog.c_str());
             } else {
-                LOGI("GLSL shader compiled successfully {}", shaderFilePath.c_str());
             }
         }
 

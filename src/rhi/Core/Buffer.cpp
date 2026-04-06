@@ -62,7 +62,6 @@ Buffer::Buffer(Buffer&& buffer) : _buffer(buffer._buffer), _allocatedSize(buffer
 
 Buffer::~Buffer() {
     if (_buffer != VK_NULL_HANDLE) {
-        LOGI("Buffer destroyed")
         vmaDestroyBuffer(_allocator, _buffer, _bufferAllocation);
     }
 }

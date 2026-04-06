@@ -150,7 +150,7 @@ DescriptorLayout::DescriptorLayout(Device& device, uint32_t setIdx, const std::v
     descSetLayoutInfo.pBindings                       = layoutBindings.data();
     descSetLayoutInfo.flags                           = 0;
     VK_CHECK_RESULT(vkCreateDescriptorSetLayout(_deivce.getHandle(), &descSetLayoutInfo, nullptr, &_layout))
-    LOGI("Descriptor layout created with {} bindings", layoutBindings.size());
+    //LOGI("Descriptor layout created with {} bindings", layoutBindings.size());
 }
 
 void DescriptorLayout::addBinding(VkShaderStageFlags       stageFlags,

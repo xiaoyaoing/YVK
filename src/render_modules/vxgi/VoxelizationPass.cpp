@@ -71,8 +71,6 @@ void VoxelizationPass::init() {
         .voxelResolution = VOXEL_RESOLUTION,
     };
 
-    g_manager->putPtr("clipmap_regions", &mClipRegions);
-
     mVoxelParamBuffers.resize(CLIP_MAP_LEVEL_COUNT);
     mVoxelViewProjBuffer.resize(CLIP_MAP_LEVEL_COUNT);
 
@@ -112,7 +110,8 @@ void VoxelizationPass::render(RenderGraph& rg) {
             auto& commandBuffer = context.commandBuffer;
 
             g_context->bindImage(1, rg.getBlackBoard().getImageView("opacity")).getPipelineState().setPipelineLayout(*mVoxelizationPipelineLayout);//enableConservativeRasterization(g_context->getDevice().getPhysicalDevice());//.bindImage(2, rg.getBlackBoard().getImageView("radiance"));
-            g_manager->fetchPtr<View>("view")->bindViewBuffer().bindViewGeom(context.commandBuffer);
+            auto& view = requireView();
+            view.bindViewBuffer().bindViewGeom(context.commandBuffer);
             for (int i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
 
                 for (auto& clipRegion : mRevoxelizationRegions[i]) {
@@ -126,7 +125,7 @@ void VoxelizationPass::render(RenderGraph& rg) {
                         VxgiContext::SetVoxelzationViewPortPipelineState(commandBuffer, clipRegion.extent * 1);
                     g_context->bindBuffer(1, * VxgiContext::GetVoxelProjectionBuffer(i), 0, sizeof(ViewPortMatrix), 3);
 
-                    g_manager->fetchPtr<View>("view")->drawPrimitives(commandBuffer, [&](const Primitive& primitive) {
+                    view.drawPrimitives(commandBuffer, [&](const Primitive& primitive) {
                         return clipRegion.getBoundingBox().overlaps(primitive.getDimensions());
                     });
 

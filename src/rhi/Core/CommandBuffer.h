@@ -36,7 +36,8 @@ public:
         : mQueueFlag(other.mQueueFlag),
           mCommandBuffer(other.mCommandBuffer),
           mDevice(other.mDevice),
-          mCommandPool(other.mCommandPool) {
+          mCommandPool(other.mCommandPool),
+          mLevel(other.mLevel) {
         other.mCommandBuffer = VK_NULL_HANDLE;
     }
     CommandBuffer& operator=(CommandBuffer&& other) noexcept {
@@ -50,6 +51,7 @@ public:
         mCommandBuffer        = other.mCommandBuffer;
         mDevice               = other.mDevice;
         mCommandPool          = other.mCommandPool;
+        mLevel                = other.mLevel;
         other.mCommandBuffer  = VK_NULL_HANDLE;
         return *this;
     }
@@ -59,8 +61,8 @@ public:
     //Avoid right value can't be located.
     const VkCommandBuffer* getHandlePointer() const { return &mCommandBuffer; }
 
-    explicit CommandBuffer(VkDevice device,VkCommandPool commandPool,VkCommandBuffer buffer, VkQueueFlags flag) : mDevice(device), mCommandPool(commandPool),
-    mCommandBuffer(buffer), mQueueFlag(flag) {
+    explicit CommandBuffer(VkDevice device,VkCommandPool commandPool,VkCommandBuffer buffer, VkQueueFlags flag, VkCommandBufferLevel level)
+        : mDevice(device), mCommandPool(commandPool), mCommandBuffer(buffer), mQueueFlag(flag), mLevel(level) {
     }
 
     void beginRecord(VkCommandBufferUsageFlags usage);
@@ -122,4 +124,5 @@ protected:
     VkCommandBuffer mCommandBuffer;
     VkDevice         mDevice;
     VkCommandPool   mCommandPool;
+    VkCommandBufferLevel mLevel{VK_COMMAND_BUFFER_LEVEL_PRIMARY};
 };

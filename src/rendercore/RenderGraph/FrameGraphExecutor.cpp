@@ -6,6 +6,7 @@
 #include "Core/RenderContext.h"
 
 #include <chrono>
+#include <exception>
 #include <future>
 #include <unordered_set>
 
@@ -76,7 +77,13 @@ void FrameGraphExecutor::execute(RenderGraph& graph, CommandBuffer& commandBuffe
                 }
             }
 
-            asyncRecord.get();
+            try {
+                asyncRecord.get();
+            } catch (const std::exception& e) {
+                LOGE("Async frame graph recording failed in pass '{}': {}", pass->getName(), e.what());
+            } catch (...) {
+                LOGE("Async frame graph recording failed in pass '{}': unknown exception", pass->getName());
+            }
             const VkCommandBuffer secondaryHandle = secondaryCmd.getHandle();
             vkCmdExecuteCommands(commandBuffer.getHandle(), 1, &secondaryHandle);
         } else {

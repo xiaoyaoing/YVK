@@ -4,6 +4,8 @@
 #include "RenderGraph/RenderGraph.h"
 #include <Raytracing/commons.h>
 
+class View;
+
 class Integrator {
 public:
     Integrator(Device& device);
@@ -20,6 +22,7 @@ public:
 
     virtual void bindRaytracingResources(CommandBuffer& commandBuffer, Buffer* sceneDescOverride = nullptr);
     virtual void onUpdateGUI() {}
+    void setView(View* view) { mView = view; }
 
     uint32_t getWidth() const { return width; }
     uint32_t getHeight() const { return height; }
@@ -31,6 +34,7 @@ protected:
     std::shared_ptr<SgImage> storageImage;
     uint32_t                 width, height;
     std::shared_ptr<Camera>  camera{nullptr};
+    View*                    mView{nullptr};
     RenderContext*           renderContext;
     Device&                  device;
 };

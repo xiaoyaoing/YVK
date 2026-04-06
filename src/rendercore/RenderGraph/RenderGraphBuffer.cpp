@@ -2,6 +2,50 @@
 #include "Common/ResourceCache.h"
 #include "Core/Images/ImageUtil.h"
 
+namespace {
+bool bufferUsageHasWrite(BufferUsage usage) {
+    return any(usage & BufferUsage::STORAGE) ||
+           any(usage & BufferUsage::TRANSFER_DST) ||
+           any(usage & BufferUsage::UPLOADABLE);
+}
+
+VkAccessFlags2 filterBufferAccessByStage(VkAccessFlags2 access, VkPipelineStageFlags2 stage) {
+    VkAccessFlags2 filtered = access;
+    const bool hasShaderStage = (stage & (VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR |
+                                          VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT |
+                                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+    const bool hasTransferStage = (stage & (VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+    const bool hasHostStage = (stage & (VK_PIPELINE_STAGE_2_HOST_BIT | VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+    const bool hasIndirectStage = (stage & (VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT |
+                                            VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT |
+                                            VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+    const bool hasAccelStage = (stage & (VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR |
+                                         VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
+                                         VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+
+    if (!hasShaderStage) {
+        filtered &= ~(VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT);
+    }
+    if (!hasTransferStage) {
+        filtered &= ~(VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    }
+    if (!hasHostStage) {
+        filtered &= ~VK_ACCESS_2_HOST_WRITE_BIT;
+    }
+    if (!hasIndirectStage) {
+        filtered &= ~VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
+    }
+    if (!hasAccelStage) {
+        filtered &= ~VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+    }
+
+    return filtered;
+}
+}
+
 RenderGraphBuffer::RenderGraphBuffer(const std::string& name, const Descriptor& descriptor) {
     //todo
     //mBuffer = ResourceCache::getResourceCache().requestNamedBuffer(name, descriptor.size, descriptor.usage, descriptor.memoryUsage);
@@ -27,19 +71,19 @@ RenderResourceType RenderGraphBuffer::getType() const {
 VkAccessFlags2 getAccessFlags(BufferUsage usage) {
     VkAccessFlags2 flags = VK_ACCESS_2_NONE;
     if(any(usage & BufferUsage::TRANSFER_SRC))
-        flags |= VK_ACCESS_TRANSFER_READ_BIT;
+        flags |= VK_ACCESS_2_TRANSFER_READ_BIT;
     if(any(usage & BufferUsage::TRANSFER_DST))
-        flags |= VK_ACCESS_TRANSFER_WRITE_BIT;
+        flags |= VK_ACCESS_2_TRANSFER_WRITE_BIT;
     if(any(usage & BufferUsage::STORAGE))
-        flags |= VK_ACCESS_SHADER_WRITE_BIT;
+        flags |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
     if(any(usage & BufferUsage::UPLOADABLE))
-        flags |= VK_ACCESS_HOST_WRITE_BIT;
+        flags |= VK_ACCESS_2_HOST_WRITE_BIT;
     if(any(usage & BufferUsage::RAY_TRACING))
-        flags |= VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+        flags |= VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR;
     if(any(usage & BufferUsage::INDIRECT))
-        flags |= VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
+        flags |= VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
     if(any(usage & BufferUsage::READ))
-        flags |= VK_ACCESS_SHADER_READ_BIT;
+        flags |= VK_ACCESS_2_SHADER_READ_BIT;
     return flags;
 }
 
@@ -62,7 +106,8 @@ VkPipelineStageFlags2 getDefaultPipelineStageFlags(BufferUsage usage) {
         flags |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
         
     if(any(usage & BufferUsage::READ))
-        flags |= VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT;
+        flags |= VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                 VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
 
     if(flags == VK_PIPELINE_STAGE_2_NONE)
         flags = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
@@ -70,17 +115,28 @@ VkPipelineStageFlags2 getDefaultPipelineStageFlags(BufferUsage usage) {
     return flags;
 }
 
+VkPipelineStageFlags2 getBufferStageFlags(BufferUsage usage, RenderPassType passType) {
+    if (passType != RenderPassType::UNDEFINED) {
+        return ImageUtil::getStageFlags(passType);
+    }
+
+    return getDefaultPipelineStageFlags(usage);
+}
+
 void RenderGraphBuffer::resloveUsage(ResourceBarrierInfo& barrierInfo, uint16_t lastUsage, uint16_t nextUsage, RenderPassType lastPassType, RenderPassType nextPassType) {
+    const auto srcUsage = static_cast<BufferUsage>(lastUsage);
+    const auto dstUsage = static_cast<BufferUsage>(nextUsage);
+
+    if (!bufferUsageHasWrite(srcUsage) && !bufferUsageHasWrite(dstUsage)) {
+        return;
+    }
+
     auto & bufferBarrier = barrierInfo.bufferBarriers.emplace_back();
     bufferBarrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2;
-    if (lastPassType!=RenderPassType::UNDEFINED)
-        bufferBarrier.srcStageMask = ImageUtil::getStageFlags(lastPassType);
-    else {
-        bufferBarrier.srcStageMask = getDefaultPipelineStageFlags(static_cast<BufferUsage>(lastUsage));
-    }
-    bufferBarrier.dstStageMask = ImageUtil::getStageFlags(nextPassType);
-    bufferBarrier.srcAccessMask = getAccessFlags(static_cast<BufferUsage>(lastUsage));
-    bufferBarrier.dstAccessMask = getAccessFlags(static_cast<BufferUsage>(nextUsage));
+    bufferBarrier.srcStageMask = getBufferStageFlags(srcUsage, lastPassType);
+    bufferBarrier.dstStageMask = getBufferStageFlags(dstUsage, nextPassType);
+    bufferBarrier.srcAccessMask = filterBufferAccessByStage(getAccessFlags(srcUsage), bufferBarrier.srcStageMask);
+    bufferBarrier.dstAccessMask = filterBufferAccessByStage(getAccessFlags(dstUsage), bufferBarrier.dstStageMask);
     bufferBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     bufferBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     bufferBarrier.buffer = mBuffer->getHandle();

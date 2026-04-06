@@ -75,7 +75,7 @@ void PipelineLayout::create() {
 
     VK_CHECK_RESULT(vkCreatePipelineLayout(device.getHandle(), &createInfo, nullptr, &layout))
 
-    LOGI("Pipeline Layout created");
+   // LOGI("Pipeline Layout created");
 }
 
 DescriptorLayout& PipelineLayout::getDescriptorSetLayout(std::size_t setIdx) {

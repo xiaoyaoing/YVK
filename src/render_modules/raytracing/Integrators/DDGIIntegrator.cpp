@@ -220,8 +220,11 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                     builder.declare(desc);
                 },
                 [&](RenderPassContext& context) {
+                    if (!mView) {
+                        LOGE("DDGIIntegrator requires View for debug raster passes");
+                    }
                     g_context->bindShaders({kShadowMapVert, kShadowMapFrag}).bindPushConstants(camera->viewProj());
-                    g_manager->fetchPtr<View>("view")->bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer);
+                    mView->bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer);
                 });
 
         renderGraph.addGraphicPass(
@@ -257,8 +260,10 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
 void DDGIIntegrator::init() {
     Integrator::init();
     gbufferPass = std::make_unique<GBufferPass>();
+    gbufferPass->setView(mView);
     gbufferPass->init();
     shadowMapPass = std::make_unique<ShadowMapPass>();
+    shadowMapPass->setView(mView);
     shadowMapPass->init();
     spherePrimitive = SceneLoaderInterface::loadSpecifyTypePrimitive(device, "sphere");
 }
@@ -345,7 +350,7 @@ void DDGIIntegrator::initScene(RTSceneEntry& entry) {
     pc_ray.size_x              = width;
     pc_ray.size_y              = height;
     pc_ray.frame_num           = 0;
-    pc_ray.light_num           = mScene->getLights().size();
+    pc_ray.light_num           = static_cast<uint32_t>(entry_->lights.size());
     pc_ray.enable_sample_bsdf  = 1;
     pc_ray.enable_sample_light = 1;
     pc_ray.max_depth           = 2;

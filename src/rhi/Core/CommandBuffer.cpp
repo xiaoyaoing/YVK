@@ -14,7 +14,13 @@ void CommandBuffer::beginRecord(VkCommandBufferUsageFlags usage) {
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags            = usage;  // Optional
-    beginInfo.pInheritanceInfo = nullptr;// Optional
+    VkCommandBufferInheritanceInfo inheritanceInfo{};
+    if (mLevel == VK_COMMAND_BUFFER_LEVEL_SECONDARY) {
+        inheritanceInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO;
+        beginInfo.pInheritanceInfo = &inheritanceInfo;
+    } else {
+        beginInfo.pInheritanceInfo = nullptr;
+    }
     VK_CHECK_RESULT(vkBeginCommandBuffer(mCommandBuffer, &beginInfo))
 }
 

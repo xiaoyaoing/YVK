@@ -111,12 +111,6 @@ Image::Image(Device& device, const VkExtent3D& extent, VkFormat format, VkImageU
                                    &image,
                                    &memory,
                                    nullptr));
-    LOGI("Image created: {}x{}, {} mips, {} layers, format {}",
-         extent.width,
-         extent.height,
-         mip_levels,
-         array_layers,
-         uint32(format));
 }
 
 Image::Image(Device& device, VkImage handle, const VkExtent3D& extent, VkFormat format, VkImageUsageFlags image_usage, VkSampleCountFlagBits sample_count) : device(device), image(handle),
@@ -183,8 +177,8 @@ void Image::transitionLayout(CommandBuffer& commandBuffer, VulkanLayout newLayou
 
     VkImageMemoryBarrier barrier = {
         .sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-        .srcAccessMask       = srcAccessMask,
-        .dstAccessMask       = dstAccessMask,
+        .srcAccessMask       = static_cast<VkAccessFlags>(srcAccessMask),
+        .dstAccessMask       = static_cast<VkAccessFlags>(dstAccessMask),
         .oldLayout           = vkOldLayout,
         .newLayout           = vkNewLayout,
         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
@@ -192,7 +186,7 @@ void Image::transitionLayout(CommandBuffer& commandBuffer, VulkanLayout newLayou
         .image               = image,
         .subresourceRange    = subresourceRange};
     
-    vkCmdPipelineBarrier(commandBuffer.getHandle(), srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+    vkCmdPipelineBarrier(commandBuffer.getHandle(), static_cast<VkPipelineStageFlags>(srcStage), static_cast<VkPipelineStageFlags>(dstStage), 0, 0, nullptr, 0, nullptr, 1, &barrier);
     setLayout(newLayout, subresourceRange);
 }
 

@@ -469,7 +469,7 @@ void RestirIntegrator::initScene(RTSceneEntry& entry) {
         passSceneDescBuffers[i] = std::make_unique<Buffer>(
             device,
             sizeof(SceneDesc),
-            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
             VMA_MEMORY_USAGE_CPU_TO_GPU);
     }
     passSceneDescCursor = 0;

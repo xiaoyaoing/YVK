@@ -12,7 +12,7 @@
 
 void RayTracingFeatureSet::initialize(Device& device, const RTConfing& config) {
     GlslCompiler::setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_6);
-    GlslCompiler::forceRecompile = true;
+    GlslCompiler::setForceRecompile(false);
 
     integrators[to_string(ePathTracing)] = std::make_unique<PathIntegrator>(device, config.getPathTracingConfig());
     integrators[to_string(eDDGI)]        = std::make_unique<DDGIIntegrator>(device, config.getDDGIConfig());

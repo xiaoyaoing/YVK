@@ -8,6 +8,7 @@
 #include "RenderPasses/ShadowMapPass.h"
 #include "VoxelizationPass.h"
 #include "Scene/Compoments/Camera.h"
+#include "Core/View.h"
 #include "imgui.h"
 
 void VxgiFeatureSet::initialize() {
@@ -27,7 +28,21 @@ void VxgiFeatureSet::initialize() {
     mVisualizeVoxelPass.init();
 }
 
+void VxgiFeatureSet::setView(View* view) {
+    mView = view;
+    for (auto& pass : passes) {
+        pass->setView(view);
+    }
+    mVisualizeVoxelPass.setView(view);
+}
+
 void VxgiFeatureSet::render(RenderGraph& rg, Camera& camera) {
+    if (mView) {
+        for (auto& pass : passes) {
+            pass->setView(mView);
+        }
+        mVisualizeVoxelPass.setView(mView);
+    }
     VxgiContext::OnFrameBegin();
     updateClipRegions(camera);
 

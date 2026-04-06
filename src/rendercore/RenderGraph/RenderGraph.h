@@ -10,14 +10,12 @@
 #include "RenderGraphBuffer.h"
 #include <string>
 #include <vector>
-/**render Graph **/
+/** render graph */
 /*
- * 1.add pass 需要指明pass的输入 注册RenderGraphTexture 这一步会添加passNode 这里node会根据传入的RenderGraphPass::Descriptor创建RenderTarget
- * 2.指明pass node在execute时需要执行的东西 renderpass的创建根据node
- * 
- *
- *
- *
+ * 1. Add a pass and declare its inputs. Registering render graph resources
+ *    creates the pass node and lets the node derive its render target setup
+ *    from the provided RenderGraphPass::Descriptor.
+ * 2. Describe the work executed by the pass node at execute time.
  */
 
 // class RenderGraphPassBase;

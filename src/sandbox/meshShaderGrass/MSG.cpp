@@ -21,6 +21,7 @@ void MeshShaderGrass::prepare() {
     scene = loadDefaultTriangleScene(*device);
     initView();
     grassPass = std::make_unique<GrassPass>();
+    grassPass->setView(view.get());
 }
 
 void MeshShaderGrass::onUpdateGUI() {

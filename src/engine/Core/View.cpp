@@ -95,7 +95,7 @@ View& View::bindViewBuffer() {
     perViewUnifom.inv_resolution = glm::vec2(1.0f / perViewUnifom.resolution.x, 1.0f / perViewUnifom.resolution.y);
     uint32_t directLightCount = 0;
     for (const auto& light : getLights()) {
-        if (isDirectLightType(light.type)) {
+        if (isLightVisibleInRaster(light) && isDirectLightType(light.type)) {
             ++directLightCount;
         }
     }
@@ -199,10 +199,19 @@ void View::updateGui() {
     bool changed = false;
 
     auto& lights = getLights();
-    ImGui::Text("Lights: %d", static_cast<int>(lights.size()));
+    int rasterVisibleCount = 0;
+    for (const auto& light : lights) {
+        if (isLightVisibleInRaster(light)) {
+            ++rasterVisibleCount;
+        }
+    }
+    ImGui::Text("Lights: total %d, raster %d", static_cast<int>(lights.size()), rasterVisibleCount);
     if (ImGui::CollapsingHeader("Lights")) {
         for (size_t i = 0; i < lights.size(); ++i) {
             auto& light = lights[i];
+            if (!isLightVisibleInRaster(light)) {
+                continue;
+            }
             ImGui::PushID(static_cast<int>(i));
 
             const std::string defaultName = std::string(lightTypeName(light.type)) + "##" + std::to_string(i);
@@ -296,6 +305,9 @@ void View::updateLight(bool updateAllLightBuffer) {
     std::vector<LightUib> lights;
     lights.reserve(getLights().size());
     for (const auto& light : getLights()) {
+        if (!isLightVisibleInRaster(light)) {
+            continue;
+        }
         if (!isDirectLightType(light.type)) {
             continue;
         }

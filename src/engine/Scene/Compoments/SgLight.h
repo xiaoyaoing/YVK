@@ -10,6 +10,25 @@ enum class LIGHT_TYPE : uint8_t {
     // Insert new light type here
     Max
 };
+
+enum class LightVisibility : uint32_t {
+    None       = 0u,
+    Raster     = 1u << 0,
+    RayTracing = 1u << 1,
+    All        = Raster | RayTracing
+};
+
+inline LightVisibility operator|(LightVisibility lhs, LightVisibility rhs) {
+    return static_cast<LightVisibility>(static_cast<uint32_t>(lhs) | static_cast<uint32_t>(rhs));
+}
+
+inline LightVisibility operator&(LightVisibility lhs, LightVisibility rhs) {
+    return static_cast<LightVisibility>(static_cast<uint32_t>(lhs) & static_cast<uint32_t>(rhs));
+}
+
+inline bool any(LightVisibility visibility) {
+    return static_cast<uint32_t>(visibility) != 0u;
+}
 struct DirectionalLightShadowDesc {
     glm::mat4 view;        // 16
     glm::mat4 proj;		  // 32
@@ -55,7 +74,16 @@ struct SgLight {
     std::string     name{};
     LIGHT_TYPE      type;
     LightProperties lightProperties;
+    LightVisibility visibility{LightVisibility::All};
 };
+
+inline bool isLightVisibleInRaster(const SgLight& light) {
+    return any(light.visibility & LightVisibility::Raster);
+}
+
+inline bool isLightVisibleInRayTracing(const SgLight& light) {
+    return any(light.visibility & LightVisibility::RayTracing);
+}
 
 
 struct alignas(16) LightUib {
@@ -102,7 +130,7 @@ inline void LightingState::addLight(const SgLight& light) {
     }
 }
 
-//todo 正确封装light 现在太丑了 
+// TODO: clean up light data layout.
 class Light {
     
 };

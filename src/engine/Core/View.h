@@ -24,7 +24,6 @@ public:
     void  setScene(Scene* scene);
     void  setCamera(const Camera* camera);
     View& bindViewBuffer();
-    View& bindViewBuffer(const SgLight & light);
     View& bindViewShading();
     int   bindTexture(const ImageView& imageView, const Sampler& sampler);
     View& bindViewGeom(CommandBuffer& commandBuffer);

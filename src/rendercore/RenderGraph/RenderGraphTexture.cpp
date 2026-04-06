@@ -5,6 +5,105 @@
 
 #include "Core/Images/ImageUtil.h"
 
+namespace {
+constexpr bool kLogInvalidTextureBarrier = true;
+constexpr int  kMaxInvalidTextureBarrierLogs = 128;
+int gInvalidTextureBarrierLogCount = 0;
+
+bool textureUsageHasWrite(TextureUsage usage) {
+    return any(usage & TextureUsage::STORAGE) ||
+           any(usage & TextureUsage::COLOR_ATTACHMENT) ||
+           any(usage & TextureUsage::DEPTH_ATTACHMENT) ||
+           any(usage & TextureUsage::TRANSFER_DST);
+}
+
+VkAccessFlags2 getTextureAccessFlags(TextureUsage usage) {
+    VkAccessFlags2 flags = VK_ACCESS_2_NONE;
+    if (any(usage & TextureUsage::SAMPLEABLE) || any(usage & TextureUsage::READ_ONLY) || any(usage & TextureUsage::DEPTH_READ_ONLY)) {
+        flags |= VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_READ_BIT;
+    }
+    if (any(usage & TextureUsage::STORAGE)) {
+        flags |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
+    }
+    if (any(usage & TextureUsage::COLOR_ATTACHMENT)) {
+        flags |= VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    }
+    if (any(usage & TextureUsage::DEPTH_ATTACHMENT)) {
+        flags |= VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    }
+    if (any(usage & TextureUsage::TRANSFER_SRC)) {
+        flags |= VK_ACCESS_2_TRANSFER_READ_BIT;
+    }
+    if (any(usage & TextureUsage::TRANSFER_DST)) {
+        flags |= VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    }
+    return flags;
+}
+
+VkPipelineStageFlags2 getTextureStageFlags(TextureUsage usage, RenderPassType passType) {
+    if (passType != RenderPassType::UNDEFINED) {
+        return ImageUtil::getStageFlags(passType);
+    }
+
+    VkPipelineStageFlags2 flags = VK_PIPELINE_STAGE_2_NONE;
+
+    if (any(usage & TextureUsage::TRANSFER_SRC) || any(usage & TextureUsage::TRANSFER_DST)) {
+        flags |= VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    }
+    if (any(usage & TextureUsage::COLOR_ATTACHMENT)) {
+        flags |= VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    }
+    if (any(usage & TextureUsage::DEPTH_ATTACHMENT)) {
+        flags |= VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+    }
+    if (any(usage & TextureUsage::SAMPLEABLE) || any(usage & TextureUsage::READ_ONLY) ||
+        any(usage & TextureUsage::DEPTH_READ_ONLY) || any(usage & TextureUsage::STORAGE)) {
+        flags |= VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
+                 VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                 VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+                 VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+    }
+    return flags == VK_PIPELINE_STAGE_2_NONE ? VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT : flags;
+}
+
+VkAccessFlags2 filterTextureAccessByStage(VkAccessFlags2 access, VkPipelineStageFlags2 stage) {
+    VkAccessFlags2 filtered = access;
+    const bool hasShaderStage = (stage & (VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR |
+                                          VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT |
+                                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+    const bool hasTransferStage = (stage & (VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+    const bool hasColorStage = (stage & (VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                         VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT |
+                                         VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+    const bool hasDepthStage = (stage & (VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+                                         VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT |
+                                         VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT |
+                                         VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0;
+
+    if (!hasShaderStage) {
+        filtered &= ~(VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    }
+    if (!hasTransferStage) {
+        filtered &= ~(VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    }
+    if (!hasColorStage) {
+        filtered &= ~(VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    }
+    if (!hasDepthStage) {
+        filtered &= ~(VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+    }
+
+    return filtered;
+}
+
+bool textureAccessSupportedByStage(VkAccessFlags2 access, VkPipelineStageFlags2 stage) {
+    return filterTextureAccessByStage(access, stage) == access;
+}
+}
+
 // const HwTexture& RenderGraphTexture::getHandle() const
 // {
 //     return hwTexture;
@@ -36,13 +135,50 @@ RenderResourceType RenderGraphTexture::getType() const {
     return RenderResourceType::ETexture;
 }
 void RenderGraphTexture::resloveUsage(ResourceBarrierInfo& barrierInfo, uint16_t lastUsage, uint16_t nextUsage, RenderPassType lastPassType, RenderPassType nextPassType) {
-    auto oldLayout = ImageUtil::getDefaultLayout(static_cast<TextureUsage>(lastUsage));
-    auto newLayout = ImageUtil::getDefaultLayout(static_cast<TextureUsage>(nextUsage));
+    const auto oldUsage = static_cast<TextureUsage>(lastUsage);
+    const auto newUsage = static_cast<TextureUsage>(nextUsage);
+    auto oldLayout = ImageUtil::getDefaultLayout(oldUsage);
+    auto newLayout = ImageUtil::getDefaultLayout(newUsage);
+
+    const bool sameLayout = oldLayout == newLayout;
+    const bool hasWriteHazard = textureUsageHasWrite(oldUsage) || textureUsageHasWrite(newUsage);
+    if (sameLayout && !hasWriteHazard) {
+        mHwTexture->getVkImage().setLayout(newLayout);
+        return;
+    }
 
     auto [srcAccessMask, dstAccessMask, srcStage, dstStage, vkOldLayout, vkNewLayout] = ImageUtil::getVkTransition(oldLayout, newLayout);
-    if (lastPassType!=RenderPassType::UNDEFINED)
-    srcStage = ImageUtil::getStageFlags(lastPassType);
-    dstStage = ImageUtil::getStageFlags(nextPassType);
+    const VkAccessFlags2 srcAccessRaw = getTextureAccessFlags(oldUsage);
+    const VkAccessFlags2 dstAccessRaw = getTextureAccessFlags(newUsage);
+
+    if (lastPassType != RenderPassType::UNDEFINED) {
+        srcStage = getTextureStageFlags(oldUsage, lastPassType);
+    } else {
+        srcStage = getTextureStageFlags(oldUsage, RenderPassType::UNDEFINED);
+    }
+    dstStage = getTextureStageFlags(newUsage, nextPassType);
+    srcAccessMask = filterTextureAccessByStage(srcAccessRaw, srcStage);
+    dstAccessMask = filterTextureAccessByStage(dstAccessRaw, dstStage);
+
+    if (kLogInvalidTextureBarrier && gInvalidTextureBarrierLogCount < kMaxInvalidTextureBarrierLogs) {
+        const bool invalidSrc = !textureAccessSupportedByStage(srcAccessMask, srcStage);
+        const bool invalidDst = !textureAccessSupportedByStage(dstAccessMask, dstStage);
+        if (invalidSrc || invalidDst) {
+            LOGW("Invalid RG image barrier [{}] oldUsage=0x{:x} newUsage=0x{:x} oldLayout={} newLayout={} lastPassType={} nextPassType={} srcStage=0x{:x} srcAccess=0x{:x} dstStage=0x{:x} dstAccess=0x{:x}",
+                 mName,
+                 static_cast<uint32_t>(oldUsage),
+                 static_cast<uint32_t>(newUsage),
+                 static_cast<int>(oldLayout),
+                 static_cast<int>(newLayout),
+                 static_cast<int>(lastPassType),
+                 static_cast<int>(nextPassType),
+                 static_cast<uint64_t>(srcStage),
+                 static_cast<uint64_t>(srcAccessMask),
+                 static_cast<uint64_t>(dstStage),
+                 static_cast<uint64_t>(dstAccessMask));
+            ++gInvalidTextureBarrierLogCount;
+        }
+    }
 
     auto & imageBarrier = barrierInfo.imageBarriers.emplace_back();
     imageBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;

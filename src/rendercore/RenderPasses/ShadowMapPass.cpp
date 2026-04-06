@@ -72,9 +72,9 @@ struct ViewProj {
 };
 
 void ShadowMapPass::render(RenderGraph& rg) {
-   auto view = g_manager->fetchPtr<View>("view");
-   auto &  lights  = view->getLights();
-   auto scene = view->getScene();
+   auto& view = requireView();
+   auto &  lights  = view.getLights();
+   auto scene = view.getScene();
    if (!scene) {
        return;
    }
@@ -91,7 +91,7 @@ void ShadowMapPass::render(RenderGraph& rg) {
         if (lights[i].type == LIGHT_TYPE::Directional) {
             if(!lights[i].lightProperties.use_shadow) {
                 lights[i].lightProperties.shadow_index = -1;
-                g_manager->getView()->setLightDirty(true);
+                view.setLightDirty(true);
                 continue;
             }
             //todo string format
@@ -108,7 +108,7 @@ void ShadowMapPass::render(RenderGraph& rg) {
                 builder.writeTexture(depth, TextureUsage::DEPTH_ATTACHMENT);
                 },
                 
-                [light = &lights[i],name = shadowName,i,lastDirectionalLight,this,&rg,sceneBBox](RenderPassContext& context) {
+                [light = &lights[i], name = shadowName, i, lastDirectionalLight, this, &rg, sceneBBox, &view](RenderPassContext& context) {
                     g_context->getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
                     auto desc = getLightMVP(sceneBBox, light->lightProperties.direction);
                     // Keep light.position coherent with the fitted shadow camera origin.
@@ -118,15 +118,15 @@ void ShadowMapPass::render(RenderGraph& rg) {
                     light->lightProperties.position = sceneBBox.center() - lightDirection * (glm::length(sceneBBox.extent()) + 1.0f);
                     auto mvp = desc.proj * desc.view;
                     g_context->bindPushConstants(mvp);
-                    light->lightProperties.shadow_index = g_manager->getView()->bindTexture(rg.getBlackBoard().getImageView(name), mSampler);
+                    light->lightProperties.shadow_index = view.bindTexture(rg.getBlackBoard().getImageView(name), mSampler);
                     light->lightProperties.shadow_matrix = mvp;
                     light->lightProperties.shadow_desc = desc;
                     context.commandBuffer.setViewport(0,{vkCommon::initializers::viewport(float(4096), float(4096), 0.0f, 1.0f, false)});
                     context.commandBuffer.setScissor(0,{vkCommon::initializers::rect2D(4096, 4096, 0, 0)});
-                    g_manager->fetchPtr<View>("view")->bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer);
+                    view.bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer);
 
                     // rg.getBlackBoard().getImage(name).transitionLayout(context.commandBuffer, VulkanLayout::DEPTH_SAMPLER);
-                    g_manager->getView()->setLightDirty(true);
+                    view.setLightDirty(true);
 
                     if (lastDirectionalLight == i) {
                         g_context->resetViewport(context.commandBuffer);
