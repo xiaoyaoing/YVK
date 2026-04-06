@@ -92,6 +92,32 @@ enum class BufferUsage : uint16_t
     DEFAULT = UPLOADABLE //!< Default buffer usage
 };
 
+enum class TextureAccess : uint16_t
+{
+    NONE              = 0x0,
+    READ_ONLY         = 0x1,
+    SAMPLEABLE        = READ_ONLY,
+    DEPTH_READ_ONLY   = 0x2,
+    COLOR_ATTACHMENT  = 0x4,
+    DEPTH_ATTACHMENT  = 0x8,
+    TRANSFER_SRC      = 0x10,
+    TRANSFER_DST      = 0x20,
+    STORAGE           = 0x40,
+    PRESENT           = 0x80,
+};
+
+enum class BufferAccess : uint16_t
+{
+    NONE         = 0x0,
+    READ         = 0x1,
+    STORAGE      = 0x2,
+    TRANSFER_SRC = 0x4,
+    TRANSFER_DST = 0x8,
+    UPLOADABLE   = 0x10,
+    INDIRECT     = 0x20,
+    RAY_TRACING  = 0x40,
+};
+
 
 enum class RenderPassType : uint8_t {
     UNDEFINED  = 0,
@@ -142,6 +168,48 @@ inline BufferUsage operator &(BufferUsage lhs, BufferUsage rhs)
 inline bool any(BufferUsage usage)
 {
     return static_cast<uint16_t>(usage) != 0;
+}
+
+inline TextureAccess operator |(TextureAccess lhs, TextureAccess rhs)
+{
+    return static_cast<TextureAccess>(static_cast<uint16_t>(lhs) | static_cast<uint16_t>(rhs));
+}
+
+inline TextureAccess operator &(TextureAccess lhs, TextureAccess rhs)
+{
+    return static_cast<TextureAccess>(static_cast<uint16_t>(lhs) & static_cast<uint16_t>(rhs));
+}
+
+inline TextureAccess& operator |=(TextureAccess& lhs, TextureAccess rhs)
+{
+    lhs = lhs | rhs;
+    return lhs;
+}
+
+inline bool any(TextureAccess access)
+{
+    return static_cast<uint16_t>(access) != 0;
+}
+
+inline BufferAccess operator |(BufferAccess lhs, BufferAccess rhs)
+{
+    return static_cast<BufferAccess>(static_cast<uint16_t>(lhs) | static_cast<uint16_t>(rhs));
+}
+
+inline BufferAccess operator &(BufferAccess lhs, BufferAccess rhs)
+{
+    return static_cast<BufferAccess>(static_cast<uint16_t>(lhs) & static_cast<uint16_t>(rhs));
+}
+
+inline BufferAccess& operator |=(BufferAccess& lhs, BufferAccess rhs)
+{
+    lhs = lhs | rhs;
+    return lhs;
+}
+
+inline bool any(BufferAccess access)
+{
+    return static_cast<uint16_t>(access) != 0;
 }
 
 

@@ -15,6 +15,7 @@ public:
     void prepare() override;
     void onSceneLoaded() override;
     void onResize(uint32_t width, uint32_t height) override;
+    void onRenderTargetResize(uint32_t width, uint32_t height) override;
     void onUpdateGUI() override;
     void drawFrame(RenderGraph& renderGraph) override;
     std::string getLdrImageToSave() override;

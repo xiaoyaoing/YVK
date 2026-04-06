@@ -25,11 +25,11 @@ class RenderGraphTexture : public ResourceNode {
     SgImage* mHwTexture{nullptr};
 
 public:
-    using Usage = TextureUsage;
+    using Usage = TextureAccess;
 
     struct Descriptor {
         VkExtent2D extent{};
-        Usage      useage;
+        TextureUsage useage;
         VkFormat  format = VK_FORMAT_UNDEFINED;
     };
 

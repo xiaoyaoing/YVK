@@ -89,7 +89,7 @@ void Integrator::initLightAreaDistribution(RenderGraph& _graph) {
             [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
                 auto areaBuffer = graph.importBuffer("area_distribution" + std::to_string(prim_idx), entry_->primAreaBuffers[prim_idx].get());
                 graph.setOutput(areaBuffer);
-                builder.writeBuffer(areaBuffer, BufferUsage::STORAGE);
+                builder.writeBuffer(areaBuffer, RenderGraphBuffer::Usage::STORAGE);
             },
             [this, prim_idx, &graph, tri_count](RenderPassContext& context) {
                 g_context->getPipelineState().setPipelineLayout(*computePrimAreaLayout);
@@ -136,3 +136,4 @@ void Integrator::bindRaytracingResources(CommandBuffer& commandBuffer, Buffer* s
         g_context->bindImageSampler(6, texture->getImage().getVkImageView(), texture->getSampler(), 1, arrayElement++);
     }
 }
+

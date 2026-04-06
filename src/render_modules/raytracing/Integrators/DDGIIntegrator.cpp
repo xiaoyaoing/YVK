@@ -95,7 +95,7 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                 settings.accel                   = &entry_->tlas;
                 settings.shaderPaths             = PrimaryRayGen;
                 settings.rTPipelineSettings.dims = {width, height, 1};
-                builder.writeTexture(RT_IMAGE_NAME, TextureUsage::STORAGE);
+                builder.writeTexture(RT_IMAGE_NAME, RenderGraphTexture::Usage::STORAGE);
 
                 settings.rTPipelineSettings.maxDepth = 2;
             },
@@ -125,8 +125,8 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
 
             auto probeRayBuffer = renderGraph.importBuffer(kProbeDataBufferName, buffers->probeRayData.get());
             auto probeOffsets   = renderGraph.importBuffer(kprobeOffsetBufferName, buffers->probeOffsets.get());
-            builder.writeBuffer(probeRayBuffer, BufferUsage::STORAGE);
-            builder.readBuffer(probeOffsets, BufferUsage::READ);
+            builder.writeBuffer(probeRayBuffer, RenderGraphBuffer::Usage::STORAGE);
+            builder.readBuffer(probeOffsets, RenderGraphBuffer::Usage::READ);
             builder.readTexture(radiance, RenderGraphTexture::Usage::SAMPLEABLE).readTexture(depth_ddgi_map, RenderGraphTexture::Usage::SAMPLEABLE);
         },
         [&](RenderPassContext& context) {
@@ -198,7 +198,7 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
     if (relocate)
         renderGraph.addComputePass("ddgi_relocate_probes", [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
                                    builder.readBuffer(renderGraph.getBlackBoard().getHandle(kProbeDataBufferName), RenderGraphBuffer::Usage::READ);
-                                   builder.writeBuffer(renderGraph.getBlackBoard().getHandle(kprobeOffsetBufferName), BufferUsage::STORAGE); }, [&](RenderPassContext& context) {
+                                   builder.writeBuffer(renderGraph.getBlackBoard().getHandle(kprobeOffsetBufferName), RenderGraphBuffer::Usage::STORAGE); }, [&](RenderPassContext& context) {
                                    g_context->bindBuffer(0, *buffers->uboBuffer).bindBuffer(1, renderGraph.getBlackBoard().getBuffer(kprobeOffsetBufferName)).bindBuffer(2, renderGraph.getBlackBoard().getBuffer(kProbeDataBufferName));
                                    g_context->bindPushConstants(pc_ray); 
                                        g_context->bindShaders({kPorbeRelocate}).flushAndDispatch(context.commandBuffer, ubo.probe_counts.x * ubo.probe_counts.y, ubo.probe_counts.z, 1); });
@@ -213,7 +213,7 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                         {.extent = g_context->getViewPortExtent(),
                          .useage = TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE | TextureUsage::STORAGE,
                          .format = VK_FORMAT_D32_SFLOAT});
-                    builder.writeTexture(depth, TextureUsage::DEPTH_ATTACHMENT);
+                    builder.writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
                     RenderGraphPassDescriptor desc;
                     desc.textures = {depth};
                     desc.addSubpass({.outputAttachments = {depth}});
@@ -231,12 +231,14 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
             "Visualize ddgi_probe",
             [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
                 auto radiance = renderGraph.getBlackBoard().getHandle("ddgi_radiance_map");
-                builder.readTexture(radiance, TextureUsage::SAMPLEABLE);
+                builder.readTexture(radiance, RenderGraphTexture::Usage::SAMPLEABLE);
 
                 auto output = renderGraph.getBlackBoard().getHandle(RT_IMAGE_NAME);
-                builder.readAndWriteTexture(output, TextureUsage::COLOR_ATTACHMENT | TextureUsage::SAMPLEABLE);
+                builder.readTexture(output, RenderGraphTexture::Usage::READ_ONLY);
+                builder.writeTexture(output, RenderGraphTexture::Usage::COLOR_ATTACHMENT);
                 auto depth = renderGraph.getBlackBoard().getHandle(DEPTH_IMAGE_NAME);
-                builder.readAndWriteTexture(depth, TextureUsage::DEPTH_ATTACHMENT);
+                builder.readTexture(depth, RenderGraphTexture::Usage::DEPTH_READ_ONLY);
+                builder.writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
 
                 RenderGraphPassDescriptor desc;
                 desc.textures = {output, depth};
@@ -410,3 +412,8 @@ void DDGIIntegrator::onUpdateGUI() {
     ImGui::SliderFloat("min frontface distance", &pc_ray.min_frontface_distance, 0.0f, 1.0f);
     ImGui::Checkbox("Use RT GBuffer", &useRTGBuffer);
 }
+
+
+
+
+

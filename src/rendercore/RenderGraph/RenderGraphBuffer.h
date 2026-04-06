@@ -8,10 +8,10 @@
 
 class RenderGraphBuffer : public ResourceNode {
 public:
-    using Usage = BufferUsage;
+    using Usage = BufferAccess;
     struct Descriptor {
         VkDeviceSize   size{};
-        Usage          usage;
+        BufferUsage    usage;
         VmaMemoryUsage memoryUsage{VMA_MEMORY_USAGE_GPU_ONLY};
     };
     RenderGraphBuffer(const std::string& name, const Descriptor& descriptor);

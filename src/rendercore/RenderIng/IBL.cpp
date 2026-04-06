@@ -36,7 +36,7 @@ void IBL::generatePrefilteredCubeMap(RenderGraph& rg) {
     rg.addComputePass(
         "Generate IrradianceCube Map",
         [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-            builder.writeTexture(rg.getBlackBoard().getHandle("irradianceCube"), TextureUsage::STORAGE);
+            builder.writeTexture(rg.getBlackBoard().getHandle("irradianceCube"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = cubeMapLayout.get();
         },
         [&](RenderPassContext& context) {
@@ -58,7 +58,7 @@ void IBL::generatePrefilertedEnvMap(RenderGraph& rg) {
     rg.addComputePass(
         "Generate PrefilertedEnvMap",
         [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-            builder.writeTexture(rg.getBlackBoard().getHandle("prefilterCube"), TextureUsage::STORAGE);
+            builder.writeTexture(rg.getBlackBoard().getHandle("prefilterCube"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = envMapLayout.get();
         },
         [&](RenderPassContext& context) {
@@ -81,7 +81,7 @@ void IBL::generateBRDFLUT(RenderGraph& rg) {
     rg.addComputePass(
         "Generate BRDFLUT",
         [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-            builder.writeTexture(rg.getBlackBoard().getHandle("brdfLUT"), TextureUsage::STORAGE);
+            builder.writeTexture(rg.getBlackBoard().getHandle("brdfLUT"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = brdfLUTLayout.get();
         },
         [&](RenderPassContext& context) {
@@ -132,3 +132,4 @@ void IBL::setEnvironmentCube(const Texture* texture) {
     environmentCube = texture;
     generated       = false;
 }
+

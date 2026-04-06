@@ -1,5 +1,5 @@
-﻿//
-// Created by 鎵撳伐浜?on 2023/3/19.
+//
+// Created by 打工�?on 2023/3/19.
 //
 
 #include "Application.h"
@@ -534,13 +534,14 @@ void Application::updateGUI() {
     mViewportHovered = false;
     mViewportFocused = false;
     ImGui::SetNextWindowSize(ImVec2(1920.0f, 1080.0f), ImGuiCond_FirstUseEver);
-    auto& texture = g_context->getCurHwtexture();
     if (ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         mViewportHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
         mViewportFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
         ImVec2 viewportSize = ImGui::GetContentRegionAvail();
         viewportSize.x = std::max(viewportSize.x, 1.0f);
         viewportSize.y = std::max(viewportSize.y, 1.0f);
+        resizeRenderTarget(static_cast<uint32_t>(viewportSize.x), static_cast<uint32_t>(viewportSize.y));
+        auto& texture = g_context->getCurHwtexture();
         ImGui::Image(&texture.getVkImageView(), viewportSize, ImVec2(0, 0), ImVec2(1, 1));
     }
     ImGui::End();
@@ -590,10 +591,10 @@ void Application::handleSaveImage(RenderGraph& graph) {
                 else {
                      image = graph.getBlackBoard().getHandle(getHdrImageToSave());
                 }
-                builder.readTexture(image, TextureUsage::TRANSFER_SRC);
+                builder.readTexture(image, RenderGraphTexture::Usage::TRANSFER_SRC);
 
                 //Not really write to image. Avoid pass cut
-                builder.writeTexture(image, TextureUsage::TRANSFER_SRC);
+                builder.writeTexture(image, RenderGraphTexture::Usage::TRANSFER_SRC);
             },
             [&](RenderPassContext& context) {
                 auto& swapchainImage = graph.getBlackBoard().getHwImage(imageSave.savePng ? getLdrImageToSave() : getHdrImageToSave());
@@ -828,11 +829,22 @@ void Application::inputEvent(const InputEvent& inputEvent) {
 void Application::onResize(uint32_t width, uint32_t height) {
     this->mWidth  = width;
     this->mHeight = height;
+}
+
+void Application::resizeRenderTarget(uint32_t width, uint32_t height) {
+    if (!renderContext || width == 0 || height == 0) {
+        return;
+    }
+
+    if (!renderContext->resizeViewport({width, height})) {
+        return;
+    }
+
     if (camera) {
         camera->resize(static_cast<float>(width), static_cast<float>(height));
     }
+    onRenderTargetResize(width, height);
 }
-
 void Application::loadScene(const std::string& path) {
     scene = SceneLoaderInterface::LoadSceneFromFile(*device, path, sceneLoadingConfig);
 }
@@ -853,7 +865,8 @@ void Application::initView() {
     view = std::make_unique<View>(*device);
     if (scene->getCameras().empty()) {
         camera = std::make_shared<Camera>();
-        camera->setPerspective(60.0f, (float)mWidth / (float)mHeight, 0.1f, 256.0f);
+        auto extent = renderContext->getViewPortExtent();
+        camera->setPerspective(60.0f, (float)extent.width / (float)extent.height, 0.1f, 256.0f);
     }
     view->setScene(scene.get());
     view->setCamera(camera.get());
@@ -885,5 +898,6 @@ void Application::onViewUpdated() {
 }
 void Application::preparePerViewData() {
 }
+
 
 

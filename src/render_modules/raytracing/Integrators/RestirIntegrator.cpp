@@ -202,8 +202,8 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         renderGraph.addComputePass(
             "ReSTIR GBuffer Copy",
             [scratchHandle, gbufferHandle](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-                builder.readBuffer(scratchHandle, BufferUsage::READ);
-                builder.writeBuffer(gbufferHandle, BufferUsage::STORAGE);
+                builder.readBuffer(scratchHandle, RenderGraphBuffer::Usage::READ);
+                builder.writeBuffer(gbufferHandle, RenderGraphBuffer::Usage::STORAGE);
             },
             [this](RenderPassContext& context) {
                 CopyGBufferPC pc{
@@ -221,7 +221,7 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                 settings.pipelineLayout              = gbufferRtLayout.get();
                 settings.rTPipelineSettings.dims     = {width, height, 1};
                 settings.rTPipelineSettings.maxDepth = 2;
-                builder.writeBuffer(gbufferHandle, BufferUsage::STORAGE);
+                builder.writeBuffer(gbufferHandle, RenderGraphBuffer::Usage::STORAGE);
             },
             [this](RenderPassContext& context) {
                 bindRaytracingResources(context.commandBuffer);
@@ -265,9 +265,9 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                 settings.pipelineLayout              = chainInitialLayout;
                 settings.rTPipelineSettings.dims     = {width, height, 1};
                 settings.rTPipelineSettings.maxDepth = 5;
-                builder.writeTexture(chainOutput, TextureUsage::STORAGE);
-                builder.readBuffer(gbufferHandle, BufferUsage::READ);
-                builder.writeBuffer(bufferHandles[ReservoirWorkA], BufferUsage::STORAGE);
+                builder.writeTexture(chainOutput, RenderGraphTexture::Usage::STORAGE);
+                builder.readBuffer(gbufferHandle, RenderGraphBuffer::Usage::READ);
+                builder.writeBuffer(bufferHandles[ReservoirWorkA], RenderGraphBuffer::Usage::STORAGE);
             },
             [this, &renderGraph, buffersPtr, chainPc, chainOutputName](RenderPassContext& context) {
                 Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, ReservoirWorkA, ReservoirWorkB);
@@ -285,11 +285,11 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                     settings.pipelineLayout              = chainTemporalLayout;
                     settings.rTPipelineSettings.dims     = {width, height, 1};
                     settings.rTPipelineSettings.maxDepth = 5;
-                    builder.writeTexture(chainOutput, TextureUsage::STORAGE);
-                    builder.readBuffer(gbufferHandle, BufferUsage::READ);
-                    builder.readBuffer(bufferHandles[ReservoirHistory], BufferUsage::READ);
-                    builder.readBuffer(bufferHandles[temporalInputSlot], BufferUsage::READ);
-                    builder.writeBuffer(bufferHandles[temporalOutputSlot], BufferUsage::STORAGE);
+                    builder.writeTexture(chainOutput, RenderGraphTexture::Usage::STORAGE);
+                    builder.readBuffer(gbufferHandle, RenderGraphBuffer::Usage::READ);
+                    builder.readBuffer(bufferHandles[ReservoirHistory], RenderGraphBuffer::Usage::READ);
+                    builder.readBuffer(bufferHandles[temporalInputSlot], RenderGraphBuffer::Usage::READ);
+                    builder.writeBuffer(bufferHandles[temporalOutputSlot], RenderGraphBuffer::Usage::STORAGE);
                 },
                 [this, &renderGraph, buffersPtr, chainPc, chainOutputName, temporalInputSlot, temporalOutputSlot](RenderPassContext& context) {
                     Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, temporalInputSlot, temporalOutputSlot);
@@ -308,10 +308,10 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                     settings.pipelineLayout              = chainSpatialLayout;
                     settings.rTPipelineSettings.dims     = {width, height, 1};
                     settings.rTPipelineSettings.maxDepth = 5;
-                    builder.writeTexture(chainOutput, TextureUsage::STORAGE);
-                    builder.readBuffer(gbufferHandle, BufferUsage::READ);
-                    builder.readBuffer(bufferHandles[spatialInputSlot], BufferUsage::READ);
-                    builder.writeBuffer(bufferHandles[spatialOutputSlot], BufferUsage::STORAGE);
+                    builder.writeTexture(chainOutput, RenderGraphTexture::Usage::STORAGE);
+                    builder.readBuffer(gbufferHandle, RenderGraphBuffer::Usage::READ);
+                    builder.readBuffer(bufferHandles[spatialInputSlot], RenderGraphBuffer::Usage::READ);
+                    builder.writeBuffer(bufferHandles[spatialOutputSlot], RenderGraphBuffer::Usage::STORAGE);
                 },
                 [this, &renderGraph, buffersPtr, chainPc, chainOutputName, spatialInputSlot, spatialOutputSlot](RenderPassContext& context) {
                     Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, spatialInputSlot, spatialOutputSlot);
@@ -330,15 +330,15 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                 settings.pipelineLayout              = chainOutputLayout;
                 settings.rTPipelineSettings.dims     = {width, height, 1};
                 settings.rTPipelineSettings.maxDepth = 5;
-                builder.writeTexture(chainOutput, TextureUsage::STORAGE);
-                builder.readBuffer(gbufferHandle, BufferUsage::READ);
-                builder.readBuffer(bufferHandles[finalInputSlot], BufferUsage::READ);
+                builder.writeTexture(chainOutput, RenderGraphTexture::Usage::STORAGE);
+                builder.readBuffer(gbufferHandle, RenderGraphBuffer::Usage::READ);
+                builder.readBuffer(bufferHandles[finalInputSlot], RenderGraphBuffer::Usage::READ);
                 if (!runTemporalPass) {
                     // Keep history reservoir alive in RenderGraph when this frame doesn't read it.
                     // Otherwise the graph culler treats write-only imported resources as "unused".
-                    builder.readBuffer(bufferHandles[ReservoirHistory], BufferUsage::READ);
+                    builder.readBuffer(bufferHandles[ReservoirHistory], RenderGraphBuffer::Usage::READ);
                 }
-                builder.writeBuffer(bufferHandles[ReservoirHistory], BufferUsage::STORAGE);
+                builder.writeBuffer(bufferHandles[ReservoirHistory], RenderGraphBuffer::Usage::STORAGE);
             },
             [this, &renderGraph, buffersPtr, chainPc, chainOutputName, finalInputSlot](RenderPassContext& context) {
                 Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, finalInputSlot, finalInputSlot);
@@ -681,3 +681,6 @@ void RestirIntegrator::onUpdateGUI() {
         pcPath.gbuffer_current_index       = 0;
     }
 }
+
+
+

@@ -124,6 +124,9 @@ void EditorApplication::onSceneLoaded() {
 
 void EditorApplication::onResize(uint32_t width, uint32_t height) {
     Application::onResize(width, height);
+}
+
+void EditorApplication::onRenderTargetResize(uint32_t width, uint32_t height) {
     for (auto& renderer : mRenderers) {
         if (renderer) {
             renderer->onResize(*this, width, height);

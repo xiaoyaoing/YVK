@@ -19,8 +19,8 @@ void PostProcess::render(RenderGraph& rg) {
         [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
             auto inputRt = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
             auto output  = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
-            builder.readTextures({inputRt}, TextureUsage::SAMPLEABLE);
-            builder.writeTexture(output, TextureUsage::COLOR_ATTACHMENT);
+            builder.readTextures({inputRt}, RenderGraphTexture::Usage::SAMPLEABLE);
+            builder.writeTexture(output, RenderGraphTexture::Usage::COLOR_ATTACHMENT);
             RenderGraphPassDescriptor desc{};
             desc.textures = {inputRt, output};
             desc.addSubpass({{}, {output}});
@@ -38,3 +38,5 @@ void PostProcess::updateGui() {
     ImGui::SliderFloat("Bloom Exposure", &pcPost.bloom_exposure, 0.0f, 10.0f);
     ImGui::Combo("Tonemapper", reinterpret_cast<int*>(&pcPost.tone_mapper), tonemapperNames.data(), tonemapperNames.size());
 }
+
+
