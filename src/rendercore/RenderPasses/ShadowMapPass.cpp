@@ -1,4 +1,4 @@
-#include "ShadowMapPass.h"
+﻿#include "ShadowMapPass.h"
 
 #include "Common/ResourceCache.h"
 #include "Common/VkCommon.h"
@@ -105,7 +105,7 @@ void ShadowMapPass::render(RenderGraph& rg) {
                     auto desc = RenderGraphPassDescriptor({depth}, {.outputAttachments = {depth}});
                     desc.setFinalLayout(depth,VulkanLayout::DEPTH_SAMPLER);
                 builder.declare(desc);
-                builder.writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
+                builder.writeTexture(depth, TextureUsage::DEPTH_ATTACHMENT);
                 },
                 
                 [light = &lights[i], name = shadowName, i, lastDirectionalLight, this, &rg, sceneBBox, &view](RenderPassContext& context) {
@@ -139,4 +139,3 @@ void ShadowMapPass::init() {
     PassBase::init();
     mPipelineLayout = std::make_unique<PipelineLayout>(g_context->getDevice().getResourceCache().requestPipelineLayout({"shadows/shadowMap.vert", "shadows/shadowMap.frag"}));
 }
-

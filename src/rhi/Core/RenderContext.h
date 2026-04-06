@@ -117,24 +117,15 @@ public:
 
     RenderContext(Device& device, VkSurfaceKHR surface, Window& window);
 
-    RenderContext& bindBuffer(RecordingState& state, uint32_t binding, const Buffer& buffer, VkDeviceSize offset = 0, VkDeviceSize range = 0, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindAcceleration(RecordingState& state, uint32_t binding, const Accel& acceleration, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindImageSampler(RecordingState& state, uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindImage(RecordingState& state, uint32_t binding, const ImageView& view, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindSampler(RecordingState& state, uint32_t binding, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindPushConstants(RecordingState& state, const std::vector<uint8_t>& pushConstants);
-    RenderContext& bindShaders(RecordingState& state, const ShaderPipelineKey& shaderKeys);
-    void           flushDescriptorState(RecordingState& state, CommandBuffer& commandBuffer, VkPipelineBindPoint pipeline_bind_point);
-    void           flushPipelineState(RecordingState& state, CommandBuffer& commandBuffer);
-    void           flushPushConstantStage(RecordingState& state, CommandBuffer& commandBuffer);
-    void           flush(RecordingState& state, CommandBuffer& commandBuffer);
-    void           traceRay(RecordingState& state, CommandBuffer& commandBuffer, VkExtent3D dims);
-    void           flushAndDispatch(RecordingState& state, CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
-    void           clearPassResources(RecordingState& state);
-
     RenderContext& bindBuffer(uint32_t binding, const Buffer& buffer, VkDeviceSize offset = 0, VkDeviceSize range = 0, uint32_t setId = -1, uint32_t array_element = 0);
     RenderContext& bindAcceleration(uint32_t binding, const Accel& acceleration, uint32_t setId = -1, uint32_t array_element = 0) {
-        return bindAcceleration(currentRecordingState(), binding, acceleration, setId, array_element);
+        if (setId == -1) {
+            setId = static_cast<uint32_t>(DescriptorSetPoints::ACCELERATION);
+        }
+        auto& state = currentRecordingState();
+        state.resourceSets[setId].bindAccel(acceleration, binding, array_element);
+        state.resourceSetsDirty = true;
+        return *this;
     }
     RenderContext& bindImageSampler(uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
     RenderContext& bindImage(uint32_t binding, const ImageView& view, uint32_t setId = -1, uint32_t array_element = 0);
@@ -163,7 +154,6 @@ public:
     const std::unordered_map<uint32_t, ResourceSet>& getResourceSets() const;
 
     VkPipelineBindPoint getPipelineBindPoint() const;
-    VkPipelineBindPoint getPipelineBindPoint(const RecordingState& state) const;
 
     VkExtent2D getViewPortExtent() const;
     VkExtent3D getViewPortExtent3D() const;
@@ -233,7 +223,6 @@ public:
     void handleSurfaceChanges();
 
     void recrateSwapChain(VkExtent2D extent);
-    bool resizeViewport(VkExtent2D extent);
 
     void copyBuffer(const Buffer& src, Buffer& dst);
     void setFlipViewport(bool flip);

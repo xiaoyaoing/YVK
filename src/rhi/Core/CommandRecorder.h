@@ -25,7 +25,7 @@ public:
 
     template<typename T>
     CommandRecorder& bindPushConstants(const T& pushConstants) {
-        context.bindPushConstants(recordingState, toBytes(pushConstants));
+        context.bindPushConstants(pushConstants);
         return *this;
     }
 

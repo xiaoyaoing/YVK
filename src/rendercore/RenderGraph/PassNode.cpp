@@ -159,6 +159,7 @@ void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& co
         RenderPassType srcState{UNDEFINED};
 
         if (std::get<0>(state) == nullptr) {
+            //srcState = getType();
             srcUsage = resource->getDefaultUsage(resourceIt.second);
         } else {
             srcState = std::get<0>(state)->getType();

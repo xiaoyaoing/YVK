@@ -9,7 +9,7 @@
 
 #include <numeric>
 
-#define OFFSET(structure, member) ((int64_t)&((structure*)0)->member)// 64位系�?
+#define OFFSET(structure, member) ((int64_t)&((structure*)0)->member)// 64位系统
 
 void PathIntegrator::render(RenderGraph& renderGraph) {
     pcPath.light_num = static_cast<uint32_t>(entry_->lights.size());
@@ -32,7 +32,7 @@ void PathIntegrator::render(RenderGraph& renderGraph) {
     
     
         auto output = renderGraph.getBlackBoard().getHandle(RT_IMAGE_NAME);
-        builder.writeTexture(output,RenderGraphTexture::Usage::STORAGE); }, [&](RenderPassContext& context) {
+        builder.writeTexture(output,TextureUsage::STORAGE); }, [&](RenderPassContext& context) {
             bindRaytracingResources(commandBuffer);
     
             auto pushConstant = toBytes(pcPath);
@@ -101,4 +101,3 @@ PathIntegrator::PathIntegrator(Device& device, PathTracingConfig config) : Integ
     pcPath.max_depth           = config.max_depth;
     pcPath.min_depth           = config.min_depth;
 }
-

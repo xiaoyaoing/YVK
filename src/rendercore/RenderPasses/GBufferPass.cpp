@@ -71,7 +71,7 @@ void ForwardPass::render(RenderGraph& rg) {
             auto  output     = blackBoard.getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
             auto  depth = rg.createTexture(DEPTH_IMAGE_NAME, {.extent = g_context->getViewPortExtent(), .useage = TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE});
 
-            builder.writeTextures({output}, RenderGraphTexture::Usage::COLOR_ATTACHMENT).writeTextures({depth}, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
+            builder.writeTextures({output}, TextureUsage::COLOR_ATTACHMENT).writeTextures({depth}, TextureUsage::DEPTH_ATTACHMENT);
             builder.readTexture(output);
             
             RenderGraphPassDescriptor desc{};
@@ -141,7 +141,7 @@ void IBLLightingPass::render(RenderGraph& rg) {
             // auto  shadow        = blackBoard.getHandle("ShadowMap0");
 
             builder.readTextures({depth, normal, diffuse, emission, output});
-            builder.readTextures({irradianceCube, prefilterCube, brdfLUT}, RenderGraphTexture::Usage::SAMPLEABLE);
+            builder.readTextures({irradianceCube, prefilterCube, brdfLUT}, TextureUsage::SAMPLEABLE);
             builder.writeTexture(output);
 
             RenderGraphPassDescriptor desc{};
@@ -211,19 +211,19 @@ void GBufferPass::render(RenderGraph& rg) {
             auto diffuse = rg.createTexture("diffuse",
                                             {.extent             = renderContext->getViewPortExtent(),
                                              .useage = TextureUsage::SUBPASS_INPUT | 
-                                                       RenderGraphTexture::Usage::COLOR_ATTACHMENT| RenderGraphTexture::Usage::SAMPLEABLE});
+                                                       TextureUsage::COLOR_ATTACHMENT| TextureUsage::SAMPLEABLE});
             
             auto normal = rg.createTexture("normal",
                                            {.extent = renderContext->getViewPortExtent(),
                                             .useage = TextureUsage::SUBPASS_INPUT |
-                                                      RenderGraphTexture::Usage::COLOR_ATTACHMENT | RenderGraphTexture::Usage::SAMPLEABLE
+                                                      TextureUsage::COLOR_ATTACHMENT | TextureUsage::SAMPLEABLE
 
                                            });
 
             auto emission = rg.createTexture("emission",
                                              {.extent = renderContext->getViewPortExtent(),
                                               .useage = TextureUsage::SUBPASS_INPUT |
-                                                        RenderGraphTexture::Usage::COLOR_ATTACHMENT | RenderGraphTexture::Usage::SAMPLEABLE});   
+                                                        TextureUsage::COLOR_ATTACHMENT | TextureUsage::SAMPLEABLE});   
 
             auto depth = rg.createTexture(DEPTH_IMAGE_NAME, {.extent = renderContext->getViewPortExtent(),
                 .useage = TextureUsage::SUBPASS_INPUT | TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE
@@ -233,7 +233,7 @@ void GBufferPass::render(RenderGraph& rg) {
          RenderGraphPassDescriptor desc({diffuse,  normal, emission, depth}, {.outputAttachments = {diffuse,  normal, emission, depth}});
             builder.declare(desc);
 
-            builder.writeTextures({diffuse,  emission, depth}, RenderGraphTexture::Usage::COLOR_ATTACHMENT).writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT); }, [&](RenderPassContext& context) {
+            builder.writeTextures({diffuse,  emission, depth}, TextureUsage::COLOR_ATTACHMENT).writeTexture(depth, TextureUsage::DEPTH_ATTACHMENT); }, [&](RenderPassContext& context) {
             renderContext->getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
             requireView().bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer); });
 }
@@ -259,7 +259,7 @@ void GBufferPass::renderToBuffer(RenderGraph& rg, RenderGraphHandle outputBuffer
     
     rg.addGraphicPass(
         "GBufferPassToBuffer", [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
-            builder.writeBuffer(outputBuffer,RenderGraphBuffer::Usage::STORAGE);
+            builder.writeBuffer(outputBuffer,BufferUsage::STORAGE);
             if(directLightingImage.isInitialized()) {
                 builder.writeTexture(directLightingImage);
             }
@@ -277,7 +277,3 @@ void GBufferPass::renderToBuffer(RenderGraph& rg, RenderGraphHandle outputBuffer
             g_context->getPipelineState().setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
             requireView().bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer); });
 }
-
-
-
-

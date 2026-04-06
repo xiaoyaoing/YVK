@@ -15,7 +15,7 @@ void HizPass::render(RenderGraph& rg) {
             auto depth           = rg.getBlackBoard().getHandle(DEPTH_IMAGE_NAME);
             auto depth_hierrachy = rg.getBlackBoard().getHandle("depth_hiz");
             //Layout will be handle explicitly
-            builder.readTexture(depth, RenderGraphTexture::Usage::SAMPLEABLE).writeTexture(depth_hierrachy, RenderGraphTexture::Usage::NONE);
+            builder.readTexture(depth, TextureUsage::SAMPLEABLE).writeTexture(depth_hierrachy, TextureUsage::NONE);
             settings.pipelineLayout = &rg.getDevice().getResourceCache().requestPipelineLayout(ShaderPipelineKey{"common/hiz.comp"});
         },
         [&](RenderPassContext& context) {
@@ -30,5 +30,3 @@ void HizPass::render(RenderGraph& rg) {
             g_context->bindPushConstants(pushConstant).flushAndDispatch(context.commandBuffer, dispatchSize.x, dispatchSize.y, 1);
         });
 }
-
-

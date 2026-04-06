@@ -69,31 +69,40 @@ public:
     class Builder {
     public:
         Builder& readTexture(RenderGraphHandle         input,
-                             RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
+                             RenderGraphTexture::Usage usage =
+                                 RenderGraphTexture::Usage::NONE);
 
         Builder& writeTexture(RenderGraphHandle         output,
-                              RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
+                              RenderGraphTexture::Usage usage =
+                                  RenderGraphTexture::Usage::NONE);
 
         Builder& writeTexture(const std::string & name,
-                              RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
+                              RenderGraphTexture::Usage usage =
+                                  RenderGraphTexture::Usage::NONE);
 
         Builder & readTexture(const std::string & name,
-                              RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
+                              RenderGraphTexture::Usage usage =
+                                  RenderGraphTexture::Usage::NONE);
 
         Builder& readAndWriteTexture(RenderGraphHandle         input,
-                                     RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
+                                     RenderGraphTexture::Usage usage =
+                                         RenderGraphTexture::Usage::NONE);
 
         Builder& readTextures(const std::vector<RenderGraphHandle>& inputs,
-                              RenderGraphTexture::Usage             usage = RenderGraphTexture::Usage::NONE);
+                              RenderGraphTexture::Usage             usage =
+                                  RenderGraphTexture::Usage::NONE);
 
         Builder& writeTextures(const std::vector<RenderGraphHandle>& output,
-                               RenderGraphTexture::Usage             usage = RenderGraphTexture::Usage::NONE);
+                               RenderGraphTexture::Usage             usage =
+                                   RenderGraphTexture::Usage::NONE);
 
         RenderGraphHandle readBuffer(RenderGraphHandle        input,
-                                     RenderGraphBuffer::Usage usage = RenderGraphBuffer::Usage::NONE);
+                                     RenderGraphBuffer::Usage usage =
+                                         RenderGraphBuffer::Usage::NONE);
 
         RenderGraphHandle writeBuffer(RenderGraphHandle        output,
-                                      RenderGraphBuffer::Usage usage = RenderGraphBuffer::Usage::NONE);
+                                      RenderGraphBuffer::Usage usage =
+                                          RenderGraphBuffer::Usage::NONE);
 
         // void addSubpass(const RenderGraphSubpassInfo&);
 

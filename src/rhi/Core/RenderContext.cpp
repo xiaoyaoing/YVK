@@ -277,58 +277,37 @@ SgImage& RenderContext::getSwapChainImage() {
 // }
 
 RenderContext& RenderContext::bindBuffer(uint32_t binding, const Buffer& buffer, VkDeviceSize offset, VkDeviceSize range, uint32_t setId, uint32_t array_element) {
-    return bindBuffer(currentRecordingState(), binding, buffer, offset, range, setId, array_element);
-}
-
-RenderContext& RenderContext::bindBuffer(RecordingState& state, uint32_t binding, const Buffer& buffer, VkDeviceSize offset, VkDeviceSize range, uint32_t setId, uint32_t array_element) {
     if (range == 0) range = buffer.getSize();
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::UNIFORM);
+    auto& state = currentRecordingState();
     state.resourceSets[setId].bindBuffer(buffer, offset, range, binding, array_element);
     state.resourceSetsDirty = true;
     return *this;
 }
 
 RenderContext& RenderContext::bindImageSampler(uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
-    return bindImageSampler(currentRecordingState(), binding, view, sampler, setId, array_element);
-}
-
-RenderContext& RenderContext::bindImageSampler(RecordingState& state, uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::SAMPLER);
+    auto& state = currentRecordingState();
     state.resourceSets[setId].bindImage(view, sampler, binding, array_element);
     state.resourceSetsDirty = true;
     return *this;
 }
 
 RenderContext& RenderContext::bindImage(uint32_t binding, const ImageView& view, uint32_t setId, uint32_t array_element) {
-    return bindImage(currentRecordingState(), binding, view, setId, array_element);
-}
-
-RenderContext& RenderContext::bindImage(RecordingState& state, uint32_t binding, const ImageView& view, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::INPUT);
+    auto& state = currentRecordingState();
     state.resourceSets[setId].bindInput(view, binding, array_element);
     state.resourceSetsDirty = true;
     return *this;
 }
 RenderContext& RenderContext::bindSampler(uint32_t binding, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
-    return bindSampler(currentRecordingState(), binding, sampler, setId, array_element);
-}
-
-RenderContext& RenderContext::bindSampler(RecordingState& state, uint32_t binding, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::SAMPLER);
+    auto& state = currentRecordingState();
     state.resourceSets[setId].bindSampler(sampler, binding, array_element);
-    state.resourceSetsDirty = true;
-    return *this;
-}
-
-RenderContext& RenderContext::bindAcceleration(RecordingState& state, uint32_t binding, const Accel& acceleration, uint32_t setId, uint32_t array_element) {
-    if (setId == -1) {
-        setId = static_cast<uint32_t>(DescriptorSetPoints::ACCELERATION);
-    }
-    state.resourceSets[setId].bindAccel(acceleration, binding, array_element);
     state.resourceSetsDirty = true;
     return *this;
 }
@@ -481,11 +460,7 @@ const std::unordered_map<uint32_t, ResourceSet>& RenderContext::getResourceSets(
 }
 
 VkPipelineBindPoint RenderContext::getPipelineBindPoint() const {
-    return getPipelineBindPoint(currentRecordingState());
-}
-
-VkPipelineBindPoint RenderContext::getPipelineBindPoint(const RecordingState& state) const {
-    const auto& pipelineState = state.pipelineState;
+    const auto& pipelineState = currentRecordingState().pipelineState;
     switch (pipelineState.getPipelineType()) {
         case PIPELINE_TYPE::E_GRAPHICS:
             return VK_PIPELINE_BIND_POINT_GRAPHICS;
@@ -500,10 +475,7 @@ VkPipelineBindPoint RenderContext::getPipelineBindPoint(const RecordingState& st
 }
 
 void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelineBindPoint pipeline_bind_point) {
-    flushDescriptorState(currentRecordingState(), commandBuffer, pipeline_bind_point);
-}
-
-void RenderContext::flushDescriptorState(RecordingState& recordingState, CommandBuffer& commandBuffer, VkPipelineBindPoint pipeline_bind_point) {
+    auto& recordingState = currentRecordingState();
     auto& pipelineState  = recordingState.pipelineState;
     auto& pipelineLayout = pipelineState.getPipelineLayout();
 
@@ -649,14 +621,10 @@ void RenderContext::flushDescriptorState(RecordingState& recordingState, Command
 }
 
 void RenderContext::flushPipelineState(CommandBuffer& commandBuffer) {
-    flushPipelineState(currentRecordingState(), commandBuffer);
-}
-
-void RenderContext::flushPipelineState(RecordingState& state, CommandBuffer& commandBuffer) {
-    auto& pipelineState = state.pipelineState;
+    auto& pipelineState = currentRecordingState().pipelineState;
     if (pipelineState.isDirty()) {
-        commandBuffer.bindPipeline(device.getResourceCache().requestPipeline(pipelineState),
-                                   getPipelineBindPoint(state));
+        commandBuffer.bindPipeline(device.getResourceCache().requestPipeline(this->getPipelineState()),
+                                   getPipelineBindPoint());
         pipelineState.clearDirty();
     }
 }
@@ -672,27 +640,19 @@ void RenderContext::flushAndDraw(CommandBuffer& commandBuffer, uint32_t vertexCo
 }
 
 void RenderContext::traceRay(CommandBuffer& commandBuffer, VkExtent3D dims) {
-    traceRay(currentRecordingState(), commandBuffer, dims);
-}
-
-void RenderContext::traceRay(RecordingState& state, CommandBuffer& commandBuffer, VkExtent3D dims) {
-    CHECK_RESULT((state.pipelineState.getPipelineType() == PIPELINE_TYPE::E_RAY_TRACING));
+    CHECK_RESULT((getPipelineState().getPipelineType() == PIPELINE_TYPE::E_RAY_TRACING));
     if (dims.width == 0 || dims.height == 0 || dims.depth == 0) {
         dims = {getViewPortExtent().width, getViewPortExtent().height, 1};
     }
-    flush(state, commandBuffer);
-    auto& pipeline           = device.getResourceCache().requestPipeline(state.pipelineState);
+    flush(commandBuffer);
+    auto& pipeline           = device.getResourceCache().requestPipeline(this->getPipelineState());
     auto& sbtWarpper         = pipeline.getSbtWarpper();
     auto& shaderBindingTable = sbtWarpper.getRegions();
     vkCmdTraceRaysKHR(commandBuffer.getHandle(), &shaderBindingTable[0], &shaderBindingTable[1], &shaderBindingTable[2], &shaderBindingTable[3], dims.width, dims.height, dims.depth);
 }
 
 void RenderContext::flushAndDispatch(CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
-    flushAndDispatch(currentRecordingState(), commandBuffer, groupCountX, groupCountY, groupCountZ);
-}
-
-void RenderContext::flushAndDispatch(RecordingState& state, CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
-    flush(state, commandBuffer);
+    flush(commandBuffer);
     vkCmdDispatch(commandBuffer.getHandle(), groupCountX, groupCountY, groupCountZ);
 }
 void RenderContext::flushAndDispatchMesh(CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
@@ -740,10 +700,7 @@ void RenderContext::nextSubpass(CommandBuffer& commandBuffer) {
 }
 
 void RenderContext::flushPushConstantStage(CommandBuffer& commandBuffer) {
-    flushPushConstantStage(currentRecordingState(), commandBuffer);
-}
-
-void RenderContext::flushPushConstantStage(RecordingState& state, CommandBuffer& commandBuffer) {
+    auto& state = currentRecordingState();
     auto& pipelineState = state.pipelineState;
     // commandBuffer
     if (state.pushConstants.empty())
@@ -761,13 +718,9 @@ void RenderContext::flushPushConstantStage(RecordingState& state, CommandBuffer&
 }
 
 void RenderContext::flush(CommandBuffer& commandBuffer) {
-    flush(currentRecordingState(), commandBuffer);
-}
-
-void RenderContext::flush(RecordingState& state, CommandBuffer& commandBuffer) {
-    flushPipelineState(state, commandBuffer);
-    flushDescriptorState(state, commandBuffer, getPipelineBindPoint(state));
-    flushPushConstantStage(state, commandBuffer);
+    flushPipelineState(commandBuffer);
+    flushDescriptorState(commandBuffer, getPipelineBindPoint());
+    flushPushConstantStage(commandBuffer);
 }
 
 void RenderContext::endRenderPass(CommandBuffer& commandBuffer, RenderTarget& renderTarget) {
@@ -788,20 +741,14 @@ void RenderContext::resetViewport(CommandBuffer& commandBuffer) {
 }
 
 void RenderContext::clearPassResources() {
-    clearPassResources(currentRecordingState());
-}
-
-void RenderContext::clearPassResources(RecordingState& state) {
+    auto& state = currentRecordingState();
     state.resourceSets.clear();
     state.pushConstants.clear();
     state.pipelineState.reset();
 }
 template<>
 RenderContext& RenderContext::bindPushConstants(const std::vector<uint8_t>& pushConstants) {
-    return bindPushConstants(currentRecordingState(), pushConstants);
-}
-
-RenderContext& RenderContext::bindPushConstants(RecordingState& state, const std::vector<uint8_t>& pushConstants) {
+    auto& state = currentRecordingState();
     auto size = pushConstants.size() + state.pushConstants.size();
     if (size > maxPushConstantSize) {
         LOGE("Push Constant Size is too large,device support {},but current size is {}", maxPushConstantSize, size);
@@ -810,11 +757,7 @@ RenderContext& RenderContext::bindPushConstants(RecordingState& state, const std
     return *this;
 }
 RenderContext &  RenderContext::bindShaders(const ShaderPipelineKey& shaderKeys) {
-    return bindShaders(currentRecordingState(), shaderKeys);
-}
-
-RenderContext &  RenderContext::bindShaders(RecordingState& state, const ShaderPipelineKey& shaderKeys) {
-    auto& pipelineState = state.pipelineState;
+    auto& pipelineState = currentRecordingState().pipelineState;
     auto & pipelineLayout = device.getResourceCache().requestPipelineLayout(shaderKeys);
     pipelineState.setPipelineLayout(pipelineLayout);
     return *this;
@@ -883,22 +826,6 @@ void RenderContext::recrateSwapChain(VkExtent2D extent) {
             hwTextures.emplace_back(device, image_handle, extent3d, swapchain->getImageFormat(), swapchain->getUseage());
         }
     }
-}
-
-bool RenderContext::resizeViewport(VkExtent2D extent) {
-    if (extent.width == 0 || extent.height == 0) {
-        return false;
-    }
-
-    if (virtualViewport && virtualViewport->getExtent().width == extent.width && virtualViewport->getExtent().height == extent.height) {
-        return false;
-    }
-
-    device.waitIdle();
-    device.getResourceCache().clearFrameBuffers();
-    device.getResourceCache().clearSgImages();
-    virtualViewport->resize(device, extent, getSwapChainImageCount());
-    return true;
 }
 
 void RenderContext::copyBuffer(const Buffer& src, Buffer& dst) {

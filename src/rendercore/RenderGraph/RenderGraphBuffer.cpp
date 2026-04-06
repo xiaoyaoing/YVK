@@ -3,10 +3,10 @@
 #include "Core/Images/ImageUtil.h"
 
 namespace {
-bool bufferUsageHasWrite(BufferAccess usage) {
-    return any(usage & BufferAccess::STORAGE) ||
-           any(usage & BufferAccess::TRANSFER_DST) ||
-           any(usage & BufferAccess::UPLOADABLE);
+bool bufferUsageHasWrite(BufferUsage usage) {
+    return any(usage & BufferUsage::STORAGE) ||
+           any(usage & BufferUsage::TRANSFER_DST) ||
+           any(usage & BufferUsage::UPLOADABLE);
 }
 
 VkAccessFlags2 filterBufferAccessByStage(VkAccessFlags2 access, VkPipelineStageFlags2 stage) {
@@ -68,44 +68,44 @@ RenderResourceType RenderGraphBuffer::getType() const {
     return RenderResourceType::EBuffer;
 }
 
-VkAccessFlags2 getAccessFlags(BufferAccess usage) {
+VkAccessFlags2 getAccessFlags(BufferUsage usage) {
     VkAccessFlags2 flags = VK_ACCESS_2_NONE;
-    if(any(usage & BufferAccess::TRANSFER_SRC))
+    if(any(usage & BufferUsage::TRANSFER_SRC))
         flags |= VK_ACCESS_2_TRANSFER_READ_BIT;
-    if(any(usage & BufferAccess::TRANSFER_DST))
+    if(any(usage & BufferUsage::TRANSFER_DST))
         flags |= VK_ACCESS_2_TRANSFER_WRITE_BIT;
-    if(any(usage & BufferAccess::STORAGE))
+    if(any(usage & BufferUsage::STORAGE))
         flags |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
-    if(any(usage & BufferAccess::UPLOADABLE))
+    if(any(usage & BufferUsage::UPLOADABLE))
         flags |= VK_ACCESS_2_HOST_WRITE_BIT;
-    if(any(usage & BufferAccess::RAY_TRACING))
+    if(any(usage & BufferUsage::RAY_TRACING))
         flags |= VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR;
-    if(any(usage & BufferAccess::INDIRECT))
+    if(any(usage & BufferUsage::INDIRECT))
         flags |= VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
-    if(any(usage & BufferAccess::READ))
+    if(any(usage & BufferUsage::READ))
         flags |= VK_ACCESS_2_SHADER_READ_BIT;
     return flags;
 }
 
-VkPipelineStageFlags2 getDefaultPipelineStageFlags(BufferAccess usage) {
+VkPipelineStageFlags2 getDefaultPipelineStageFlags(BufferUsage usage) {
     VkPipelineStageFlags2 flags = VK_PIPELINE_STAGE_2_NONE;
     
-    if(any(usage & BufferAccess::TRANSFER_SRC) || any(usage & BufferAccess::TRANSFER_DST))
+    if(any(usage & BufferUsage::TRANSFER_SRC) || any(usage & BufferUsage::TRANSFER_DST))
         flags |= VK_PIPELINE_STAGE_2_TRANSFER_BIT;
         
-    if(any(usage & BufferAccess::STORAGE))
+    if(any(usage & BufferUsage::STORAGE))
         flags |= VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         
-    if(any(usage & BufferAccess::UPLOADABLE))
+    if(any(usage & BufferUsage::UPLOADABLE))
         flags |= VK_PIPELINE_STAGE_2_HOST_BIT;
         
-    if(any(usage & BufferAccess::RAY_TRACING))
+    if(any(usage & BufferUsage::RAY_TRACING))
         flags |= VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
         
-    if(any(usage & BufferAccess::INDIRECT))
+    if(any(usage & BufferUsage::INDIRECT))
         flags |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
         
-    if(any(usage & BufferAccess::READ))
+    if(any(usage & BufferUsage::READ))
         flags |= VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
                  VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
 
@@ -115,7 +115,7 @@ VkPipelineStageFlags2 getDefaultPipelineStageFlags(BufferAccess usage) {
     return flags;
 }
 
-VkPipelineStageFlags2 getBufferStageFlags(BufferAccess usage, RenderPassType passType) {
+VkPipelineStageFlags2 getBufferStageFlags(BufferUsage usage, RenderPassType passType) {
     if (passType != RenderPassType::UNDEFINED) {
         return ImageUtil::getStageFlags(passType);
     }
@@ -124,8 +124,8 @@ VkPipelineStageFlags2 getBufferStageFlags(BufferAccess usage, RenderPassType pas
 }
 
 void RenderGraphBuffer::resloveUsage(ResourceBarrierInfo& barrierInfo, uint16_t lastUsage, uint16_t nextUsage, RenderPassType lastPassType, RenderPassType nextPassType) {
-    const auto srcUsage = static_cast<BufferAccess>(lastUsage);
-    const auto dstUsage = static_cast<BufferAccess>(nextUsage);
+    const auto srcUsage = static_cast<BufferUsage>(lastUsage);
+    const auto dstUsage = static_cast<BufferUsage>(nextUsage);
 
     if (!bufferUsageHasWrite(srcUsage) && !bufferUsageHasWrite(dstUsage)) {
         return;

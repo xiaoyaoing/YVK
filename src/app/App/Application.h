@@ -93,13 +93,11 @@ protected:
     virtual void onMouseMove();
     virtual void onViewUpdated();
     virtual void preparePerViewData();
-    virtual void onRenderTargetResize(uint32_t width, uint32_t height) {}
     virtual std::string getLdrImageToSave() {return RENDER_VIEW_PORT_IMAGE_NAME;}
     virtual std::string getHdrImageToSave() {return RENDER_VIEW_PORT_IMAGE_NAME;}
 
     void updateGUI();
     void createRenderContext();
-    void resizeRenderTarget(uint32_t width, uint32_t height);
 
     void handleSaveImage(RenderGraph& graph);
     void resetImageSave();

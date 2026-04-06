@@ -9,37 +9,6 @@
 #include <chrono>
 #include <stack>
 
-namespace {
-TextureAccess getDefaultTextureReadAccess(TextureAccess usage) {
-    if (usage == TextureAccess::NONE) {
-        return TextureAccess::READ_ONLY;
-    }
-    return usage;
-}
-
-TextureAccess getDefaultTextureWriteAccess(TextureAccess usage) {
-    if (usage == TextureAccess::NONE) {
-        return TextureAccess::COLOR_ATTACHMENT;
-    }
-    return usage;
-}
-
-BufferAccess getDefaultBufferReadAccess(BufferAccess usage) {
-    if (usage == BufferAccess::NONE) {
-        return BufferAccess::READ;
-    }
-    return usage;
-}
-
-BufferAccess getDefaultBufferWriteAccess(BufferAccess usage) {
-    if (usage == BufferAccess::NONE) {
-        return BufferAccess::STORAGE;
-    }
-    return usage;
-}
-
-}
-
 // void RenderGraph::Builder::read(VirtualResource* resource, PassNode* node)
 // {
 // }
@@ -70,7 +39,6 @@ RenderGraph::Builder& RenderGraph::Builder::readTexture(RenderGraphHandle input,
     auto texture = renderGraph.getTexture(input);
     if (usage == RenderGraphTexture::Usage::NONE)
         usage = texture->isDepthStencilTexture() ? RenderGraphTexture::Usage::DEPTH_READ_ONLY : RenderGraphTexture::Usage::READ_ONLY;
-    usage = getDefaultTextureReadAccess(usage);
     renderGraph.edges.emplace_back(Edge{.pass = node, .resource = texture, .usage = static_cast<uint16_t>(usage), .read = true});
     return *this;
 }
@@ -79,7 +47,6 @@ RenderGraph::Builder& RenderGraph::Builder::writeTexture(RenderGraphHandle outpu
     auto texture = renderGraph.getTexture(output);
     if (usage == RenderGraphTexture::Usage::NONE)
         usage = texture->isDepthStencilTexture() ? RenderGraphTexture::Usage::DEPTH_ATTACHMENT : RenderGraphTexture::Usage::COLOR_ATTACHMENT;
-    usage = getDefaultTextureWriteAccess(usage);
     renderGraph.edges.emplace_back(Edge{.pass = node, .resource = texture, .usage = static_cast<uint16_t>(usage), .read = false});
     return *this;
 }
@@ -111,13 +78,12 @@ RenderGraph::Builder& RenderGraph::Builder::writeTextures(const std::vector<Rend
 
 RenderGraphHandle RenderGraph::Builder::readBuffer(RenderGraphHandle input, RenderGraphBuffer::Usage usage) {
     auto buffer = renderGraph.getBuffer(input);
-    usage = getDefaultBufferReadAccess(usage);
     renderGraph.edges.emplace_back(Edge{.pass = node, .resource = buffer, .usage = static_cast<uint16_t>(usage), .read = true});
     return input;
 }
+
 RenderGraphHandle RenderGraph::Builder::writeBuffer(RenderGraphHandle output, RenderGraphBuffer::Usage usage) {
     auto buffer = renderGraph.getBuffer(output);
-    usage = getDefaultBufferWriteAccess(usage);
     renderGraph.edges.emplace_back(Edge{.pass = node, .resource = buffer, .usage = static_cast<uint16_t>(usage), .read = false});
     return output;
 }
