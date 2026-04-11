@@ -1,8 +1,16 @@
-#include "Image.h"
+﻿#include "Image.h"
 #include "Core/Device/Device.h"
 #include "ImageUtil.h"
 
 #include <gtx/hash.hpp>
+#include <mutex>
+#include <unordered_set>
+
+namespace {
+constexpr bool kEnableDestroyImage = true;
+std::mutex imageLifetimeMutex;
+std::unordered_set<VkImage> destroyedImages;
+}
 //
 //Image::Image(VmaAllocator allocator, VmaMemoryUsage memoryUsage, const VkImageCreateInfo &createInfo) {
 //    _allocator = allocator;
@@ -10,7 +18,7 @@
 //    _extent = createInfo.extent;
 //    _imageType = createInfo.imageType;
 //
-//    VmaAllocationCreateInfo allocationInfo = {};
+//    VmaAllocationCreateInfo allocationInfo = {};a
 //    allocationInfo.usage = memoryUsage;
 //    allocationInfo.requiredFlags = VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 //
@@ -111,6 +119,10 @@ Image::Image(Device& device, const VkExtent3D& extent, VkFormat format, VkImageU
                                    &image,
                                    &memory,
                                    nullptr));
+    {
+        std::lock_guard<std::mutex> lock(imageLifetimeMutex);
+        destroyedImages.erase(image);
+    }
 }
 
 Image::Image(Device& device, VkImage handle, const VkExtent3D& extent, VkFormat format, VkImageUsageFlags image_usage, VkSampleCountFlagBits sample_count) : device(device), image(handle),
@@ -120,13 +132,22 @@ Image::Image(Device& device, VkImage handle, const VkExtent3D& extent, VkFormat 
     type                   = findImageType(extent);
     subresource.mipLevel   = 1;
     subresource.arrayLayer = 1;
+    {
+        std::lock_guard<std::mutex> lock(imageLifetimeMutex);
+        destroyedImages.erase(image);
+    }
 }
 
 Image::~Image() {
     //只有memory也有意义的时候 这个image才是我们自己分配的
     if (image != VK_NULL_HANDLE && memory != VK_NULL_HANDLE) {
-        LOGI("Destroying image")
-        vmaDestroyImage(device.getMemoryAllocator(), image, memory);
+        {
+            std::lock_guard<std::mutex> lock(imageLifetimeMutex);
+            destroyedImages.insert(image);
+        }
+        if (kEnableDestroyImage) {
+            vmaDestroyImage(device.getMemoryAllocator(), image, memory);
+        }
     }
 }
 
@@ -197,4 +218,9 @@ void Image::setLayout(VulkanLayout newLayout, const VkImageSubresourceRange& sub
 VulkanLayout Image::getLayout(const VkImageSubresourceRange& subresourceRange) {
     auto key = HashImageSubresourceRange(subresourceRange);
     return layouts.contains(key) ? layouts[key] : VulkanLayout::UNDEFINED;
+}
+
+bool Image::wasDestroyed(VkImage handle) {
+    std::lock_guard<std::mutex> lock(imageLifetimeMutex);
+    return destroyedImages.contains(handle);
 }

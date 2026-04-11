@@ -11,6 +11,13 @@
 // static Scene* scene_;
 
 namespace {
+struct SharedRTSceneCacheEntry {
+    Scene* scene{nullptr};
+    std::weak_ptr<RTSceneEntry> entry;
+};
+
+SharedRTSceneCacheEntry gSharedRTSceneCache;
+
 struct RTSceneEntryImpl : public RTSceneEntry {
     RTSceneEntryImpl(Device& device);
     void           initScene(Scene& scene);
@@ -527,9 +534,17 @@ void RTSceneEntryImpl::buildTLAS() {
 
 }
 
-std::unique_ptr<RTSceneEntry> RTSceneBuilder::build(Device& device, Scene& scene) {
-    auto result = std::make_unique<RTSceneEntryImpl>(device);
+std::shared_ptr<RTSceneEntry> RTSceneBuilder::build(Device& device, Scene& scene) {
+    if (gSharedRTSceneCache.scene == &scene) {
+        if (auto cached = gSharedRTSceneCache.entry.lock()) {
+            return cached;
+        }
+    }
+
+    auto result = std::make_shared<RTSceneEntryImpl>(device);
     result->initScene(scene);
+    gSharedRTSceneCache.scene = &scene;
+    gSharedRTSceneCache.entry = result;
     return result;
 }
 

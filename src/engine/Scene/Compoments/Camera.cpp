@@ -220,8 +220,16 @@ void Camera::setPerspective(float fovY, float screenWidth, float screenHeight, f
 }
 
 void Camera::setViewport(float x, float y, float width, float height) noexcept {
-    m_viewport           = Rect(x, y, x + width, y + height);
-    m_normalizedViewport = Rect(x / m_screenWidth, y / m_screenHeight, (x + width) / m_screenWidth, (y + height) / m_screenHeight);
+    const float safeScreenWidth  = std::max(m_screenWidth, 1.0f);
+    const float safeScreenHeight = std::max(m_screenHeight, 1.0f);
+    const float safeX            = std::isfinite(x) ? x : 0.0f;
+    const float safeY            = std::isfinite(y) ? y : 0.0f;
+    const float safeWidth        = (std::isfinite(width) && width > 0.0f) ? width : 1.0f;
+    const float safeHeight       = (std::isfinite(height) && height > 0.0f) ? height : 1.0f;
+
+    m_viewport = Rect(safeX, safeY, safeX + safeWidth, safeY + safeHeight);
+    m_normalizedViewport =
+        Rect(safeX / safeScreenWidth, safeY / safeScreenHeight, (safeX + safeWidth) / safeScreenWidth, (safeY + safeHeight) / safeScreenHeight);
     m_aspect             = m_viewport.width() / m_viewport.height();
 
     float nz = useInverseDepth ? m_farZ : m_nearZ;
@@ -239,9 +247,25 @@ void Camera::setViewport(float x, float y, float width, float height) noexcept {
 }
 
 void Camera::resize(float screenWidth, float screenHeight) {
-    m_screenWidth  = screenWidth;
-    m_screenHeight = screenHeight;
-    setViewport(m_normalizedViewport.minX() * m_screenWidth, m_normalizedViewport.minY() * m_screenHeight, m_normalizedViewport.width() * m_screenWidth, m_normalizedViewport.height() * m_screenHeight);
+    m_screenWidth  = std::max(screenWidth, 1.0f);
+    m_screenHeight = std::max(screenHeight, 1.0f);
+
+    const float normalizedMinX = m_normalizedViewport.minX();
+    const float normalizedMinY = m_normalizedViewport.minY();
+    const float normalizedMaxX = m_normalizedViewport.max().x;
+    const float normalizedMaxY = m_normalizedViewport.max().y;
+
+    if (!std::isfinite(normalizedMinX) || !std::isfinite(normalizedMinY) || !std::isfinite(normalizedMaxX) ||
+        !std::isfinite(normalizedMaxY) ||
+        m_normalizedViewport.width() <= 0.0f || m_normalizedViewport.height() <= 0.0f) {
+        setViewport(0.0f, 0.0f, m_screenWidth, m_screenHeight);
+        return;
+    }
+
+    setViewport(normalizedMinX * m_screenWidth,
+                normalizedMinY * m_screenHeight,
+                m_normalizedViewport.width() * m_screenWidth,
+                m_normalizedViewport.height() * m_screenHeight);
 }
 
 void Camera::updateViewMatrix() noexcept {
@@ -470,3 +494,4 @@ void Camera::setMoveSpeed(float moveSpeed) {
 float Camera::getMoveSpeed() const {
     return mMoveSpeed;
 }
+#include <cmath>

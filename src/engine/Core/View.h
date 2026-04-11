@@ -6,6 +6,7 @@
 #include "Scene/Compoments/SgLight.h"
 
 class CommandBuffer;
+class CommandRecorder;
 struct GltfMaterial;
 class Scene;
 class Texture;
@@ -23,17 +24,17 @@ public:
     View(Device& device);
     void  setScene(Scene* scene);
     void  setCamera(const Camera* camera);
-    View& bindViewBuffer();
-    View& bindViewShading();
+    View& bindViewBuffer(CommandRecorder& recorder);
+    View& bindViewShading(CommandRecorder& recorder);
     int   bindTexture(const ImageView& imageView, const Sampler& sampler);
-    View& bindViewGeom(CommandBuffer& commandBuffer);
+    View& bindViewGeom(CommandRecorder& recorder);
 
-    void drawPrimitives(CommandBuffer& commandBuffer);
+    void drawPrimitives(CommandRecorder& recorder);
 
     using PrimitiveSelectFunc = std::function<bool(const Primitive& primitive)>;
-    void drawPrimitives(CommandBuffer& commandBuffer, const PrimitiveSelectFunc& selectFunc,bool forceSelect = false);
+    void drawPrimitives(CommandRecorder& recorder, const PrimitiveSelectFunc& selectFunc,bool forceSelect = false);
 
-    void drawPrimitivesUseSeparateBuffers(CommandBuffer& commandBuffer);
+    void drawPrimitivesUseSeparateBuffers(CommandRecorder& recorder);
     void setLightDirty(bool dirty) { lightDirty = dirty; }
 
     void updateGui();
@@ -78,14 +79,19 @@ protected:
         }
     };
 
+    struct ExternalTextureBinding {
+        const ImageView* imageView{nullptr};
+        const Sampler* sampler{nullptr};
+    };
+
 protected:
 
     void updateLight(bool updateAllLightBuffer = false);
     
     const Camera*                 mCamera{nullptr};
-    std::vector< Primitive*> mVisiblePrimitives;
-    std::vector<const ImageView *> mImageViews;
-    std::vector<const Sampler *>  mSamplers;
+    std::vector<uint32_t>         mVisiblePrimitiveIndices;
+    std::vector<uint32_t>         mSceneTextureIndices;
+    std::vector<ExternalTextureBinding> mExternalTextureBindings;
     std::vector<GltfMaterial>     mMaterials;
     Scene*                        mScene{nullptr};
     std::unique_ptr<Buffer>       mPerViewBuffer;

@@ -33,18 +33,23 @@ RenderContext::RecordingState& RenderContext::currentRecordingState() {
     if (!tlsRecordingStateStack.empty() && tlsRecordingStateStack.back()) {
         return *tlsRecordingStateStack.back();
     }
-    return defaultRecordingState;
+    LOGE("RenderContext::currentRecordingState called without an active CommandRecorder/recording scope");
+    CHECK_RESULT(false);
+    return *tlsRecordingStateStack.back();
 }
 
 const RenderContext::RecordingState& RenderContext::currentRecordingState() const {
     if (!tlsRecordingStateStack.empty() && tlsRecordingStateStack.back()) {
         return *tlsRecordingStateStack.back();
     }
-    return defaultRecordingState;
+    LOGE("RenderContext::currentRecordingState called without an active CommandRecorder/recording scope");
+    CHECK_RESULT(false);
+    return *tlsRecordingStateStack.back();
 }
 
 void RenderContext::pushRecordingState(RecordingState* state) {
-    tlsRecordingStateStack.push_back(state ? state : &defaultRecordingState);
+    CHECK_RESULT(state != nullptr);
+    tlsRecordingStateStack.push_back(state);
 }
 
 void RenderContext::popRecordingState() {
@@ -100,6 +105,15 @@ RenderContext::RenderContext(Device& device, VkSurfaceKHR surface, Window& windo
         vkCreateSemaphore(device.getHandle(), &semaphoreCreateInfo, nullptr, &semaphores.presentFinishedSem));
     VK_CHECK_RESULT(
         vkCreateSemaphore(device.getHandle(), &semaphoreCreateInfo, nullptr, &semaphores.graphicFinishedSem));
+
+    VkSemaphoreTypeCreateInfo timelineSemaphoreCreateInfo{VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
+    timelineSemaphoreCreateInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    timelineSemaphoreCreateInfo.initialValue = 0;
+
+    VkSemaphoreCreateInfo timelineSemaphoreInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    timelineSemaphoreInfo.pNext = &timelineSemaphoreCreateInfo;
+    VK_CHECK_RESULT(
+        vkCreateSemaphore(device.getHandle(), &timelineSemaphoreInfo, nullptr, &semaphores.graphicsTimelineSem));
     VK_CHECK_RESULT(
         vkCreateSemaphore(device.getHandle(), &semaphoreCreateInfo, nullptr, &semaphores.computeFinishedSem));
 
@@ -132,17 +146,38 @@ RenderContext::RenderContext(Device& device, VkSurfaceKHR surface, Window& windo
     timestampProfilingSupported =
         device.getProperties().limits.timestampComputeAndGraphics &&
         device.getQueueByFlag(VK_QUEUE_GRAPHICS_BIT, 0).getProp().timestampValidBits > 0;
-    virtualViewport     = std::make_unique<VirtualViewport>(device, VkExtent2D{1920, 1080}, getSwapChainImageCount());
+    //virtualViewport     = std::make_unique<VirtualViewport>(device, VkExtent2D{1920, 1080}, getSwapChainImageCount());
+}
+
+RenderContext::~RenderContext() {
+    device.waitIdle();
+    if (semaphores.graphicsTimelineSem != VK_NULL_HANDLE) {
+        vkDestroySemaphore(device.getHandle(), semaphores.graphicsTimelineSem, nullptr);
+    }
+    if (semaphores.computeFinishedSem != VK_NULL_HANDLE) {
+        vkDestroySemaphore(device.getHandle(), semaphores.computeFinishedSem, nullptr);
+    }
+    if (semaphores.graphicFinishedSem != VK_NULL_HANDLE) {
+        vkDestroySemaphore(device.getHandle(), semaphores.graphicFinishedSem, nullptr);
+    }
+    if (semaphores.renderFinishedSem != VK_NULL_HANDLE) {
+        vkDestroySemaphore(device.getHandle(), semaphores.renderFinishedSem, nullptr);
+    }
+    if (semaphores.presentFinishedSem != VK_NULL_HANDLE) {
+        vkDestroySemaphore(device.getHandle(), semaphores.presentFinishedSem, nullptr);
+    }
 }
 
 void RenderContext::beginFrame() {
+    device.getResourceCache().beginPooledSgImageFrame();
+    vkGetSemaphoreCounterValue(device.getHandle(), semaphores.graphicsTimelineSem, &completedGraphicsSubmitValue);
+    device.getResourceCache().trimPooledSgImages(completedGraphicsSubmitValue);
     if (swapchain) {
         VK_CHECK_RESULT(swapchain->acquireNextImage(activeFrameIndex, semaphores.presentFinishedSem, VK_NULL_HANDLE));
     }
     frameActive = true;
 
     frameResources[activeFrameIndex]->reset();
-    clearPassResources();
 
     auto& commandBuffer = getGraphicCommandBuffer();
     commandBuffer.beginRecord(0);
@@ -172,23 +207,33 @@ void RenderContext::submitAndPresent(CommandBuffer& commandBuffer, VkFence fence
     commandBuffer.endRecord();
 
     auto queue = device.getQueueByFlag(VK_QUEUE_GRAPHICS_BIT, 0);
+    const uint64_t submitValue = nextGraphicsSubmitValue++;
 
     VkSubmitInfo         submitInfo{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
     VkSemaphore          waitSems[]   = {semaphores.presentFinishedSem};
-    VkSemaphore          signalSems[] = {semaphores.renderFinishedSem};
+    uint64_t             waitValues[] = {0};
+    VkSemaphore          signalSems[] = {semaphores.renderFinishedSem, semaphores.graphicsTimelineSem};
+    uint64_t             signalValues[] = {0, submitValue};
+    VkTimelineSemaphoreSubmitInfo timelineSubmitInfo{VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
+    timelineSubmitInfo.waitSemaphoreValueCount = 1;
+    timelineSubmitInfo.pWaitSemaphoreValues = waitValues;
+    timelineSubmitInfo.signalSemaphoreValueCount = 2;
+    timelineSubmitInfo.pSignalSemaphoreValues = signalValues;
+    submitInfo.pNext = &timelineSubmitInfo;
 
     submitInfo.waitSemaphoreCount = 1;
     submitInfo.pWaitSemaphores    = waitSems;
     submitInfo.pWaitDstStageMask  = waitStages;
 
-    submitInfo.signalSemaphoreCount = 1;
+    submitInfo.signalSemaphoreCount = 2;
     submitInfo.pSignalSemaphores    = signalSems;
 
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers    = commandBuffer.getHandlePointer();
 
     queue.submit({submitInfo}, fence);
+    device.getResourceCache().retireReleasedPooledSgImages(submitValue);
 
     if (swapchain) {
         VkSwapchainKHR vk_swapchain = swapchain->getHandle();
@@ -207,8 +252,9 @@ void RenderContext::submitAndPresent(CommandBuffer& commandBuffer, VkFence fence
 
         frameActive = false;
     }
-    queue.wait();
     resolveTimestampProfile(activeFrameIndex);
+    vkGetSemaphoreCounterValue(device.getHandle(), semaphores.graphicsTimelineSem, &completedGraphicsSubmitValue);
+    device.getResourceCache().trimPooledSgImages(completedGraphicsSubmitValue);
 }
 
 void RenderContext::submit(CommandBuffer& commandBuffer, bool waiteFence,VkQueueFlagBits queueFlags ) {
@@ -263,7 +309,7 @@ PipelineState& RenderContext::getPipelineState() {
 }
 
 SgImage& RenderContext::getCurHwtexture() {
-    return virtualViewport->getImage(activeFrameIndex);
+    return virtualViewport->getImage(0);
 }
 SgImage& RenderContext::getSwapChainImage() {
     return hwTextures[activeFrameIndex];
@@ -276,38 +322,50 @@ SgImage& RenderContext::getSwapChainImage() {
 //     return *this;
 // }
 
-RenderContext& RenderContext::bindBuffer(uint32_t binding, const Buffer& buffer, VkDeviceSize offset, VkDeviceSize range, uint32_t setId, uint32_t array_element) {
+RenderContext& RenderContext::bindBuffer(RecordingState& state, uint32_t binding, const Buffer& buffer, VkDeviceSize offset, VkDeviceSize range, uint32_t setId, uint32_t array_element) {
     if (range == 0) range = buffer.getSize();
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::UNIFORM);
-    auto& state = currentRecordingState();
     state.resourceSets[setId].bindBuffer(buffer, offset, range, binding, array_element);
     state.resourceSetsDirty = true;
     return *this;
 }
 
-RenderContext& RenderContext::bindImageSampler(uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
+RenderContext& RenderContext::bindImageSampler(RecordingState& state, uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::SAMPLER);
-    auto& state = currentRecordingState();
+    // LOGI("RenderContext::bindImageSampler set={} binding={} arrayElement={} imageViewObj={} vkImageView={} sampler={}",
+    //      setId,
+    //      binding,
+    //      array_element,
+    //      reinterpret_cast<const void*>(&view),
+    //      reinterpret_cast<const void*>(view.getHandle()),
+    //      reinterpret_cast<const void*>(&sampler));
     state.resourceSets[setId].bindImage(view, sampler, binding, array_element);
     state.resourceSetsDirty = true;
     return *this;
 }
 
-RenderContext& RenderContext::bindImage(uint32_t binding, const ImageView& view, uint32_t setId, uint32_t array_element) {
+RenderContext& RenderContext::bindImage(RecordingState& state, uint32_t binding, const ImageView& view, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::INPUT);
-    auto& state = currentRecordingState();
     state.resourceSets[setId].bindInput(view, binding, array_element);
     state.resourceSetsDirty = true;
     return *this;
 }
-RenderContext& RenderContext::bindSampler(uint32_t binding, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
+RenderContext& RenderContext::bindSampler(RecordingState& state, uint32_t binding, const Sampler& sampler, uint32_t setId, uint32_t array_element) {
     if (setId == -1)
         setId = static_cast<uint32_t>(DescriptorSetPoints::SAMPLER);
-    auto& state = currentRecordingState();
     state.resourceSets[setId].bindSampler(sampler, binding, array_element);
+    state.resourceSetsDirty = true;
+    return *this;
+}
+
+RenderContext& RenderContext::bindAcceleration(RecordingState& state, uint32_t binding, const Accel& acceleration, uint32_t setId, uint32_t array_element) {
+    if (setId == -1) {
+        setId = static_cast<uint32_t>(DescriptorSetPoints::ACCELERATION);
+    }
+    state.resourceSets[setId].bindAccel(acceleration, binding, array_element);
     state.resourceSetsDirty = true;
     return *this;
 }
@@ -447,11 +505,11 @@ RenderContext& RenderContext::bindScene(CommandBuffer& commandBuffer, const Scen
 
     pipelineState.setVertexInputState(vertexInputState);
 
-    bindBuffer(static_cast<uint32_t>(UniformBindingPoints::PRIM_INFO), scene.getUniformBuffer(), 0, scene.getUniformBuffer().getSize());
+    bindBuffer(currentRecordingState(), static_cast<uint32_t>(UniformBindingPoints::PRIM_INFO), scene.getUniformBuffer(), 0, scene.getUniformBuffer().getSize());
     return *this;
 }
 RenderContext& RenderContext::bindPrimitiveShading(CommandBuffer& commandBuffer, const Primitive& primitive) {
-    bindPushConstants(primitive.materialIndex);
+    bindPushConstants(currentRecordingState(), toBytes(primitive.materialIndex));
     return *this;
 }
 
@@ -460,7 +518,11 @@ const std::unordered_map<uint32_t, ResourceSet>& RenderContext::getResourceSets(
 }
 
 VkPipelineBindPoint RenderContext::getPipelineBindPoint() const {
-    const auto& pipelineState = currentRecordingState().pipelineState;
+    return getPipelineBindPoint(currentRecordingState());
+}
+
+VkPipelineBindPoint RenderContext::getPipelineBindPoint(const RecordingState& state) const {
+    const auto& pipelineState = state.pipelineState;
     switch (pipelineState.getPipelineType()) {
         case PIPELINE_TYPE::E_GRAPHICS:
             return VK_PIPELINE_BIND_POINT_GRAPHICS;
@@ -474,8 +536,7 @@ VkPipelineBindPoint RenderContext::getPipelineBindPoint() const {
     return VK_PIPELINE_BIND_POINT_GRAPHICS;
 }
 
-void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelineBindPoint pipeline_bind_point) {
-    auto& recordingState = currentRecordingState();
+void RenderContext::flushDescriptorState(RecordingState& recordingState, CommandBuffer& commandBuffer, VkPipelineBindPoint pipeline_bind_point) {
     auto& pipelineState  = recordingState.pipelineState;
     auto& pipelineLayout = pipelineState.getPipelineLayout();
 
@@ -620,11 +681,11 @@ void RenderContext::flushDescriptorState(CommandBuffer& commandBuffer, VkPipelin
     }
 }
 
-void RenderContext::flushPipelineState(CommandBuffer& commandBuffer) {
-    auto& pipelineState = currentRecordingState().pipelineState;
+void RenderContext::flushPipelineState(RecordingState& state, CommandBuffer& commandBuffer) {
+    auto& pipelineState = state.pipelineState;
     if (pipelineState.isDirty()) {
-        commandBuffer.bindPipeline(device.getResourceCache().requestPipeline(this->getPipelineState()),
-                                   getPipelineBindPoint());
+        commandBuffer.bindPipeline(device.getResourceCache().requestPipeline(pipelineState),
+                                   getPipelineBindPoint(state));
         pipelineState.clearDirty();
     }
 }
@@ -639,20 +700,20 @@ void RenderContext::flushAndDraw(CommandBuffer& commandBuffer, uint32_t vertexCo
     commandBuffer.draw(vertexCount, instanceCount, firstVertex, firstInstance);
 }
 
-void RenderContext::traceRay(CommandBuffer& commandBuffer, VkExtent3D dims) {
-    CHECK_RESULT((getPipelineState().getPipelineType() == PIPELINE_TYPE::E_RAY_TRACING));
+void RenderContext::traceRay(RecordingState& state, CommandBuffer& commandBuffer, VkExtent3D dims) {
+    CHECK_RESULT((state.pipelineState.getPipelineType() == PIPELINE_TYPE::E_RAY_TRACING));
     if (dims.width == 0 || dims.height == 0 || dims.depth == 0) {
         dims = {getViewPortExtent().width, getViewPortExtent().height, 1};
     }
-    flush(commandBuffer);
-    auto& pipeline           = device.getResourceCache().requestPipeline(this->getPipelineState());
+    flush(state, commandBuffer);
+    auto& pipeline           = device.getResourceCache().requestPipeline(state.pipelineState);
     auto& sbtWarpper         = pipeline.getSbtWarpper();
     auto& shaderBindingTable = sbtWarpper.getRegions();
     vkCmdTraceRaysKHR(commandBuffer.getHandle(), &shaderBindingTable[0], &shaderBindingTable[1], &shaderBindingTable[2], &shaderBindingTable[3], dims.width, dims.height, dims.depth);
 }
 
-void RenderContext::flushAndDispatch(CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
-    flush(commandBuffer);
+void RenderContext::flushAndDispatch(RecordingState& state, CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
+    flush(state, commandBuffer);
     vkCmdDispatch(commandBuffer.getHandle(), groupCountX, groupCountY, groupCountZ);
 }
 void RenderContext::flushAndDispatchMesh(CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
@@ -699,8 +760,7 @@ void RenderContext::nextSubpass(CommandBuffer& commandBuffer) {
     vkCmdNextSubpass(commandBuffer.getHandle(), {});
 }
 
-void RenderContext::flushPushConstantStage(CommandBuffer& commandBuffer) {
-    auto& state = currentRecordingState();
+void RenderContext::flushPushConstantStage(RecordingState& state, CommandBuffer& commandBuffer) {
     auto& pipelineState = state.pipelineState;
     // commandBuffer
     if (state.pushConstants.empty())
@@ -718,9 +778,13 @@ void RenderContext::flushPushConstantStage(CommandBuffer& commandBuffer) {
 }
 
 void RenderContext::flush(CommandBuffer& commandBuffer) {
-    flushPipelineState(commandBuffer);
-    flushDescriptorState(commandBuffer, getPipelineBindPoint());
-    flushPushConstantStage(commandBuffer);
+    flush(currentRecordingState(), commandBuffer);
+}
+
+void RenderContext::flush(RecordingState& state, CommandBuffer& commandBuffer) {
+    flushPipelineState(state, commandBuffer);
+    flushDescriptorState(state, commandBuffer, getPipelineBindPoint(state));
+    flushPushConstantStage(state, commandBuffer);
 }
 
 void RenderContext::endRenderPass(CommandBuffer& commandBuffer, RenderTarget& renderTarget) {
@@ -740,15 +804,12 @@ void RenderContext::resetViewport(CommandBuffer& commandBuffer) {
     commandBuffer.setScissor(0, {vkCommon::initializers::rect2D(float(getViewPortExtent().width), float(getViewPortExtent().height), 0, 0)});
 }
 
-void RenderContext::clearPassResources() {
-    auto& state = currentRecordingState();
+void RenderContext::clearPassResources(RecordingState& state) {
     state.resourceSets.clear();
     state.pushConstants.clear();
     state.pipelineState.reset();
 }
-template<>
-RenderContext& RenderContext::bindPushConstants(const std::vector<uint8_t>& pushConstants) {
-    auto& state = currentRecordingState();
+RenderContext& RenderContext::bindPushConstants(RecordingState& state, const std::vector<uint8_t>& pushConstants) {
     auto size = pushConstants.size() + state.pushConstants.size();
     if (size > maxPushConstantSize) {
         LOGE("Push Constant Size is too large,device support {},but current size is {}", maxPushConstantSize, size);
@@ -756,8 +817,8 @@ RenderContext& RenderContext::bindPushConstants(const std::vector<uint8_t>& push
     state.pushConstants.insert(state.pushConstants.end(), pushConstants.begin(), pushConstants.end());
     return *this;
 }
-RenderContext &  RenderContext::bindShaders(const ShaderPipelineKey& shaderKeys) {
-    auto& pipelineState = currentRecordingState().pipelineState;
+RenderContext &  RenderContext::bindShaders(RecordingState& state, const ShaderPipelineKey& shaderKeys) {
+    auto& pipelineState = state.pipelineState;
     auto & pipelineLayout = device.getResourceCache().requestPipelineLayout(shaderKeys);
     pipelineState.setPipelineLayout(pipelineLayout);
     return *this;
@@ -808,8 +869,9 @@ void RenderContext::handleSurfaceChanges() {
 
 void RenderContext::recrateSwapChain(VkExtent2D extent) {
     device.getResourceCache().clearFrameBuffers();
-    device.getResourceCache().clearSgImages();
-
+    //device.getResourceCache().clearSgImages();
+    
+    
     hwTextures.clear();
 
     auto surface = swapchain->getSurface();
@@ -826,6 +888,25 @@ void RenderContext::recrateSwapChain(VkExtent2D extent) {
             hwTextures.emplace_back(device, image_handle, extent3d, swapchain->getImageFormat(), swapchain->getUseage());
         }
     }
+}
+
+bool RenderContext::resizeViewport(VkExtent2D extent) {
+    if (extent.width == 0 || extent.height == 0) {
+        return false;
+    }
+
+    if (virtualViewport && virtualViewport->getExtent().width == extent.width && virtualViewport->getExtent().height == extent.height) {
+        return false;
+    }
+
+    device.waitIdle();
+    device.getResourceCache().clearFrameBuffers();
+    if (!virtualViewport) {
+        virtualViewport = std::make_unique<VirtualViewport>(device, extent, 1);
+    } else {
+        virtualViewport->resize(device, extent, 1);
+    }
+    return true;
 }
 
 void RenderContext::copyBuffer(const Buffer& src, Buffer& dst) {

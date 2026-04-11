@@ -1,6 +1,7 @@
 #include "IBL.h"
 
 #include "Common/ResourceCache.h"
+#include "Core/CommandRecorder.h"
 #include "Core/PipelineLayout.h"
 #include "Core/RenderContext.h"
 #include "Core/math.h"
@@ -36,21 +37,22 @@ void IBL::generatePrefilteredCubeMap(RenderGraph& rg) {
     rg.addComputePass(
         "Generate IrradianceCube Map",
         [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-            builder.writeTexture(rg.getBlackBoard().getHandle("irradianceCube"), TextureUsage::STORAGE);
+            builder.writeTexture(rg.getBlackBoard().getHandle("irradianceCube"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = cubeMapLayout.get();
         },
         [&](RenderPassContext& context) {
+            auto& recorder = context.recorder;
             PrefilteredCubeMapPushConstant constant;
             uint                           mipCount = toUint32(ceil(log2(IrradianceCubeDim)));
-            g_context->bindImageSampler(0, environmentCube->getImage().getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE), environmentCube->getSampler());
+            recorder.bindImageSampler(0, environmentCube->getImage().getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE), environmentCube->getSampler());
             for (uint32_t mip = 0; mip < mipCount; ++mip) {
-                g_context->bindImage(0, irradianceCube->getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE, irradianceCube->getFormat(), mip, 0, 1, 6));
+                recorder.bindImage(0, irradianceCube->getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE, irradianceCube->getFormat(), mip, 0, 1, 6));
                 ivec2 size         = ivec2(IrradianceCubeDim >> mip, IrradianceCubeDim >> mip);
                 constant.size      = size;
                 constant.mip_level = mip;
-                g_context->bindPushConstants(constant);
+                recorder.bindPushConstants(constant);
                 ivec3 groupCount = ivec3((size.x + 8 - 1) / 8, (size.y + 8 - 1) / 8, 6);
-                g_context->flushAndDispatch(context.commandBuffer, groupCount.x, groupCount.y, groupCount.z);
+                recorder.dispatch(groupCount.x, groupCount.y, groupCount.z);
             }
         });
 }
@@ -58,22 +60,23 @@ void IBL::generatePrefilertedEnvMap(RenderGraph& rg) {
     rg.addComputePass(
         "Generate PrefilertedEnvMap",
         [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-            builder.writeTexture(rg.getBlackBoard().getHandle("prefilterCube"), TextureUsage::STORAGE);
+            builder.writeTexture(rg.getBlackBoard().getHandle("prefilterCube"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = envMapLayout.get();
         },
         [&](RenderPassContext& context) {
+            auto& recorder = context.recorder;
             PrefilteredEnvMapPushConstant constant;
             uint                          mipCount = toUint32(ceil(log2(PrefilteredEnvMapDim)));
 
-            g_context->bindImageSampler(0, environmentCube->getImage().getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE), environmentCube->getSampler());
+            recorder.bindImageSampler(0, environmentCube->getImage().getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE), environmentCube->getSampler());
 
             for (int mip = 0; mip < mipCount; mip++) {
                 constant.roughness = (float)mip / (float)(mipCount - 1);
                 constant.size      = ivec2(PrefilteredEnvMapDim >> mip, PrefilteredEnvMapDim >> mip);
-                g_context->bindImage(0, prefilterCube->getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE, prefilterCube->getFormat(), mip, 0, 1, 6));
-                g_context->bindPushConstants(constant);
+                recorder.bindImage(0, prefilterCube->getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE, prefilterCube->getFormat(), mip, 0, 1, 6));
+                recorder.bindPushConstants(constant);
                 ivec3 groupCount = ivec3((constant.size.x + 8 - 1) / 8, (constant.size.y + 8 - 1) / 8, 6);
-                g_context->flushAndDispatch(context.commandBuffer, groupCount.x, groupCount.y, groupCount.z);
+                recorder.dispatch(groupCount.x, groupCount.y, groupCount.z);
             }
         });
 }
@@ -81,17 +84,18 @@ void IBL::generateBRDFLUT(RenderGraph& rg) {
     rg.addComputePass(
         "Generate BRDFLUT",
         [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-            builder.writeTexture(rg.getBlackBoard().getHandle("brdfLUT"), TextureUsage::STORAGE);
+            builder.writeTexture(rg.getBlackBoard().getHandle("brdfLUT"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = brdfLUTLayout.get();
         },
         [&](RenderPassContext& context) {
+            auto& recorder = context.recorder;
             VkExtent2D          extent = brdfLUT->getExtent2D();
             BrdfLUTPushConstant constant;
             constant.size       = ivec2(extent.width, extent.height);
             constant.deltaCos   = 1.0f / extent.width;
             constant.deltaTheta = 1.0f / extent.height;
-            g_context->bindImage(0, brdfLUT->getVkImageView());
-            g_context->bindPushConstants(constant).flushAndDispatch(context.commandBuffer, (extent.width + 8 - 1 / 8), (extent.height + 8 - 1 / 8), 1);
+            recorder.bindImage(0, brdfLUT->getVkImageView());
+            recorder.bindPushConstants(constant).dispatch((extent.width + 8 - 1 / 8), (extent.height + 8 - 1 / 8), 1);
         });
 }
 
@@ -132,3 +136,4 @@ void IBL::setEnvironmentCube(const Texture* texture) {
     environmentCube = texture;
     generated       = false;
 }
+

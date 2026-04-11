@@ -1,6 +1,7 @@
 #include "VisualizeVoxelPass.h"
 
 #include "VxgiCommon.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "RenderGraph/RenderGraph.h"
@@ -99,12 +100,13 @@ void VisualizeVoxelPass::visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle
         builder.readTextures({texture,output}).writeTextures({output,depth});
             if(!clearDepth) builder.readTexture(depth);
         builder.declare(desc); }, [texture, this, &rg, clipmapLevel](RenderPassContext& context) {
+            auto& recorder = context.recorder;
             auto& view       = requireView();
-            g_context->getPipelineState().setPipelineLayout(*mPipelineLayout).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
+            recorder.getPipelineState().setPipelineLayout(*mPipelineLayout).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
 
             VisualizeFragConstant fragConstant;
-            g_context->bindImageSampler(0, rg.getTexture(texture)->getHwTexture()->getVkImageView(), *mRadianceMapSampler).bindPushConstants(fragConstant)
-            .bindPrimitiveGeom(context.commandBuffer,*mVoxelPrimitive)
+            recorder.bindImageSampler(0, rg.getTexture(texture)->getHwTexture()->getVkImageView(), *mRadianceMapSampler).bindPushConstants(fragConstant)
+            .bindPrimitiveGeom(*mVoxelPrimitive)
             .bindBuffer(0, mUniformBuffers[clipmapLevel])
-            .flushAndDraw(context.commandBuffer, mVoxelPrimitive->vertexCount ); });
+            .flushAndDraw(mVoxelPrimitive->vertexCount ); });
 }

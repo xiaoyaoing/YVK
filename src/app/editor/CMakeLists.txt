@@ -17,3 +17,11 @@ target_include_directories(yvk_editor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/..
     ${CMAKE_CURRENT_SOURCE_DIR}/../..
 )
+
+if (TARGET nsight_aftermath)
+    add_custom_command(TARGET yvk_editor POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:nsight_aftermath>
+            $<TARGET_FILE_DIR:yvk_editor>
+    )
+endif()

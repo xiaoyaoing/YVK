@@ -23,22 +23,32 @@ void RenderTarget::setOutAttachment(const std::vector<uint32_t>& outAttachment) 
     RenderTarget::outAttachment = outAttachment;
 }
 
-RenderTarget::RenderTarget(const std::vector<SgImage*> hwTextures) : mHwTextures(hwTextures) {
+RenderTarget::RenderTarget(const std::vector<SgImage*> hwTextures) {
     _extent = VkExtent2D{hwTextures.back()->getExtent().width, hwTextures.back()->getExtent().height};
 
     for (auto& hwTexture : hwTextures) {
-        // ImageView view(image, VK_IMAGE_VIEW_TYPE_2D);
-        // _views.emplace_back(image, VK_IMAGE_VIEW_TYPE_2D);
-        //todo handle
+        mAttachmentResources.emplace_back(AttachmentResource{
+            .imageHandle = hwTexture->getVkImage().getHandle(),
+            .imageViewHandle = hwTexture->getVkImageView().getHandle(),
+            .format = hwTexture->getFormat(),
+        });
         mAttachments.emplace_back(hwTexture->getFormat(), hwTexture->getVkImage().getSampleCount(), hwTexture->getVkImage().getUseFlags());
     }
 }
 
-RenderTarget::RenderTarget(const std::vector<SgImage*>& hwTextures, const std::vector<Attachment>& attachments, VkExtent2D extent) : mHwTextures(hwTextures), mAttachments(attachments) {
+RenderTarget::RenderTarget(const std::vector<SgImage*>& hwTextures, const std::vector<Attachment>& attachments, VkExtent2D extent) : mAttachments(attachments) {
     if (attachments.size() != 0)
         _extent = VkExtent2D{hwTextures.back()->getExtent().width, hwTextures.back()->getExtent().height};
     else
         _extent = extent;
+
+    for (auto& hwTexture : hwTextures) {
+        mAttachmentResources.emplace_back(AttachmentResource{
+            .imageHandle = hwTexture->getVkImage().getHandle(),
+            .imageViewHandle = hwTexture->getVkImageView().getHandle(),
+            .format = hwTexture->getFormat(),
+        });
+    }
 }
 
 RenderTarget::RenderTarget(std::vector<Image>&& images) : _images(std::move(images)) {
@@ -89,16 +99,8 @@ void RenderTarget::setAttachments(const std::vector<Attachment>& attachments) {
     mAttachments = attachments;
 }
 
-const std::vector<SgImage*>& RenderTarget::getHwTextures() const {
-    return mHwTextures;
-}
-
-const ImageView& RenderTarget::getImageView(uint32_t index) const {
-    return mHwTextures[index]->getVkImageView();
-}
-
-Image& RenderTarget::getImage(uint32_t index) const {
-    return mHwTextures[index]->getVkImage();
+const std::vector<RenderTarget::AttachmentResource>& RenderTarget::getAttachmentResources() const {
+    return mAttachmentResources;
 }
 
 //
@@ -111,8 +113,8 @@ Image& RenderTarget::getImage(uint32_t index) const {
 
 std::vector<VkClearValue> RenderTarget::getDefaultClearValues() const {
     std::vector<VkClearValue> clearValues;
-    for (int i = 0; i < mHwTextures.size(); i++) {
-        if (isDepthOrStencilFormat(mHwTextures[i]->getFormat()))
+    for (const auto& attachmentResource : mAttachmentResources) {
+        if (isDepthOrStencilFormat(attachmentResource.format))
             clearValues.emplace_back(VkClearValue{.depthStencil = {1.f}});
         else
             clearValues.emplace_back(VkClearValue{.color = {0.f, 0.f, 0.f, 0.f}});

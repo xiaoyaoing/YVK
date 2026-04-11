@@ -57,7 +57,8 @@ public:
     bool active() { return mActive & getRefCount() > 0; }
     void setActive(bool active) { mActive = active; }
 
-    virtual void                   execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) = 0;
+    virtual void            execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) = 0;
+    virtual void            execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) = 0;
     virtual RenderPassType getType() const { return RenderPassType::UNDEFINED; }
 
     std::vector<ResourceNode*> devirtualize{};// resources need to be create before executing
@@ -71,6 +72,7 @@ protected:
 class ImageCopyPassNode final : public PassNode {
 public:
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) override;
+    void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) override;
     ImageCopyPassNode(RenderGraphHandle src, RenderGraphHandle dst);
     RenderPassType getType() const override;
 
@@ -83,6 +85,7 @@ class GraphicsPassNode final : public PassNode {
 
 public:
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) override;
+    void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) override;
 
     GraphicsPassNode(RenderGraph& renderGraph, const std::string& name, RenderGraphPassBase* base);
 
@@ -121,6 +124,7 @@ private:
 class ComputePassNode final : public PassNode {
 public:
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) override;
+    void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) override;
     ComputePassNode(RenderGraph& renderGraph, const std::string& name, ComputeRenderGraphPass* base);
     ~ComputePassNode() override { delete mPass; }
     RenderPassType getType() const override;
@@ -132,6 +136,7 @@ private:
 class RayTracingPassNode final : public PassNode {
 public:
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) override;
+    void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) override;
     RayTracingPassNode(RenderGraph& renderGraph, const std::string& name, RaytracingRenderGraphPass* base);
     ~RayTracingPassNode() override { delete mPass; }
     RenderPassType getType() const override;

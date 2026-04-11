@@ -4,6 +4,7 @@
 #include "Common/Log.h"
 #include "Common/VkCommon.h"
 #include "Core/Buffer.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 
 #include <ext/matrix_clip_space.hpp>
@@ -123,10 +124,11 @@ struct ViewPortMatrix {
     getInstance().mImpl->curFrameBufferUpdated[clipmapLevel] = true;
     return getInstance().mImpl->voxelProjectionBuffers[clipmapLevel].get();
 }
-void VxgiContext::SetVoxelzationViewPortPipelineState(CommandBuffer & commandBuffer,glm::uvec3 viewportSize) {
-     g_context->getPipelineState().setViewportState({.viewportCount = 3, .scissorCount = 3});
-     g_context->getPipelineState().setDepthStencilState({.depthTestEnable = false, .depthWriteEnable = false});
-     g_context->getPipelineState().setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
+void VxgiContext::SetVoxelzationViewPortPipelineState(CommandRecorder& recorder, glm::uvec3 viewportSize) {
+     auto& commandBuffer = recorder.getCommandBuffer();
+     recorder.getPipelineState().setViewportState({.viewportCount = 3, .scissorCount = 3});
+     recorder.getPipelineState().setDepthStencilState({.depthTestEnable = false, .depthWriteEnable = false});
+     recorder.getPipelineState().setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
      std::vector<VkViewport> viewports{
          vkCommon::initializers::viewport(float(viewportSize.x), float(viewportSize.y), 0.0f, 1.0f, false),
          vkCommon::initializers::viewport(float(viewportSize.z), float(viewportSize.x), 0.0f, 1.0f, false),
@@ -138,10 +140,10 @@ void VxgiContext::SetVoxelzationViewPortPipelineState(CommandBuffer & commandBuf
      commandBuffer.setViewport(0, viewports);
      commandBuffer.setScissor(0, scissors);
      if (VxgiContext::getConfig().useConservativeRasterization) {
-         g_context->getPipelineState().enableConservativeRasterization(g_context->getDevice().getPhysicalDevice());
+         recorder.getPipelineState().enableConservativeRasterization(g_context->getDevice().getPhysicalDevice());
      }
      if (VxgiContext::getConfig().useMsaa) {
-         g_context->getPipelineState().setMultisampleState({.rasterizationSamples = VK_SAMPLE_COUNT_8_BIT});
+         recorder.getPipelineState().setMultisampleState({.rasterizationSamples = VK_SAMPLE_COUNT_8_BIT});
      }
 }
 void VxgiContext::OnFrameBegin() {

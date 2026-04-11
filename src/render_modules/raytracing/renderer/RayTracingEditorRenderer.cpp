@@ -14,19 +14,33 @@ const RTRenderer& RayTracingEditorRendererBase::renderer() const {
     return *mRenderer;
 }
 
+void RayTracingEditorRendererBase::markSceneBound(Scene* scene) {
+    mBoundScene = scene;
+}
+
+bool RayTracingEditorRendererBase::needsSceneBinding(Scene* scene) const {
+    return scene != nullptr && mBoundScene != scene;
+}
+
 void RayTracingEditorRendererBase::initialize(EditorApplication& editor) {
     mConfig = editor.getConfig();
     mRenderer = createRenderer();
     mRenderer->initialize(editor.getDevice(), mConfig);
 }
 
-void RayTracingEditorRendererBase::onActivated(EditorApplication&) {
+void RayTracingEditorRendererBase::onActivated(EditorApplication& editor) {
     g_context->setFlipViewport(false);
+    Scene* scene = editor.getScene();
+    if (scene && scene->getLoadCompleteInfo().GetSceneLoaded() && needsSceneBinding(scene)) {
+        onSceneLoaded(editor);
+    }
 }
 
 void RayTracingEditorRendererBase::onSceneLoaded(EditorApplication& editor) {
     editor.finalizeSceneLoaded();
-    renderer().onSceneLoaded(editor.getDevice(), *editor.getScene(), editor.getView());
+    Scene* scene = editor.getScene();
+    renderer().onSceneLoaded(editor.getDevice(), *scene, editor.getView());
+    markSceneBound(scene);
 }
 
 void RayTracingEditorRendererBase::onResize(EditorApplication&, uint32_t width, uint32_t height) {
@@ -35,6 +49,9 @@ void RayTracingEditorRendererBase::onResize(EditorApplication&, uint32_t width, 
 
 void RayTracingEditorRendererBase::render(EditorApplication& editor, RenderGraph& renderGraph) {
     renderer().render(renderGraph, editor.getCamera());
+}
+
+void PathTracingEditorRenderer::render(EditorApplication&, RenderGraph&) {
 }
 
 void RayTracingEditorRendererBase::updateGui(EditorApplication&) {
@@ -65,7 +82,8 @@ void RestirDIEditorRenderer::onSceneLoaded(EditorApplication& editor) {
         }
     }
 
-    renderer().onSceneLoaded(editor.getDevice(), *editor.getScene(), editor.getView());
+    renderer().onSceneLoaded(editor.getDevice(), *scene, editor.getView());
+    markSceneBound(scene);
 }
 
 std::unique_ptr<RTRenderer> RestirDIEditorRenderer::createRenderer() const {

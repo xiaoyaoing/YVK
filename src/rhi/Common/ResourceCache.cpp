@@ -2,6 +2,31 @@
 #include "Core/ResourceCachingHelper.h"
 #include "Core/Device/Device.h"
 
+#include <algorithm>
+
+namespace {
+constexpr bool kEnablePooledSgImageReuse = true;
+constexpr bool kEnablePooledSgImageDestroy = true;
+constexpr uint64_t kMinCompletedSubmitLagBeforeDestroy = 5;
+
+std::size_t hashPooledSgImageDesc(const ResourceCache::PooledSgImageDesc& desc) {
+    std::size_t hash = 0;
+    hash_combine(hash, desc.extent.width);
+    hash_combine(hash, desc.extent.height);
+    hash_combine(hash, desc.extent.depth);
+    hash_combine(hash, desc.format);
+    hash_combine(hash, desc.imageUsage);
+    hash_combine(hash, desc.memoryUsage);
+    hash_combine(hash, desc.viewType);
+    hash_combine(hash, desc.sampleCount);
+    hash_combine(hash, desc.mipLevels);
+    hash_combine(hash, desc.arrayLayers);
+    hash_combine(hash, desc.flags);
+    return hash;
+}
+
+}
+
 ResourceCache* ResourceCache::cache = nullptr;
 
 template<class T, class... A>
@@ -67,6 +92,122 @@ SgImage& ResourceCache::requestSgImage(const std::string& name, const VkExtent3D
     //return requestResource(device, sgImageMutex, state.sgImages, name, extent, format, image_usage, memory_usage, viewType, sample_count, mip_levels, array_layers, flags);
 }
 
+ResourceCache::PooledSgImageEntry& ResourceCache::acquirePooledSgImage(const std::string& name,
+                                                                       const VkExtent3D& extent,
+                                                                       VkFormat format,
+                                                                       VkImageUsageFlags image_usage,
+                                                                       VmaMemoryUsage memory_usage,
+                                                                       VkImageViewType viewType,
+                                                                       VkSampleCountFlagBits sample_count,
+                                                                       uint32_t mip_levels,
+                                                                       uint32_t array_layers,
+                                                                       VkImageCreateFlags flags) {
+    std::lock_guard<std::mutex> mutex(sgImageMutex);
+
+    PooledSgImageDesc desc{
+        .extent = extent,
+        .format = format,
+        .imageUsage = image_usage,
+        .memoryUsage = memory_usage,
+        .viewType = viewType,
+        .sampleCount = sample_count,
+        .mipLevels = mip_levels,
+        .arrayLayers = array_layers,
+        .flags = flags,
+    };
+    const std::size_t descHash = hashPooledSgImageDesc(desc);
+    if (kEnablePooledSgImageReuse) {
+        for (auto& pooledEntry : pooledSgImages) {
+            if (pooledEntry->descHash != descHash) {
+                continue;
+            }
+            if (!pooledEntry->desc.matches(desc) || !pooledEntry->isFree()) {
+                continue;
+            }
+            if (pooledEntry->lastUsedFrame == pooledSgImageFrameCounter) {
+                continue;
+            }
+
+            pooledEntry->activeLeaseCount = 1;
+            pooledEntry->lastUsedFrame = pooledSgImageFrameCounter;
+            pooledEntry->debugName = name;
+            pooledEntry->pendingRetire = false;
+            pooledEntry->retireSubmitValue = 0;
+            return *pooledEntry;
+        }
+    }
+
+    auto pooledEntry = std::make_unique<PooledSgImageEntry>();
+    pooledEntry->desc = desc;
+    pooledEntry->descHash = descHash;
+    pooledEntry->debugName = name;
+    pooledEntry->activeLeaseCount = 1;
+    pooledEntry->lastUsedFrame = pooledSgImageFrameCounter;
+    pooledEntry->pendingRetire = false;
+    pooledEntry->retireSubmitValue = 0;
+    pooledEntry->image = std::make_unique<SgImage>(device, name, extent, format, image_usage, memory_usage, viewType, sample_count, mip_levels, array_layers, flags);
+    pooledSgImages.emplace_back(std::move(pooledEntry));
+    return *pooledSgImages.back();
+}
+
+void ResourceCache::releasePooledSgImage(PooledSgImageEntry& entry) {
+    std::lock_guard<std::mutex> mutex(sgImageMutex);
+    CHECK_RESULT(entry.activeLeaseCount > 0);
+    entry.activeLeaseCount--;
+    if (entry.activeLeaseCount == 0) {
+        entry.lastUsedFrame = pooledSgImageFrameCounter;
+        entry.pendingRetire = true;
+        entry.retireSubmitValue = 0;
+    }
+}
+
+void ResourceCache::beginPooledSgImageFrame() {
+    std::lock_guard<std::mutex> mutex(sgImageMutex);
+    ++pooledSgImageFrameCounter;
+}
+
+void ResourceCache::retireReleasedPooledSgImages(uint64_t retireSubmitValue) {
+    std::lock_guard<std::mutex> mutex(sgImageMutex);
+    for (auto& pooledEntry : pooledSgImages) {
+        if (!pooledEntry->isFree() || !pooledEntry->pendingRetire) {
+            continue;
+        }
+
+        pooledEntry->pendingRetire = false;
+        pooledEntry->retireSubmitValue = retireSubmitValue;
+    }
+}
+
+void ResourceCache::trimPooledSgImages(uint64_t completedSubmitValue) {
+    std::lock_guard<std::mutex> mutex(sgImageMutex);
+    bool hasEntriesToDestroy = false;
+    for (const auto& pooledEntry : pooledSgImages) {
+        if (!pooledEntry->isFree() ||
+            pooledEntry->pendingRetire ||
+            pooledEntry->retireSubmitValue == 0 ||
+            pooledEntry->retireSubmitValue > completedSubmitValue ||
+            (completedSubmitValue - pooledEntry->retireSubmitValue) < kMinCompletedSubmitLagBeforeDestroy) {
+            continue;
+        }
+        hasEntriesToDestroy = true;
+    }
+    if (kEnablePooledSgImageDestroy) {
+        if (hasEntriesToDestroy) {
+            state.frameBuffers.clear();
+            state.descriptorSets.clear();
+            state.descriptor_pools.clear();
+        }
+        std::erase_if(pooledSgImages,
+                      [completedSubmitValue](const std::unique_ptr<PooledSgImageEntry>& pooledEntry) {
+                          return pooledEntry->isFree() &&
+                                 !pooledEntry->pendingRetire &&
+                                 pooledEntry->retireSubmitValue != 0 &&
+                                 pooledEntry->retireSubmitValue <= completedSubmitValue &&
+                                 (completedSubmitValue - pooledEntry->retireSubmitValue) >= kMinCompletedSubmitLagBeforeDestroy;
+                      });
+    }
+}
+
 RenderPass& ResourceCache::requestRenderPass(const std::vector<Attachment>&  attachments,
                                              const std::vector<SubpassInfo>& subpasses) {
     return requestResource(device, renderPassMutex, state.render_passes, attachments, subpasses);
@@ -117,4 +258,3 @@ ResourceCache::ResourceCache(Device& device) : device(device) {
 Pipeline& ResourceCache::requestPipeline(const PipelineState& pipelineState) {
     return requestResource(device, pipelineMutex, state.pipelines, pipelineState);
 }
-

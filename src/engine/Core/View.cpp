@@ -1,6 +1,7 @@
 #include "View.h"
 
 #include "imgui.h"
+#include "rhi/Core/CommandRecorder.h"
 #include "rhi/Core/RenderContext.h"
 #include "Gui/Gui.h"
 #include "Scene/Scene.h"
@@ -65,13 +66,22 @@ View::View(Device& device) {
 }
 void View::setScene(Scene* scene) {
     mScene = scene;
-    
-    for (const auto& primitive : mScene->getPrimitives()) {
-        mVisiblePrimitives.emplace_back(primitive.get());
+
+    mVisiblePrimitiveIndices.clear();
+    mSceneTextureIndices.clear();
+    mExternalTextureBindings.clear();
+    mMaterials.clear();
+
+    const auto& primitives = mScene->getPrimitives();
+    mVisiblePrimitiveIndices.reserve(primitives.size());
+    for (uint32_t i = 0; i < primitives.size(); ++i) {
+        mVisiblePrimitiveIndices.emplace_back(i);
     }
-    for (const auto& texture : mScene->getTextures()) {
-        mImageViews.emplace_back(&texture->getImage().getVkImageView());
-        mSamplers.emplace_back(&texture->getSampler());
+
+    const auto& textures = mScene->getTextures();
+    mSceneTextureIndices.reserve(textures.size());
+    for (uint32_t i = 0; i < textures.size(); ++i) {
+        mSceneTextureIndices.emplace_back(i);
     }
     mMaterials = scene->getGltfMaterials();
 
@@ -82,7 +92,7 @@ void View::setCamera(const Camera* camera) {
     mCamera = camera;
 }
 
-View& View::bindViewBuffer() {
+View& View::bindViewBuffer(CommandRecorder& recorder) {
     PerViewUnifom perViewUnifom{};
     perViewUnifom.view_proj     = mCamera->viewProj();
     perViewUnifom.proj          = mCamera->proj();
@@ -112,85 +122,109 @@ View& View::bindViewBuffer() {
     }
     //perViewUnif
 
-    g_context->bindBuffer(static_cast<uint32_t>(UniformBindingPoints::PER_VIEW), *mPerViewBuffer, 0, mPerViewBuffer->getSize(), 0);
+    recorder.bindBuffer(static_cast<uint32_t>(UniformBindingPoints::PER_VIEW), *mPerViewBuffer, 0, mPerViewBuffer->getSize(), 0);
 
     return *this;
 }
 
-View& View::bindViewShading() {
+View& View::bindViewShading(CommandRecorder& recorder) {
 
     if(lightDirty) updateLight();
-    g_context->bindBuffer(static_cast<uint32_t>(UniformBindingPoints::LIGHTS), *mLightBuffer[g_context->getActiveFrameIndex()], 0, mLightBuffer[g_context->getActiveFrameIndex()]->getSize(), 0);
+    recorder.bindBuffer(static_cast<uint32_t>(UniformBindingPoints::LIGHTS), *mLightBuffer[g_context->getActiveFrameIndex()], 0, mLightBuffer[g_context->getActiveFrameIndex()]->getSize(), 0);
     
     auto             materials  = GetMMaterials();
     BufferAllocation allocation = g_context->allocateBuffer(sizeof(GltfMaterial) * materials.size(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     allocation.buffer->uploadData(materials.data(), allocation.size, allocation.offset);
-    g_context->bindBuffer(3, *allocation.buffer, allocation.offset, 0);
+    recorder.bindBuffer(3, *allocation.buffer, allocation.offset, 0);
 
-    for (uint32_t i = 0; i < mImageViews.size(); i++) {
-        g_context->bindImageSampler(6, *mImageViews[i], *mSamplers[i],0,i);
+    const auto& textures = mScene->getTextures();
+    uint32_t bindingIndex = 0;
+    for (const uint32_t textureIndex : mSceneTextureIndices) {
+        if (textureIndex >= textures.size()) {
+            continue;
+        }
+        const auto& texture = *textures[textureIndex];
+        recorder.bindImageSampler(6, texture.getImage().getVkImageView(), texture.getSampler(), 0, bindingIndex++);
+    }
+
+    for (const auto& binding : mExternalTextureBindings) {
+        if (!binding.imageView || !binding.sampler) {
+            continue;
+        }
+        recorder.bindImageSampler(6, *binding.imageView, *binding.sampler, 0, bindingIndex++);
     }
 
     //bind shadow maps
     return *this;
 }
 int View::bindTexture(const ImageView& imageView, const Sampler& sampler) {
-    mImageViews.emplace_back(&imageView);
-    mSamplers.emplace_back(&sampler);
-    return mImageViews.size() - 1;
+    mExternalTextureBindings.emplace_back(ExternalTextureBinding{
+        .imageView = &imageView,
+        .sampler   = &sampler,
+    });
+    return static_cast<int>(mSceneTextureIndices.size() + mExternalTextureBindings.size() - 1);
 }
 
-View& View::bindViewGeom(CommandBuffer& commandBuffer) {
+View& View::bindViewGeom(CommandRecorder& recorder) {
     if (mScene->getBufferRate() == BufferRate::PER_SCENE)
-        g_context->bindScene(commandBuffer, *mScene);
+        recorder.bindScene(*mScene);
     return *this;
 }
-void View::drawPrimitives(CommandBuffer& commandBuffer) {
+void View::drawPrimitives(CommandRecorder& recorder) {
     if (mScene->getBufferRate() == BufferRate::PER_PRIMITIVE) {
-        drawPrimitivesUseSeparateBuffers(commandBuffer);
+        drawPrimitivesUseSeparateBuffers(recorder);
         return;
     }
     uint32_t instance_count = 0;
 
     if(mScene->getMergeDrawCall()) {
         uint32 indexCount = 0;
-        for (const auto& primitive : mVisiblePrimitives) {
-            indexCount += primitive->indexCount;
+        const auto& primitives = mScene->getPrimitives();
+        for (const uint32_t primitiveIndex : mVisiblePrimitiveIndices) {
+            const auto& primitive = *primitives[primitiveIndex];
+            indexCount += primitive.indexCount;
         }
-        g_context->flushAndDrawIndexed(commandBuffer, indexCount, 1, 0, 0, instance_count);
+        recorder.flushAndDrawIndexed(indexCount, 1, 0, 0, instance_count);
 
     }
     else {
-        for (const auto& primitive : mVisiblePrimitives) {
-            g_context->flushAndDrawIndexed(commandBuffer, primitive->indexCount, 1, primitive->firstIndex, primitive->firstVertex, instance_count++);
+        const auto& primitives = mScene->getPrimitives();
+        for (const uint32_t primitiveIndex : mVisiblePrimitiveIndices) {
+            const auto& primitive = *primitives[primitiveIndex];
+            recorder.flushAndDrawIndexed(primitive.indexCount, 1, primitive.firstIndex, primitive.firstVertex, instance_count++);
         }
     }
     
 }
-void View::drawPrimitives(CommandBuffer& commandBuffer, const PrimitiveSelectFunc& selectFunc,bool forceSelect) {
+void View::drawPrimitives(CommandRecorder& recorder, const PrimitiveSelectFunc& selectFunc,bool forceSelect) {
     if(mScene->getMergeDrawCall()) {
         if(forceSelect)
             LOGE("forceSelect is not supported in merge draw call mode");
-        return drawPrimitives(commandBuffer);
+        return drawPrimitives(recorder);
     }
     
     int instance_count = 0;
-    for (const auto& primitive : mVisiblePrimitives) {
-        if (selectFunc(*primitive)) {
-            g_context->flushAndDrawIndexed(commandBuffer, primitive->indexCount, 1, primitive->firstIndex, primitive->firstVertex, instance_count);
+    const auto& primitives = mScene->getPrimitives();
+    for (const uint32_t primitiveIndex : mVisiblePrimitiveIndices) {
+        const auto& primitive = *primitives[primitiveIndex];
+        if (selectFunc(primitive)) {
+            recorder.flushAndDrawIndexed(primitive.indexCount, 1, primitive.firstIndex, primitive.firstVertex, instance_count);
         }
         instance_count++;
     }
 }
-void View::drawPrimitivesUseSeparateBuffers(CommandBuffer& commandBuffer) {
+void View::drawPrimitivesUseSeparateBuffers(CommandRecorder& recorder) {
+    auto& commandBuffer = recorder.getCommandBuffer();
     uint32_t instance_count = 0;
     //Here first binding hard code
     //Fix me
     commandBuffer.bindVertexBuffer(3, mScene->getPrimitiveIdBuffer(), {0});
-    g_context->bindBuffer(static_cast<uint32_t>(UniformBindingPoints::PRIM_INFO), mScene->getUniformBuffer(), 0, mScene->getUniformBuffer().getSize());
-    for (const auto& primitive : mVisiblePrimitives) {
-        g_context->bindPrimitiveGeom(commandBuffer, *primitive);
-        g_context->flushAndDrawIndexed(commandBuffer, primitive->indexCount, 1, 0, 0, instance_count++);
+    recorder.bindBuffer(static_cast<uint32_t>(UniformBindingPoints::PRIM_INFO), mScene->getUniformBuffer(), 0, mScene->getUniformBuffer().getSize());
+    const auto& primitives = mScene->getPrimitives();
+    for (const uint32_t primitiveIndex : mVisiblePrimitiveIndices) {
+        const auto& primitive = *primitives[primitiveIndex];
+        recorder.bindPrimitiveGeom(primitive);
+        recorder.flushAndDrawIndexed(primitive.indexCount, 1, 0, 0, instance_count++);
         //  return;
     }
 }
@@ -265,24 +299,40 @@ void View::updateGui() {
     }
 }
 void View::perFrameUpdate() {
-    mSamplers.resize(mScene->getTextures().size());
-    mImageViews.resize(mScene->getTextures().size());
+    mExternalTextureBindings.clear();
 }
 
 const Camera* View::getCamera() const {
     return mCamera;
 }
 void View::IteratorPrimitives(const PrimitiveCallBack& callback) const {
-    for ( auto& primitive : mVisiblePrimitives) {
-        callback(*primitive);
+    const auto& primitives = mScene->getPrimitives();
+    for (const uint32_t primitiveIndex : mVisiblePrimitiveIndices) {
+        callback(*primitives[primitiveIndex]);
     }
 }
 
 std::vector<Primitive*> View::getMVisiblePrimitives() const {
-    return mVisiblePrimitives;
+    std::vector<Primitive*> visiblePrimitives;
+    const auto& primitives = mScene->getPrimitives();
+    visiblePrimitives.reserve(mVisiblePrimitiveIndices.size());
+    for (const uint32_t primitiveIndex : mVisiblePrimitiveIndices) {
+        visiblePrimitives.emplace_back(primitives[primitiveIndex].get());
+    }
+    return visiblePrimitives;
 }
 void View::setMVisiblePrimitives(const std::vector<Primitive*>& mVisiblePrimitives) {
-    this->mVisiblePrimitives = mVisiblePrimitives;
+    mVisiblePrimitiveIndices.clear();
+    const auto& primitives = mScene->getPrimitives();
+    mVisiblePrimitiveIndices.reserve(mVisiblePrimitives.size());
+    for (const Primitive* targetPrimitive : mVisiblePrimitives) {
+        for (uint32_t primitiveIndex = 0; primitiveIndex < primitives.size(); ++primitiveIndex) {
+            if (primitives[primitiveIndex].get() == targetPrimitive) {
+                mVisiblePrimitiveIndices.emplace_back(primitiveIndex);
+                break;
+            }
+        }
+    }
 }
 
 std::vector<SgLight>& View::getLights() {

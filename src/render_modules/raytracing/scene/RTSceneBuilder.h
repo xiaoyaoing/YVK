@@ -4,6 +4,6 @@
 
 class RTSceneBuilder {
 public:
-    static std::unique_ptr<RTSceneEntry> build(Device& device, Scene& scene);
+    static std::shared_ptr<RTSceneEntry> build(Device& device, Scene& scene);
     static void                          syncLights(Device& device, RTSceneEntry& entry);
 };

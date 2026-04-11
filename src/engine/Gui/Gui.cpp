@@ -15,6 +15,9 @@
 #include <GLFW/glfw3.h>
 
 namespace {
+constexpr uint64_t kGuiFontTextureHandle = 1;
+constexpr uint64_t kGuiViewportTextureHandle = 2;
+
 void applyEditorStyle() {
     ImGuiStyle& style = ImGui::GetStyle();
     style.WindowPadding = ImVec2(14.0f, 12.0f);
@@ -85,6 +88,14 @@ void applyEditorStyle() {
 }
 } // namespace
 
+ImTextureID Gui::getFontTextureId() {
+    return reinterpret_cast<ImTextureID>(kGuiFontTextureHandle);
+}
+
+ImTextureID Gui::getViewportTextureId() {
+    return reinterpret_cast<ImTextureID>(kGuiViewportTextureHandle);
+}
+
 Gui::Gui(Device& device) : device(device) {
     // ImGui::CreateContext();
     // // Color scheme
@@ -118,17 +129,11 @@ Gui::Gui(Device& device) : device(device) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;// Enable Keyboard Controls
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad; // Enable Gamepad Controls
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;    // Enable Docking
-    io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;  // Enable Multi-Viewport / Platform Windows
-    //io.ConfigViewportsNoAutoMerge = true;
-    //io.ConfigViewportsNoTaskBarIcon = true;
 
     applyEditorStyle();
 
-    // When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular ones.
     ImGuiStyle& style = ImGui::GetStyle();
-    if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
-        style.Colors[ImGuiCol_WindowBg].w = 1.0f;
-    }
+    style.Colors[ImGuiCol_WindowBg].w = 1.0f;
 
     // // Setup Platform/Renderer backends
     // ImGui_ImplGlfw_InitForVulkan(window, true);
@@ -282,7 +287,20 @@ std::string Gui::showFileDialog(std::string title, std::vector<std::string> file
 
 
 void Gui::prepareResoucrces(Application* app) {
-    fontTexture = Texture::loadTextureFromFile(device, FileUtils::getResourcePath() + "Roboto-Medium.ttf");
+    ImGuiIO& io = ImGui::GetIO();
+    const std::string fontPath = FileUtils::getResourcePath() + "Roboto-Medium.ttf";
+    if (FileUtils::fileExists(fontPath)) {
+        io.Fonts->Clear();
+        io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 18.0f);
+    }
+
+    unsigned char* fontPixels = nullptr;
+    int            fontWidth  = 0;
+    int            fontHeight = 0;
+    io.Fonts->GetTexDataAsRGBA32(&fontPixels, &fontWidth, &fontHeight);
+
+    std::vector<uint8_t> fontAtlas(fontPixels, fontPixels + static_cast<size_t>(fontWidth) * static_cast<size_t>(fontHeight) * 4u);
+    fontTexture = Texture::loadTextureFromMemory(device, fontAtlas, VkExtent3D{static_cast<uint32_t>(fontWidth), static_cast<uint32_t>(fontHeight), 1});
 
     vertexInputState.attributes = {
         vkCommon::initializers::vertexInputAttributeDescription(0, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(ImDrawVert,
@@ -309,12 +327,12 @@ void Gui::prepareResoucrces(Application* app) {
 
     colorBlendState.attachments = {colorBlendAttachmentState};
 
-    ImGui::GetIO().Fonts->SetTexID(&fontTexture->getImage().getVkImageView());
+    io.Fonts->SetTexID(Gui::getFontTextureId());
 
     // Enable persistent ImGui layout/settings to ini file.
-    ImGui::GetIO().IniFilename = iniFileName.c_str();
-    if (ImGui::GetIO().IniFilename != nullptr && FileUtils::fileExists(ImGui::GetIO().IniFilename)) {
-        ImGui::LoadIniSettingsFromDisk(ImGui::GetIO().IniFilename);
+    io.IniFilename = iniFileName.c_str();
+    if (io.IniFilename != nullptr && FileUtils::fileExists(io.IniFilename)) {
+        ImGui::LoadIniSettingsFromDisk(io.IniFilename);
     }
 }
 

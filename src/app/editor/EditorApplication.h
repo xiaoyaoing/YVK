@@ -5,6 +5,7 @@
 #include "RendererRegistry.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@ public:
     void prepare() override;
     void onSceneLoaded() override;
     void onResize(uint32_t width, uint32_t height) override;
+    void onRenderTargetResize(uint32_t width, uint32_t height) override;
     void onUpdateGUI() override;
     void drawFrame(RenderGraph& renderGraph) override;
     std::string getLdrImageToSave() override;
@@ -46,6 +48,7 @@ private:
 
     std::vector<std::unique_ptr<EditorRenderer>> mRenderers;
     std::vector<std::string> mRendererNames;
+    std::vector<std::optional<VkExtent2D>> mRendererTargetExtents;
     int mCurrentRendererIndex = 0;
     std::string mCurrentScenePath;
 };

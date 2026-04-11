@@ -8,8 +8,9 @@
 
 class RenderTarget;
 class CommandBuffer;
+class CommandRecorder;
 class RenderPass;
-class Accel;
+struct Accel;
 class PipelineLayout;
 class RenderGraph;
 
@@ -41,6 +42,7 @@ struct RaytracingPassSettings {
 
 struct RenderPassContext {
     CommandBuffer& commandBuffer;
+    CommandRecorder& recorder;
     RenderGraph&   renderGraph;
 };
 

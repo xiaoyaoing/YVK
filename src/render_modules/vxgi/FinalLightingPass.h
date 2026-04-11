@@ -3,11 +3,13 @@
 #include "Core/Images/Sampler.h"
 #include "RenderPasses/RenderPassBase.h"
 
+class CommandRecorder;
+
 class FinalLightingPass : public PassBase {
 public:
     void init() override;
     void render(RenderGraph& rg) override;
-    void pushFinalLightingParam();
+    void pushFinalLightingParam(CommandRecorder& recorder);
     void updateGui() override;
 
 protected:

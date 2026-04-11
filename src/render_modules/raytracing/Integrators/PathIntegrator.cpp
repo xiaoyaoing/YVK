@@ -1,15 +1,16 @@
-#include "PathIntegrator.h"
+﻿#include "PathIntegrator.h"
 
 #include "imgui.h"
 #include "Common/Distrib.hpp"
 #include "Common/ResourceCache.h"
+#include "Core/CommandRecorder.h"
 #include "Scene/Compoments/Camera.h"
 #include "Raytracing/PT/path_commons.h"
 #include "RenderPasses/GBufferPass.h"
 
 #include <numeric>
 
-#define OFFSET(structure, member) ((int64_t)&((structure*)0)->member)// 64位系统
+#define OFFSET(structure, member) ((int64_t)&((structure*)0)->member)// 64位系�?
 
 void PathIntegrator::render(RenderGraph& renderGraph) {
     pcPath.light_num = static_cast<uint32_t>(entry_->lights.size());
@@ -21,8 +22,6 @@ void PathIntegrator::render(RenderGraph& renderGraph) {
     if (camera->moving())
         pcPath.frame_num = 0;
 
-    auto& commandBuffer = renderContext->getGraphicCommandBuffer();
-
     renderGraph.addRaytracingPass(
         "PT pass", [&](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
         settings.accel = &entry_->tlas;
@@ -32,14 +31,12 @@ void PathIntegrator::render(RenderGraph& renderGraph) {
     
     
         auto output = renderGraph.getBlackBoard().getHandle(RT_IMAGE_NAME);
-        builder.writeTexture(output,TextureUsage::STORAGE); }, [&](RenderPassContext& context) {
-            bindRaytracingResources(commandBuffer);
-    
-            auto pushConstant = toBytes(pcPath);
-            renderContext->bindPushConstants(pushConstant);
-            renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(RT_IMAGE_NAME));
-            renderContext->traceRay(commandBuffer, {width, height, 1});
-    
+        builder.writeTexture(output,RenderGraphTexture::Usage::STORAGE); }, [&](RenderPassContext& context) {
+            auto& recorder = context.recorder;
+            bindRaytracingResources(recorder);
+            recorder.bindPushConstants(pcPath);
+            recorder.bindImage(0, renderGraph.getBlackBoard().getImageView(RT_IMAGE_NAME));
+            recorder.traceRay({width, height, 1});
             pcPath.frame_num++; });
 }
 
@@ -101,3 +98,4 @@ PathIntegrator::PathIntegrator(Device& device, PathTracingConfig config) : Integ
     pcPath.max_depth           = config.max_depth;
     pcPath.min_depth           = config.min_depth;
 }
+

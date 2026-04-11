@@ -1,8 +1,9 @@
-#include "RestirIntegrator.h"
+﻿#include "RestirIntegrator.h"
 
 #include "imgui.h"
 #include "Common/Distrib.hpp"
 #include "Common/ResourceCache.h"
+#include "Core/CommandRecorder.h"
 #include "Scene/Compoments/Camera.h"
 
 namespace {
@@ -112,6 +113,10 @@ void RestirIntegrator::updateReservoirBinding(const std::array<std::unique_ptr<B
         LOGE("ReSTIR reservoir slot index out of range: temporal={}, pass={}, spatial={}", temporalSlot, passSlot, spatialSlot);
         return;
     }
+    if (!entry_ || !entry_->sceneDescBuffer) {
+        LOGE("ReSTIR scene description buffer is not initialized during reservoir binding update");
+        return;
+    }
     if (!buffers[temporalSlot] || !buffers[passSlot] || !buffers[spatialSlot]) {
         LOGE("ReSTIR reservoir buffer is null: temporal={}, pass={}, spatial={}", temporalSlot, passSlot, spatialSlot);
         return;
@@ -202,16 +207,17 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
         renderGraph.addComputePass(
             "ReSTIR GBuffer Copy",
             [scratchHandle, gbufferHandle](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-                builder.readBuffer(scratchHandle, BufferUsage::READ);
-                builder.writeBuffer(gbufferHandle, BufferUsage::STORAGE);
+                builder.readBuffer(scratchHandle, RenderGraphBuffer::Usage::READ);
+                builder.writeBuffer(gbufferHandle, RenderGraphBuffer::Usage::STORAGE);
             },
             [this](RenderPassContext& context) {
+                auto& recorder = context.recorder;
                 CopyGBufferPC pc{
                     .dst_offset = pcPath.gbuffer_current_index * width * height,
                     .count      = width * height,
                 };
-                g_context->bindShaders({"Raytracing/RestirDI/copy_gbuffer.comp"});
-                g_context->bindBuffer(0, *gBufferScratch).bindBuffer(1, *gBuffer).bindPushConstants(pc).flushAndDispatch(context.commandBuffer, (pc.count + 63u) / 64u, 1, 1);
+                recorder.bindShaders({"Raytracing/RestirDI/copy_gbuffer.comp"});
+                recorder.bindBuffer(0, *gBufferScratch).bindBuffer(1, *gBuffer).bindPushConstants(pc).dispatch((pc.count + 63u) / 64u, 1, 1);
             });
     } else {
         renderGraph.addRaytracingPass(
@@ -221,12 +227,13 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                 settings.pipelineLayout              = gbufferRtLayout.get();
                 settings.rTPipelineSettings.dims     = {width, height, 1};
                 settings.rTPipelineSettings.maxDepth = 2;
-                builder.writeBuffer(gbufferHandle, BufferUsage::STORAGE);
+                builder.writeBuffer(gbufferHandle, RenderGraphBuffer::Usage::STORAGE);
             },
             [this](RenderPassContext& context) {
-                bindRaytracingResources(context.commandBuffer);
-                renderContext->bindPushConstants(pcPath);
-                renderContext->traceRay(context.commandBuffer, {width, height, 1});
+                auto& recorder = context.recorder;
+                bindRaytracingResources(recorder);
+                recorder.bindPushConstants(pcPath);
+                recorder.traceRay({width, height, 1});
             });
     }
 
@@ -265,17 +272,18 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                 settings.pipelineLayout              = chainInitialLayout;
                 settings.rTPipelineSettings.dims     = {width, height, 1};
                 settings.rTPipelineSettings.maxDepth = 5;
-                builder.writeTexture(chainOutput, TextureUsage::STORAGE);
-                builder.readBuffer(gbufferHandle, BufferUsage::READ);
-                builder.writeBuffer(bufferHandles[ReservoirWorkA], BufferUsage::STORAGE);
-            },
-            [this, &renderGraph, buffersPtr, chainPc, chainOutputName](RenderPassContext& context) {
-                Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, ReservoirWorkA, ReservoirWorkB);
-                bindRaytracingResources(context.commandBuffer, &passSceneDesc);
-                renderContext->bindPushConstants(chainPc);
-                renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
-                renderContext->traceRay(context.commandBuffer, {width, height, 1});
-            });
+                builder.writeTexture(chainOutput, RenderGraphTexture::Usage::STORAGE);
+                builder.readBuffer(gbufferHandle, RenderGraphBuffer::Usage::READ);
+                builder.writeBuffer(bufferHandles[ReservoirWorkA], RenderGraphBuffer::Usage::STORAGE);
+                },
+                [this, &renderGraph, buffersPtr, chainPc, chainOutputName](RenderPassContext& context) {
+                    auto& recorder = context.recorder;
+                    Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, ReservoirWorkA, ReservoirWorkB);
+                    bindRaytracingResources(recorder, &passSceneDesc);
+                    recorder.bindPushConstants(chainPc);
+                    recorder.bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
+                    recorder.traceRay({width, height, 1});
+                });
 
         if (runTemporalPass) {
             renderGraph.addRaytracingPass(
@@ -285,18 +293,19 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                     settings.pipelineLayout              = chainTemporalLayout;
                     settings.rTPipelineSettings.dims     = {width, height, 1};
                     settings.rTPipelineSettings.maxDepth = 5;
-                    builder.writeTexture(chainOutput, TextureUsage::STORAGE);
-                    builder.readBuffer(gbufferHandle, BufferUsage::READ);
-                    builder.readBuffer(bufferHandles[ReservoirHistory], BufferUsage::READ);
-                    builder.readBuffer(bufferHandles[temporalInputSlot], BufferUsage::READ);
-                    builder.writeBuffer(bufferHandles[temporalOutputSlot], BufferUsage::STORAGE);
+                    builder.writeTexture(chainOutput, RenderGraphTexture::Usage::STORAGE);
+                    builder.readBuffer(gbufferHandle, RenderGraphBuffer::Usage::READ);
+                    builder.readBuffer(bufferHandles[ReservoirHistory], RenderGraphBuffer::Usage::READ);
+                    builder.readBuffer(bufferHandles[temporalInputSlot], RenderGraphBuffer::Usage::READ);
+                    builder.writeBuffer(bufferHandles[temporalOutputSlot], RenderGraphBuffer::Usage::STORAGE);
                 },
                 [this, &renderGraph, buffersPtr, chainPc, chainOutputName, temporalInputSlot, temporalOutputSlot](RenderPassContext& context) {
+                    auto& recorder = context.recorder;
                     Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, temporalInputSlot, temporalOutputSlot);
-                    bindRaytracingResources(context.commandBuffer, &passSceneDesc);
-                    renderContext->bindPushConstants(chainPc);
-                    renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
-                    renderContext->traceRay(context.commandBuffer, {width, height, 1});
+                    bindRaytracingResources(recorder, &passSceneDesc);
+                    recorder.bindPushConstants(chainPc);
+                    recorder.bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
+                    recorder.traceRay({width, height, 1});
                 });
         }
 
@@ -308,17 +317,18 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                     settings.pipelineLayout              = chainSpatialLayout;
                     settings.rTPipelineSettings.dims     = {width, height, 1};
                     settings.rTPipelineSettings.maxDepth = 5;
-                    builder.writeTexture(chainOutput, TextureUsage::STORAGE);
-                    builder.readBuffer(gbufferHandle, BufferUsage::READ);
-                    builder.readBuffer(bufferHandles[spatialInputSlot], BufferUsage::READ);
-                    builder.writeBuffer(bufferHandles[spatialOutputSlot], BufferUsage::STORAGE);
+                    builder.writeTexture(chainOutput, RenderGraphTexture::Usage::STORAGE);
+                    builder.readBuffer(gbufferHandle, RenderGraphBuffer::Usage::READ);
+                    builder.readBuffer(bufferHandles[spatialInputSlot], RenderGraphBuffer::Usage::READ);
+                    builder.writeBuffer(bufferHandles[spatialOutputSlot], RenderGraphBuffer::Usage::STORAGE);
                 },
                 [this, &renderGraph, buffersPtr, chainPc, chainOutputName, spatialInputSlot, spatialOutputSlot](RenderPassContext& context) {
+                    auto& recorder = context.recorder;
                     Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, spatialInputSlot, spatialOutputSlot);
-                    bindRaytracingResources(context.commandBuffer, &passSceneDesc);
-                    renderContext->bindPushConstants(chainPc);
-                    renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
-                    renderContext->traceRay(context.commandBuffer, {width, height, 1});
+                    bindRaytracingResources(recorder, &passSceneDesc);
+                    recorder.bindPushConstants(chainPc);
+                    recorder.bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
+                    recorder.traceRay({width, height, 1});
                 });
         }
 
@@ -330,22 +340,23 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                 settings.pipelineLayout              = chainOutputLayout;
                 settings.rTPipelineSettings.dims     = {width, height, 1};
                 settings.rTPipelineSettings.maxDepth = 5;
-                builder.writeTexture(chainOutput, TextureUsage::STORAGE);
-                builder.readBuffer(gbufferHandle, BufferUsage::READ);
-                builder.readBuffer(bufferHandles[finalInputSlot], BufferUsage::READ);
+                builder.writeTexture(chainOutput, RenderGraphTexture::Usage::STORAGE);
+                builder.readBuffer(gbufferHandle, RenderGraphBuffer::Usage::READ);
+                builder.readBuffer(bufferHandles[finalInputSlot], RenderGraphBuffer::Usage::READ);
                 if (!runTemporalPass) {
                     // Keep history reservoir alive in RenderGraph when this frame doesn't read it.
                     // Otherwise the graph culler treats write-only imported resources as "unused".
-                    builder.readBuffer(bufferHandles[ReservoirHistory], BufferUsage::READ);
+                    builder.readBuffer(bufferHandles[ReservoirHistory], RenderGraphBuffer::Usage::READ);
                 }
-                builder.writeBuffer(bufferHandles[ReservoirHistory], BufferUsage::STORAGE);
+                builder.writeBuffer(bufferHandles[ReservoirHistory], RenderGraphBuffer::Usage::STORAGE);
             },
             [this, &renderGraph, buffersPtr, chainPc, chainOutputName, finalInputSlot](RenderPassContext& context) {
+                auto& recorder = context.recorder;
                 Buffer& passSceneDesc = preparePassSceneDesc(*buffersPtr, ReservoirHistory, finalInputSlot, finalInputSlot);
-                bindRaytracingResources(context.commandBuffer, &passSceneDesc);
-                renderContext->bindPushConstants(chainPc);
-                renderContext->bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
-                renderContext->traceRay(context.commandBuffer, {width, height, 1});
+                bindRaytracingResources(recorder, &passSceneDesc);
+                recorder.bindPushConstants(chainPc);
+                recorder.bindImage(0, renderGraph.getBlackBoard().getImageView(chainOutputName));
+                recorder.traceRay({width, height, 1});
             });
     };
 
@@ -423,6 +434,7 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
             builder.readTexture(giOutput, RenderGraphTexture::Usage::SAMPLEABLE);
         },
         [this, &renderGraph, runDi, runGi](RenderPassContext& context) {
+            auto& recorder = context.recorder;
             const auto& sampler = device.getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1);
             RestirCombinePC combinePc{
                 .enable_di                    = runDi ? 1u : 0u,
@@ -431,12 +443,12 @@ void RestirIntegrator::render(RenderGraph& renderGraph) {
                 .frame_num_from_view_changed  = pcPath.frame_num_from_view_changed,
                 .debug_mode                   = pcPath.debug_mode,
             };
-            g_context->bindShaders({"Raytracing/RestirDI/restir_combine.comp"});
-            g_context->bindImageSampler(0, renderGraph.getBlackBoard().getImageView(kRestirDiOutputName), sampler)
+            recorder.bindShaders({"Raytracing/RestirDI/restir_combine.comp"});
+            recorder.bindImageSampler(0, renderGraph.getBlackBoard().getImageView(kRestirDiOutputName), sampler)
                 .bindImageSampler(1, renderGraph.getBlackBoard().getImageView(kRestirGiOutputName), sampler)
                 .bindImage(0, renderGraph.getBlackBoard().getImageView(RT_IMAGE_NAME))
                 .bindPushConstants(combinePc)
-                .flushAndDispatch(context.commandBuffer, (width + 7) / 8, (height + 7) / 8, 1);
+                .dispatch((width + 7) / 8, (height + 7) / 8, 1);
 
             pcPath.frame_num++;
             pcPath.frame_num_from_view_changed++;
@@ -475,6 +487,11 @@ void RestirIntegrator::initScene(RTSceneEntry& entry) {
     passSceneDescCursor = 0;
     entry.sceneDesc.gbuffer_addr = gBuffer->getDeviceAddress();
     updateReservoirBinding(reservoirBuffers, ReservoirHistory, ReservoirWorkA, ReservoirWorkB);
+
+    if (!entry_->primAreaBuffersInitialized) {
+        RenderGraph warmupGraph(device);
+        initLightAreaDistribution(warmupGraph);
+    }
 
     pcPath.light_num                    = entry.lights.size();
     pcPath.max_depth                    = 1;
@@ -534,7 +551,7 @@ void RestirIntegrator::onResize(uint32_t newWidth, uint32_t newHeight) {
         return;
     }
     Integrator::onResize(newWidth, newHeight);
-    if (!entry_) {
+    if (!entry_ || !entry_->sceneDescBuffer) {
         return;
     }
 
@@ -681,3 +698,6 @@ void RestirIntegrator::onUpdateGUI() {
         pcPath.gbuffer_current_index       = 0;
     }
 }
+
+
+

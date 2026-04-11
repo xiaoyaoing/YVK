@@ -6,7 +6,14 @@
 #include "Image.h"
 #include "ImageUtil.h"
 #include "Common/VkUtils.h"
+#include <mutex>
+#include <unordered_set>
 
+namespace {
+constexpr bool kEnableDestroyImageView = true;
+std::mutex imageViewLifetimeMutex;
+std::unordered_set<VkImageView> destroyedImageViews;
+}
 
 ImageView::ImageView(Image& image, VkImageViewType view_type, VkFormat format, uint32_t mip_level, uint32_t base_array_layer, uint32_t n_mip_levels, uint32_t n_array_layers) : image(image),
                                                                                                                                                                                 _device(image.getDevice()),
@@ -39,6 +46,10 @@ ImageView::ImageView(Image& image, VkImageViewType view_type, VkFormat format, u
         // DebugBreak();
     }
     VK_CHECK_RESULT(vkCreateImageView(_device.getHandle(), &imageViewInfo, nullptr, &_view));
+    {
+        std::lock_guard<std::mutex> lock(imageViewLifetimeMutex);
+        destroyedImageViews.erase(_view);
+    }
     image.addView(this);
 }
 
@@ -52,12 +63,22 @@ const VkImageSubresourceRange& ImageView::getSubResourceRange() const {
 
 ImageView::~ImageView() {
     if (_view != VK_NULL_HANDLE) {
-        LOGI("Destroy image view {}", long(_view));
-        vkDestroyImageView(_device.getHandle(), _view, nullptr);
+        {
+            std::lock_guard<std::mutex> lock(imageViewLifetimeMutex);
+            destroyedImageViews.insert(_view);
+        }
+        if (kEnableDestroyImageView) {
+            vkDestroyImageView(_device.getHandle(), _view, nullptr);
+        }
     }
 }
 
 ImageView::ImageView(ImageView&& other) : image(other.image), _device(other._device), _format(other._format),
                                           subResourceRange(other.subResourceRange) {
     other._view = VK_NULL_HANDLE;
+}
+
+bool ImageView::wasDestroyed(VkImageView handle) {
+    std::lock_guard<std::mutex> lock(imageViewLifetimeMutex);
+    return destroyedImageViews.contains(handle);
 }

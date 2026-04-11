@@ -4,6 +4,7 @@
 #include "ClipmapRegion.h"
 #include "imgui.h"
 #include "Common/VkCommon.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "Core/math.h"
@@ -70,24 +71,25 @@ void LightInjectionPass::render(RenderGraph& rg) {
         desc.extent2D = {VOXEL_RESOLUTION   * 1, VOXEL_RESOLUTION   * 1};
         desc.addSubpass({.inputAttachments =  {},.outputAttachments = {}});
             builder.declare(desc); }, [this, firstLevel, lastLevel, &rg](RenderPassContext& context) {
+                auto& recorder = context.recorder;
                 auto & commandBuffer = context.commandBuffer;
 
                 auto & clipRegions = VxgiContext::getClipmapRegions();
                 auto& view       = requireView();
-                g_context->getPipelineState().setPipelineLayout(*mLightInjectionPipelineLayout);
-                view.bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer);
-                g_context->bindImage(2, rg.getBlackBoard().getHwImage("radiance").getVkImageView(VK_IMAGE_VIEW_TYPE_3D, VK_FORMAT_R32_UINT));
+                recorder.getPipelineState().setPipelineLayout(*mLightInjectionPipelineLayout);
+                view.bindViewBuffer(recorder).bindViewShading(recorder).bindViewGeom(recorder);
+                recorder.bindImage(2, rg.getBlackBoard().getHwImage("radiance").getVkImageView(VK_IMAGE_VIEW_TYPE_3D, VK_FORMAT_R32_UINT));
                 for(int i = 0 ;i<CLIP_MAP_LEVEL_COUNT;i++) {
                     if(frameIndex % kUpdateRegionLevelOffsets[i] == 0 &&  injectLight[i]) {
                         auto & clipRegion =  clipRegions[i];
                         auto voxelParam =  clipRegion.getVoxelizationParam(i == 0 ? nullptr : &clipRegions[i - 1]);
                         voxelParam.clipmapLevel = i;
                         mVoxelParamBuffers[i]->uploadData(&voxelParam, sizeof(VoxelizationParamater));
-                        g_context->bindBuffer(5, *mVoxelParamBuffers[i], 0, sizeof(VoxelizationParamater),3).bindPushConstants(glm::ivec2(frameIndex,maxIteration));
+                        recorder.bindBuffer(5, *mVoxelParamBuffers[i], 0, sizeof(VoxelizationParamater),3).bindPushConstants(glm::ivec2(frameIndex,maxIteration));
                         if(i == firstLevel)
-                            VxgiContext::SetVoxelzationViewPortPipelineState(commandBuffer, clipRegion.extent * 1);
-                        g_context->bindBuffer(1, * VxgiContext::GetVoxelProjectionBuffer(i), 0, sizeof(ViewPortMatrix), 3);
-                        view.drawPrimitives(commandBuffer, [&](const Primitive& primitive) {
+                            VxgiContext::SetVoxelzationViewPortPipelineState(recorder, clipRegion.extent * 1);
+                        recorder.bindBuffer(1, * VxgiContext::GetVoxelProjectionBuffer(i), 0, sizeof(ViewPortMatrix), 3);
+                        view.drawPrimitives(recorder, [&](const Primitive& primitive) {
                                  return clipRegion.getBoundingBox().overlaps(primitive.getDimensions());
                          });
                         if(i == lastLevel)

@@ -7,6 +7,8 @@ class Device;
 
 class ImageView {
 public:
+    static bool wasDestroyed(VkImageView handle);
+
     inline VkImageView getHandle() const {
         return _view;
     }

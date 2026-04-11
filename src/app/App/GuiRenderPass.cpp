@@ -1,12 +1,14 @@
 #include "Gui/Gui.h"
 
+#include "Common/VkCommon.h"
 #include "RenderGraph/RenderGraph.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
+#include "Common/Log.h"
 #include "imgui.h"
 #include <algorithm>
 
 void Gui::addGuiPass(RenderGraph& graph) {
-    auto& renderContext = *g_context;
     graph.addGraphicPass(
         "Gui Pass",
         [&graph](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
@@ -16,7 +18,7 @@ void Gui::addGuiPass(RenderGraph& graph) {
             builder.writeTexture(swapChain, RenderGraphTexture::Usage::COLOR_ATTACHMENT);
             builder.declare(RenderGraphPassDescriptor({swapChain}, RenderGraphSubpassInfo{.outputAttachments = {swapChain}}));
         },
-        [&renderContext, this](const RenderPassContext& context) {
+        [this](RenderPassContext& context) {
             ImDrawData* imDrawData   = ImGui::GetDrawData();
             int32_t     vertexOffset = 0;
             int32_t     indexOffset  = 0;
@@ -24,14 +26,19 @@ void Gui::addGuiPass(RenderGraph& graph) {
                 return;
             }
             const ImGuiIO& io = ImGui::GetIO();
+            const auto     swapchainExtent = g_context->getSwapChainExtent();
+            auto&          recorder = context.recorder;
 
-            renderContext.getPipelineState().setPipelineLayout(*pipelineLayout).setVertexInputState(vertexInputState).setColorBlendState(colorBlendState).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
+            recorder.getPipelineState().setPipelineLayout(*pipelineLayout).setVertexInputState(vertexInputState).setColorBlendState(colorBlendState).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
 
             pushConstBlock.scale        = glm::vec2(2.0f / io.DisplaySize.x, 2.0f / io.DisplaySize.y);
             pushConstBlock.translate    = glm::vec2(-1.0f);
             pushConstBlock.flipViewPort = g_context->getFlipViewport();
 
-            renderContext.bindPushConstants(pushConstBlock);
+            recorder.bindPushConstants(pushConstBlock);
+
+            context.commandBuffer.setViewport(0, {vkCommon::initializers::viewport(static_cast<float>(swapchainExtent.width), static_cast<float>(swapchainExtent.height), 0.0f, 1.0f, g_context->getFlipViewport())});
+            context.commandBuffer.setScissor(0, {vkCommon::initializers::rect2D(static_cast<float>(swapchainExtent.width), static_cast<float>(swapchainExtent.height), 0, 0)});
 
             std::vector<const Buffer*> vertexBuffers = {mvertexBuffer.buffer};
 
@@ -43,15 +50,25 @@ void Gui::addGuiPass(RenderGraph& graph) {
                 for (int32_t j = 0; j < cmd_list->CmdBuffer.Size; j++) {
                     const ImDrawCmd* pcmd = &cmd_list->CmdBuffer[j];
 
-                    auto texture = static_cast<ImageView*>(pcmd->GetTexID());
-                    renderContext.bindImageSampler(0, *texture, fontTexture->getSampler());
+                    const ImageView* texture = nullptr;
+                    if (pcmd->GetTexID() == Gui::getFontTextureId()) {
+                        texture = &fontTexture->getImage().getVkImageView();
+                    } else if (pcmd->GetTexID() == Gui::getViewportTextureId()) {
+                        texture = &g_context->getCurHwtexture().getVkImageView();
+                    }
+                    if (!texture) {
+                        LOGE("GuiRenderPass unresolved texture id {}", pcmd->GetTexID());
+                        continue;
+                    }
+                    recorder.bindImageSampler(0, *texture, fontTexture->getSampler());
 
                     VkRect2D scissorRect;
                     scissorRect.offset.x      = std::max((int32_t)(pcmd->ClipRect.x), 0);
                     scissorRect.offset.y      = std::max((int32_t)(pcmd->ClipRect.y), 0);
-                    scissorRect.extent.width  = (uint32_t)(pcmd->ClipRect.z - pcmd->ClipRect.x);
-                    scissorRect.extent.height = (uint32_t)(pcmd->ClipRect.w - pcmd->ClipRect.y);
-                    renderContext.flushAndDrawIndexed(context.commandBuffer, pcmd->ElemCount, 1, indexOffset, vertexOffset, 0);
+                    scissorRect.extent.width  = std::min(static_cast<uint32_t>(std::max(pcmd->ClipRect.z - pcmd->ClipRect.x, 0.0f)), swapchainExtent.width - static_cast<uint32_t>(scissorRect.offset.x));
+                    scissorRect.extent.height = std::min(static_cast<uint32_t>(std::max(pcmd->ClipRect.w - pcmd->ClipRect.y, 0.0f)), swapchainExtent.height - static_cast<uint32_t>(scissorRect.offset.y));
+                    context.commandBuffer.setScissor(0, {scissorRect});
+                    recorder.flushAndDrawIndexed(pcmd->ElemCount, 1, indexOffset, vertexOffset, 0);
                     indexOffset += pcmd->ElemCount;
                 }
                 vertexOffset += cmd_list->VtxBuffer.Size;

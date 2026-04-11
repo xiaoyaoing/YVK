@@ -67,9 +67,6 @@ public:
         if (usage == TextureUsage::NONE) {
             return VulkanLayout::UNDEFINED;
         }
-        if (any(usage & TextureUsage::PRESENT)) {
-            return VulkanLayout::PRESENT;
-        }
         if (any(usage & TextureUsage::STORAGE))
             return VulkanLayout::READ_WRITE;
 
@@ -86,9 +83,6 @@ public:
         }
         if (any(usage & TextureUsage::SAMPLEABLE))
             return VulkanLayout::READ_ONLY;
-        // Finally, the layout for an immutable texture is optimal read-only.
-        if (any(usage & TextureUsage::DEPTH_READ_ONLY))
-            return VulkanLayout::DEPTH_READ_ONLY;
         if (any(usage & TextureUsage::TRANSFER_SRC))
             return VulkanLayout::TRANSFER_SRC;
         if (any(usage & TextureUsage::TRANSFER_DST))
@@ -114,7 +108,7 @@ public:
             return TextureUsage::COLOR_ATTACHMENT;
             
         case VulkanLayout::DEPTH_READ_ONLY:
-            return TextureUsage::DEPTH_READ_ONLY;
+            return TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE;
             
         case VulkanLayout::TRANSFER_SRC:
             return TextureUsage::TRANSFER_SRC;
@@ -122,11 +116,11 @@ public:
         case VulkanLayout::TRANSFER_DST:
             return TextureUsage::TRANSFER_DST;
         case VulkanLayout::PRESENT:
-            return TextureUsage::PRESENT;
+            return TextureUsage::NONE;
         case VulkanLayout::UNDEFINED:
             return TextureUsage::NONE;
         default:
-            return TextureUsage::SAMPLEABLE; // 默认返回READ_ONLY对应的usage
+            return TextureUsage::SAMPLEABLE;
     }
 }
 
@@ -161,9 +155,6 @@ public:
         }
         if (any(usage & TextureUsage::STENCIL_ATTACHMENT)) {
             vkUsage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-        }
-        if (any(usage & TextureUsage::UPLOADABLE)) {
-            //vkUsage |= blittable;
         }
         if (any(usage & TextureUsage::DEPTH_ATTACHMENT)) {
             // vkUsage |= blittable;

@@ -4,5 +4,5 @@
 
 class RTSceneUtil {
 public:
-    static std::unique_ptr<RTSceneEntry> convertScene(Device& device, Scene& scene);
+    static std::shared_ptr<RTSceneEntry> convertScene(Device& device, Scene& scene);
 };

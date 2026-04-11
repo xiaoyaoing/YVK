@@ -50,7 +50,7 @@ EditorRenderer& EditorApplication::ensureRendererInitialized(int index) {
     if (!mRenderers[index]) {
         mRenderers[index] = getRendererRegistry()[index].create();
         mRenderers[index]->initialize(*this);
-        if (scene) {
+        if (scene && scene->getLoadCompleteInfo().GetSceneLoaded()) {
             mRenderers[index]->onSceneLoaded(*this);
         }
     }
@@ -69,12 +69,14 @@ void EditorApplication::initializeRendererMetadata() {
     mRenderers.clear();
     mRenderers.resize(getRendererRegistry().size());
     mRendererNames.clear();
+    mRendererTargetExtents.clear();
+    mRendererTargetExtents.resize(getRendererRegistry().size());
     for (const auto& descriptor : getRendererRegistry()) {
         mRendererNames.emplace_back(std::string(descriptor.name));
     }
 
     for (int i = 0; i < static_cast<int>(mRendererNames.size()); ++i) {
-        if (mRendererNames[i] == "restir") {
+        if (mRendererNames[i] == "albedo") {
             mCurrentRendererIndex = i;
             break;
         }
@@ -102,7 +104,14 @@ void EditorApplication::selectRenderer(int index) {
     }
 
     mCurrentRendererIndex = index;
-    ensureRendererInitialized(mCurrentRendererIndex).onActivated(*this);
+    auto& renderer = ensureRendererInitialized(mCurrentRendererIndex);
+    renderer.onActivated(*this);
+
+    if (scene && scene->getLoadCompleteInfo().GetSceneLoaded()) {
+        const VkExtent2D extent = getRenderContext().getViewPortExtent();
+        renderer.onResize(*this, extent.width, extent.height);
+        mRendererTargetExtents[mCurrentRendererIndex] = extent;
+    }
 }
 
 void EditorApplication::prepare() {
@@ -119,16 +128,33 @@ void EditorApplication::finalizeSceneLoaded() {
 }
 
 void EditorApplication::onSceneLoaded() {
-    currentRenderer().onSceneLoaded(*this);
+    for (auto& extent : mRendererTargetExtents) {
+        extent.reset();
+    }
+    auto& renderer = currentRenderer();
+    renderer.onSceneLoaded(*this);
+
+    const VkExtent2D extent = getRenderContext().getViewPortExtent();
+    renderer.onResize(*this, extent.width, extent.height);
+    mRendererTargetExtents[mCurrentRendererIndex] = extent;
 }
 
 void EditorApplication::onResize(uint32_t width, uint32_t height) {
     Application::onResize(width, height);
-    for (auto& renderer : mRenderers) {
-        if (renderer) {
-            renderer->onResize(*this, width, height);
-        }
+}
+
+void EditorApplication::onRenderTargetResize(uint32_t width, uint32_t height) {
+    if (mCurrentRendererIndex < 0 || mCurrentRendererIndex >= static_cast<int>(mRenderers.size())) {
+        return;
     }
+
+    if (!scene || !scene->getLoadCompleteInfo().GetSceneLoaded()) {
+        return;
+    }
+
+    auto& renderer = ensureRendererInitialized(mCurrentRendererIndex);
+    renderer.onResize(*this, width, height);
+    mRendererTargetExtents[mCurrentRendererIndex] = VkExtent2D{width, height};
 }
 
 void EditorApplication::drawFrame(RenderGraph& renderGraph) {
@@ -158,6 +184,10 @@ void EditorApplication::onUpdateGUI() {
     }
 
     ImGui::Text("Current: %s", mRendererNames.empty() ? "<none>" : mRendererNames[mCurrentRendererIndex].c_str());
+    ImGui::Text("Scene: %s", mCurrentScenePath.empty() ? "<none>" : mCurrentScenePath.c_str());
+    if (ImGui::Button("Reload Scene") && !mCurrentScenePath.empty()) {
+        loadScene(mCurrentScenePath);
+    }
     ImGui::Separator();
     currentRenderer().updateGui(*this);
 }
@@ -169,3 +199,5 @@ std::string EditorApplication::getLdrImageToSave() {
 std::string EditorApplication::getHdrImageToSave() {
     return currentRenderer().getHdrImageToSave();
 }
+
+

@@ -13,11 +13,11 @@ FrameBuffer::FrameBuffer(Device &device, RenderTarget &renderTarget, RenderPass 
 
     
     VkFramebufferCreateInfo createInfo{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
-    auto hwTextures = renderTarget.getHwTextures();
-    std::vector<VkImageView> attachments(hwTextures.size(), VK_NULL_HANDLE);
-    std::transform(hwTextures.begin(), hwTextures.end(), attachments.begin(),
-                   [](auto &hwTexture) -> VkImageView {
-                       return hwTexture->getVkImageView().getHandle();
+    const auto& attachmentResources = renderTarget.getAttachmentResources();
+    std::vector<VkImageView> attachments(attachmentResources.size(), VK_NULL_HANDLE);
+    std::transform(attachmentResources.begin(), attachmentResources.end(), attachments.begin(),
+                   [](const auto& attachmentResource) -> VkImageView {
+                       return attachmentResource.imageViewHandle;
                    });
     createInfo.layers = 1;
     createInfo.renderPass = renderPass.getHandle();

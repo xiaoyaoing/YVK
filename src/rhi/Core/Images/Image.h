@@ -11,6 +11,8 @@ class Device;
 
 class Image {
 public:
+    static bool wasDestroyed(VkImage handle);
+
     Image(Device&               device,
           const VkExtent3D&     extent,
           VkFormat              format,

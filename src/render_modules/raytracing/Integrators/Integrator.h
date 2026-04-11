@@ -4,6 +4,7 @@
 #include "RenderGraph/RenderGraph.h"
 #include <Raytracing/commons.h>
 
+class CommandRecorder;
 class View;
 
 class Integrator {
@@ -21,6 +22,7 @@ public:
     void         initLightAreaDistribution(RenderGraph& graph);
 
     virtual void bindRaytracingResources(CommandBuffer& commandBuffer, Buffer* sceneDescOverride = nullptr);
+    virtual void bindRaytracingResources(CommandRecorder& recorder, Buffer* sceneDescOverride = nullptr);
     virtual void onUpdateGUI() {}
     void setView(View* view) { mView = view; }
 

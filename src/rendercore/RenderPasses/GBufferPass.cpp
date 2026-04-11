@@ -2,6 +2,7 @@
 
 #include "imgui.h"
 #include "Common/ResourceCache.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "Scene/Scene.h"
@@ -48,16 +49,16 @@ void LightingPass::render(RenderGraph& rg) {
             // builder.addSubPass();
         },
         [&](RenderPassContext& context) {
-            auto& commandBuffer = context.commandBuffer;
-            auto& view          = requireView();
-            auto& blackBoard    = rg.getBlackBoard();
-            g_context->getPipelineState().setPipelineLayout(*mPipelineLayout).setRasterizationState({.cullMode = VK_CULL_MODE_NONE}).setDepthStencilState({.depthTestEnable = false});
-            view.bindViewBuffer().bindViewShading();
-            g_context->bindImage(0, blackBoard.getImageView("diffuse"))
+            auto& recorder   = context.recorder;
+            auto& view       = requireView();
+            auto& blackBoard = rg.getBlackBoard();
+            recorder.getPipelineState().setPipelineLayout(*mPipelineLayout).setRasterizationState({.cullMode = VK_CULL_MODE_NONE}).setDepthStencilState({.depthTestEnable = false});
+            view.bindViewBuffer(recorder).bindViewShading(recorder);
+            recorder.bindImage(0, blackBoard.getImageView("diffuse"))
                 .bindImage(1, blackBoard.getImageView("normal"))
                 .bindImage(2, blackBoard.getImageView("emission"))
                 .bindImage(3, blackBoard.getImageView(DEPTH_IMAGE_NAME))
-                .flushAndDraw(commandBuffer, 3, 1, 0, 0);
+                .flushAndDraw(3, 1, 0, 0);
         });
 }
 void LightingPass::init() {
@@ -71,16 +72,17 @@ void ForwardPass::render(RenderGraph& rg) {
             auto  output     = blackBoard.getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
             auto  depth = rg.createTexture(DEPTH_IMAGE_NAME, {.extent = g_context->getViewPortExtent(), .useage = TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE});
 
-            builder.writeTextures({output}, TextureUsage::COLOR_ATTACHMENT).writeTextures({depth}, TextureUsage::DEPTH_ATTACHMENT);
+            builder.writeTextures({output}, RenderGraphTexture::Usage::COLOR_ATTACHMENT).writeTextures({depth}, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
             builder.readTexture(output);
             
             RenderGraphPassDescriptor desc{};
             desc.setTextures({output, depth}).addSubpass({.outputAttachments = {output,depth}});
             builder.declare(desc); }, [&](RenderPassContext& context) {
+            auto& recorder = context.recorder;
             auto& view = requireView();
 
-            g_context->getPipelineState().setPipelineLayout(*mPipelineLayout);
-            view.bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer);
+            recorder.getPipelineState().setPipelineLayout(*mPipelineLayout);
+            view.bindViewBuffer(recorder).bindViewShading(recorder).bindViewGeom(recorder);
 
             auto& blackBoard     = rg.getBlackBoard();
             auto& irradianceCube = blackBoard.getImageView("irradianceCube");
@@ -93,15 +95,15 @@ void ForwardPass::render(RenderGraph& rg) {
                 constant.scaleIBLAmbient = sky->lightProperties.intensity;
                 constant.iblRotation = sky->lightProperties.world_matrix;
             }
-            g_context->bindPushConstants(constant);
+            recorder.bindPushConstants(constant);
 
             auto& irradianceCubeSampler = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, irradianceCube.getImage().getMipLevelCount());
             auto& prefilterCubeSampler  = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, prefilterCube.getImage().getMipLevelCount());
             auto& brdfLUTSampler        = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1);
-            g_context->bindImageSampler(0, irradianceCube, irradianceCubeSampler).bindImageSampler(1, prefilterCube, prefilterCubeSampler).bindImageSampler(2, brdfLUT, brdfLUTSampler);
+            recorder.bindImageSampler(0, irradianceCube, irradianceCubeSampler).bindImageSampler(1, prefilterCube, prefilterCubeSampler).bindImageSampler(2, brdfLUT, brdfLUTSampler);
 
-            g_context->getPipelineState().setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS});
-            view.drawPrimitives(context.commandBuffer, [&view](const Primitive& primitive) { return view.getAlphaMode(primitive) == AlphaMode::OPAQUE; });
+            recorder.getPipelineState().setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS});
+            view.drawPrimitives(recorder, [&view](const Primitive& primitive) { return view.getAlphaMode(primitive) == AlphaMode::OPAQUE; });
 
             ColorBlendAttachmentState colorBlendAttachmentState{};
             colorBlendAttachmentState.blendEnable = VK_TRUE;
@@ -113,12 +115,12 @@ void ForwardPass::render(RenderGraph& rg) {
             colorBlendAttachmentState.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
             colorBlendAttachmentState.alphaBlendOp        = VK_BLEND_OP_ADD;
 
-            auto blendState        = g_context->getPipelineState().getColorBlendState();
+            auto blendState        = recorder.getPipelineState().getColorBlendState();
             blendState.attachments = std::vector<ColorBlendAttachmentState>{colorBlendAttachmentState};
-            g_context->getPipelineState().setColorBlendState(blendState);
+            recorder.getPipelineState().setColorBlendState(blendState);
 
-            g_context->getPipelineState().setDepthStencilState({.depthTestEnable = false});
-            view.drawPrimitives(context.commandBuffer, [&view](const Primitive& primitive) { return view.getAlphaMode(primitive) == AlphaMode::BLEND; }); });
+            recorder.getPipelineState().setDepthStencilState({.depthTestEnable = false});
+            view.drawPrimitives(recorder, [&view](const Primitive& primitive) { return view.getAlphaMode(primitive) == AlphaMode::BLEND; }); });
 }
 void ForwardPass::init() {
     PassBase::init();
@@ -141,7 +143,7 @@ void IBLLightingPass::render(RenderGraph& rg) {
             // auto  shadow        = blackBoard.getHandle("ShadowMap0");
 
             builder.readTextures({depth, normal, diffuse, emission, output});
-            builder.readTextures({irradianceCube, prefilterCube, brdfLUT}, TextureUsage::SAMPLEABLE);
+            builder.readTextures({irradianceCube, prefilterCube, brdfLUT}, RenderGraphTexture::Usage::SAMPLEABLE);
             builder.writeTexture(output);
 
             RenderGraphPassDescriptor desc{};
@@ -150,11 +152,11 @@ void IBLLightingPass::render(RenderGraph& rg) {
             // builder.addSubPass();
         },
         [&](RenderPassContext& context) {
-            auto& commandBuffer = context.commandBuffer;
-            auto& view          = requireView();
-            auto& blackBoard    = rg.getBlackBoard();
-            g_context->getPipelineState().setPipelineLayout(g_context->getDevice().getResourceCache().requestPipelineLayout(ShaderPipelineKey{"full_screen.vert", "pbrLab/lighting_ibl.frag"})).setRasterizationState({.cullMode = VK_CULL_MODE_NONE}).setDepthStencilState({.depthTestEnable = false});
-            view.bindViewBuffer();
+            auto& recorder   = context.recorder;
+            auto& view       = requireView();
+            auto& blackBoard = rg.getBlackBoard();
+            recorder.getPipelineState().setPipelineLayout(g_context->getDevice().getResourceCache().requestPipelineLayout(ShaderPipelineKey{"full_screen.vert", "pbrLab/lighting_ibl.frag"})).setRasterizationState({.cullMode = VK_CULL_MODE_NONE}).setDepthStencilState({.depthTestEnable = false});
+            view.bindViewBuffer(recorder);
 
             auto& irradianceCube = blackBoard.getImageView("irradianceCube");
             auto& prefilterCube  = blackBoard.getImageView("prefilterCube");
@@ -167,20 +169,20 @@ void IBLLightingPass::render(RenderGraph& rg) {
                 constant.scaleIBLAmbient = sky->lightProperties.intensity;
                 constant.iblRotation = sky->lightProperties.world_matrix;
             }
-            g_context->bindPushConstants(constant);
+            recorder.bindPushConstants(constant);
 
             auto& irradianceCubeSampler = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, irradianceCube.getImage().getMipLevelCount());
             auto& prefilterCubeSampler  = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, prefilterCube.getImage().getMipLevelCount());
             auto& brdfLUTSampler        = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1);
-            g_context->bindImageSampler(0, irradianceCube, irradianceCubeSampler).bindImageSampler(1, prefilterCube, prefilterCubeSampler).bindImageSampler(2, brdfLUT, brdfLUTSampler);
+            recorder.bindImageSampler(0, irradianceCube, irradianceCubeSampler).bindImageSampler(1, prefilterCube, prefilterCubeSampler).bindImageSampler(2, brdfLUT, brdfLUTSampler);
 
-            requireView().bindViewShading();
+            requireView().bindViewShading(recorder);
 
-            g_context->bindImage(0, blackBoard.getImageView("diffuse"))
+            recorder.bindImage(0, blackBoard.getImageView("diffuse"))
                 .bindImage(1, blackBoard.getImageView("normal"))
                 .bindImage(2, blackBoard.getImageView("emission"))
                 .bindImage(3, blackBoard.getImageView(DEPTH_IMAGE_NAME))
-                .flushAndDraw(commandBuffer, 3, 1, 0, 0);
+                .flushAndDraw(3, 1, 0, 0);
         });
 }
 
@@ -211,7 +213,7 @@ void GBufferPass::render(RenderGraph& rg) {
             auto diffuse = rg.createTexture("diffuse",
                                             {.extent             = renderContext->getViewPortExtent(),
                                              .useage = TextureUsage::SUBPASS_INPUT | 
-                                                       TextureUsage::COLOR_ATTACHMENT| TextureUsage::SAMPLEABLE});
+                                                       TextureUsage::COLOR_ATTACHMENT | TextureUsage::SAMPLEABLE});
             
             auto normal = rg.createTexture("normal",
                                            {.extent = renderContext->getViewPortExtent(),
@@ -233,9 +235,10 @@ void GBufferPass::render(RenderGraph& rg) {
          RenderGraphPassDescriptor desc({diffuse,  normal, emission, depth}, {.outputAttachments = {diffuse,  normal, emission, depth}});
             builder.declare(desc);
 
-            builder.writeTextures({diffuse,  emission, depth}, TextureUsage::COLOR_ATTACHMENT).writeTexture(depth, TextureUsage::DEPTH_ATTACHMENT); }, [&](RenderPassContext& context) {
-            renderContext->getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
-            requireView().bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer); });
+            builder.writeTextures({diffuse,  emission, depth}, RenderGraphTexture::Usage::COLOR_ATTACHMENT).writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT); }, [&](RenderPassContext& context) {
+            auto& recorder = context.recorder;
+            recorder.getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
+            requireView().bindViewBuffer(recorder).bindViewShading(recorder).bindViewGeom(recorder).drawPrimitives(recorder); });
 }
 
 std::vector<std::string> outputToBufferDefines                  = {"OUTPUT_TO_BUFFER"};
@@ -250,16 +253,17 @@ void GBufferPass::renderToBuffer(RenderGraph& rg, RenderGraphHandle outputBuffer
     rg.addComputePass("Clear GBuffer", [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
         builder.writeBuffer(outputBuffer);
     }, [this,&rg,_outputBuffer = outputBuffer](RenderPassContext& context) {
+        auto& recorder = context.recorder;
         auto gbuffer = rg.getBuffer(_outputBuffer);
-        g_context->bindBuffer(5, *gbuffer->getHwBuffer());
-        g_context->bindShaders({"clearGBuffer.comp"});
+        recorder.bindBuffer(5, *gbuffer->getHwBuffer());
+        recorder.bindShaders({"clearGBuffer.comp"});
         auto bufferCount = g_context->getViewPortExtent().width * g_context->getViewPortExtent().height;
-        g_context->flushAndDispatch(context.commandBuffer, (bufferCount + 63) / 64, 1, 1);
+        recorder.dispatch((bufferCount + 63) / 64, 1, 1);
     });
     
     rg.addGraphicPass(
         "GBufferPassToBuffer", [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
-            builder.writeBuffer(outputBuffer,BufferUsage::STORAGE);
+            builder.writeBuffer(outputBuffer,RenderGraphBuffer::Usage::STORAGE);
             if(directLightingImage.isInitialized()) {
                 builder.writeTexture(directLightingImage);
             }
@@ -270,10 +274,15 @@ void GBufferPass::renderToBuffer(RenderGraph& rg, RenderGraphHandle outputBuffer
             desc.addSubpass({.outputAttachments = desc.textures });
             builder.declare(desc);
         }, [this, _outputBuffer = outputBuffer, _directLightingImage = directLightingImage, &rg](RenderPassContext& context) {
+            auto& recorder = context.recorder;
 
-            g_context->bindBuffer(5,*rg.getBuffer(_outputBuffer)->getHwBuffer());
+            recorder.bindBuffer(5,*rg.getBuffer(_outputBuffer)->getHwBuffer());
             
-            g_context->bindShaders(_directLightingImage.isInitialized() ? GBufferToBufferAndDirectLighting : GBufferToBuffer);   
-            g_context->getPipelineState().setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
-            requireView().bindViewBuffer().bindViewShading().bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer); });
+            recorder.bindShaders(_directLightingImage.isInitialized() ? GBufferToBufferAndDirectLighting : GBufferToBuffer);   
+            recorder.getPipelineState().setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
+            requireView().bindViewBuffer(recorder).bindViewShading(recorder).bindViewGeom(recorder).drawPrimitives(recorder); });
 }
+
+
+
+

@@ -56,14 +56,14 @@ void FrameGraphExecutor::execute(RenderGraph& graph, CommandBuffer& commandBuffe
             ? g_context->beginPassTimestamp(commandBuffer, pass->getName(), pass->getType())
             : -1;
         const auto passStart = graph.mProfilingEnabled ? Clock::now() : Clock::time_point{};
-        const bool canAsyncRecord = pass->getType() == RenderPassType::COMPUTE || pass->getType() == RenderPassType::RAYTRACING;
+        const bool canAsyncRecord = false;
         if (canAsyncRecord && g_context) {
             CommandBuffer& secondaryCmd = g_context->allocateSecondaryCommandBuffer(commandBuffer.getQueueFlag());
             secondaryCmd.beginRecord(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
             auto asyncRecord = std::async(std::launch::async, [&graph, pass, &secondaryCmd]() {
                 auto recorder = g_context->createRecorder(secondaryCmd);
                 ScopedRecordingState scoped(*g_context, &recorder.getRecordingState());
-                pass->execute(graph, secondaryCmd);
+                pass->execute(graph, secondaryCmd, recorder);
                 secondaryCmd.endRecord();
             });
 
@@ -90,7 +90,7 @@ void FrameGraphExecutor::execute(RenderGraph& graph, CommandBuffer& commandBuffe
             if (g_context) {
                 auto recorder = g_context->createRecorder(commandBuffer);
                 ScopedRecordingState scoped(*g_context, &recorder.getRecordingState());
-                pass->execute(graph, commandBuffer);
+                pass->execute(graph, commandBuffer, recorder);
             } else {
                 pass->execute(graph, commandBuffer);
             }

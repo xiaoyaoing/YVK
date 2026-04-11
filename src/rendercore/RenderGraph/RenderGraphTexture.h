@@ -4,6 +4,7 @@
 
 #include <memory>
 
+#include "Common/ResourceCache.h"
 #include "ResourceNode.h"
 #include "Scene/SgImage.h"
 
@@ -23,13 +24,14 @@ class PassNode;
  */
 class RenderGraphTexture : public ResourceNode {
     SgImage* mHwTexture{nullptr};
+    ResourceCache::PooledSgImageEntry* mPooledEntry{nullptr};
 
 public:
-    using Usage = TextureUsage;
+    using Usage = TextureAccess;
 
     struct Descriptor {
         VkExtent2D extent{};
-        Usage      useage;
+        TextureUsage useage;
         VkFormat  format = VK_FORMAT_UNDEFINED;
     };
 

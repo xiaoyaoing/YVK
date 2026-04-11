@@ -4,6 +4,7 @@
 #include "VxgiCommon.h"
 #include "Common/VkCommon.h"
 #include "imgui.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "Core/math.h"
@@ -107,11 +108,12 @@ void VoxelizationPass::render(RenderGraph& rg) {
             builder.declare(desc);
         },
         [this, firstLevel, lastLevel, &rg](auto& context) {
+            auto& recorder = context.recorder;
             auto& commandBuffer = context.commandBuffer;
 
-            g_context->bindImage(1, rg.getBlackBoard().getImageView("opacity")).getPipelineState().setPipelineLayout(*mVoxelizationPipelineLayout);//enableConservativeRasterization(g_context->getDevice().getPhysicalDevice());//.bindImage(2, rg.getBlackBoard().getImageView("radiance"));
+            recorder.bindImage(1, rg.getBlackBoard().getImageView("opacity")).getPipelineState().setPipelineLayout(*mVoxelizationPipelineLayout);//enableConservativeRasterization(g_context->getDevice().getPhysicalDevice());//.bindImage(2, rg.getBlackBoard().getImageView("radiance"));
             auto& view = requireView();
-            view.bindViewBuffer().bindViewGeom(context.commandBuffer);
+            view.bindViewBuffer(recorder).bindViewGeom(recorder);
             for (int i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
 
                 for (auto& clipRegion : mRevoxelizationRegions[i]) {
@@ -119,13 +121,13 @@ void VoxelizationPass::render(RenderGraph& rg) {
                     mVoxelParam              = clipRegion.getVoxelizationParam(i == 0 ? nullptr : &mClipRegions[i - 1]);
                     mVoxelParam.clipmapLevel = i;
                     mVoxelParamBuffers[i]->uploadData(&mVoxelParam, sizeof(VoxelizationParamater));
-                    g_context->bindBuffer(5, *mVoxelParamBuffers[i], 0, sizeof(VoxelizationParamater), 3);
+                    recorder.bindBuffer(5, *mVoxelParamBuffers[i], 0, sizeof(VoxelizationParamater), 3);
 
                     if (i == firstLevel)
-                        VxgiContext::SetVoxelzationViewPortPipelineState(commandBuffer, clipRegion.extent * 1);
-                    g_context->bindBuffer(1, * VxgiContext::GetVoxelProjectionBuffer(i), 0, sizeof(ViewPortMatrix), 3);
+                        VxgiContext::SetVoxelzationViewPortPipelineState(recorder, clipRegion.extent * 1);
+                    recorder.bindBuffer(1, * VxgiContext::GetVoxelProjectionBuffer(i), 0, sizeof(ViewPortMatrix), 3);
 
-                    view.drawPrimitives(commandBuffer, [&](const Primitive& primitive) {
+                    view.drawPrimitives(recorder, [&](const Primitive& primitive) {
                         return clipRegion.getBoundingBox().overlaps(primitive.getDimensions());
                     });
 

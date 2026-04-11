@@ -1,6 +1,8 @@
 #pragma once
 
+#include <memory>
 #include <unordered_map>
+#include <vector>
 
 #include "Core/Shader/Shader.h"
 #include "Core/RenderPass.h"
@@ -92,6 +94,47 @@ T& requestResource(Device& device, const std::string& name, std::unordered_map<s
 
 class ResourceCache {
 public:
+    struct PooledSgImageDesc {
+        VkExtent3D extent{};
+        VkFormat format{VK_FORMAT_UNDEFINED};
+        VkImageUsageFlags imageUsage{0};
+        VmaMemoryUsage memoryUsage{VMA_MEMORY_USAGE_UNKNOWN};
+        VkImageViewType viewType{VK_IMAGE_VIEW_TYPE_MAX_ENUM};
+        VkSampleCountFlagBits sampleCount{VK_SAMPLE_COUNT_1_BIT};
+        uint32_t mipLevels{1};
+        uint32_t arrayLayers{1};
+        VkImageCreateFlags flags{0};
+
+        bool matches(const PooledSgImageDesc& other) const {
+            return extent.width == other.extent.width &&
+                   extent.height == other.extent.height &&
+                   extent.depth == other.extent.depth &&
+                   format == other.format &&
+                   imageUsage == other.imageUsage &&
+                   memoryUsage == other.memoryUsage &&
+                   viewType == other.viewType &&
+                   sampleCount == other.sampleCount &&
+                   mipLevels == other.mipLevels &&
+                   arrayLayers == other.arrayLayers &&
+                   flags == other.flags;
+        }
+    };
+
+    struct PooledSgImageEntry {
+        std::unique_ptr<SgImage> image{};
+        PooledSgImageDesc desc{};
+        std::size_t descHash{0};
+        std::string debugName{};
+        uint32_t activeLeaseCount{0};
+        uint64_t lastUsedFrame{0};
+        uint64_t retireSubmitValue{0};
+        bool pendingRetire{false};
+
+        bool isFree() const {
+            return activeLeaseCount == 0;
+        }
+    };
+
     // std::unordered_map<Rende>
     ~ResourceCache() = default;
 
@@ -111,6 +154,22 @@ public:
                             uint32_t              mip_levels   = 1,
                             uint32_t              array_layers = 1,
                             VkImageCreateFlags    flags        = 0);
+
+    PooledSgImageEntry& acquirePooledSgImage(const std::string&    name,
+                                             const VkExtent3D&     extent,
+                                             VkFormat              format,
+                                             VkImageUsageFlags     image_usage,
+                                             VmaMemoryUsage        memory_usage,
+                                             VkImageViewType       viewType,
+                                             VkSampleCountFlagBits sample_count = VK_SAMPLE_COUNT_1_BIT,
+                                             uint32_t              mip_levels   = 1,
+                                             uint32_t              array_layers = 1,
+                                             VkImageCreateFlags    flags        = 0);
+
+    void releasePooledSgImage(PooledSgImageEntry& entry);
+    void beginPooledSgImageFrame();
+    void retireReleasedPooledSgImages(uint64_t retireSubmitValue);
+    void trimPooledSgImages(uint64_t completedSubmitValue);
 
     RenderPass& requestRenderPass(const std::vector<Attachment>&  attachments,
                                   const std::vector<SubpassInfo>& subpasses);
@@ -174,6 +233,7 @@ public:
 
     void clearSgImages() {
         state.sgImages.clear();
+        pooledSgImages.clear();
     }
 
     ResourceCacheState& getState() {
@@ -202,6 +262,10 @@ private:
     std::mutex pipelineLayoutMutex;
 
     std::mutex sgImageMutex;
+
+    std::vector<std::unique_ptr<PooledSgImageEntry>> pooledSgImages;
+
+    uint64_t pooledSgImageFrameCounter{0};
 
     std::mutex bufferMutex;
 

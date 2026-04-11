@@ -1,6 +1,7 @@
 #include "GrassPass.h"
 
 #include "imgui.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "RenderGraph/RenderGraph.h"
@@ -28,10 +29,11 @@ void GrassPass::render(RenderGraph& rg) {
             builder.declare(RenderGraphPassDescriptor({output,depth}, {.outputAttachments = {output,depth}}));
         },
         [&](RenderPassContext& context) {
-            requireView().bindViewBuffer();
-            g_context->getPipelineState().setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
-            g_context->bindImageSampler(0,perlinNoise->image->getVkImageView(),*perlinNoise->sampler).bindShaders({"meshShader/mgs.mesh", "meshShader/mgs.task", "meshShader/mgs.frag"}).bindPushConstants(*mPushConstant);
-            g_context->flushAndDrawMeshTasks(context.commandBuffer, 1, 1, 1);
+            auto& recorder = context.recorder;
+            requireView().bindViewBuffer(recorder);
+            recorder.getPipelineState().setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
+            recorder.bindImageSampler(0,perlinNoise->image->getVkImageView(),*perlinNoise->sampler).bindShaders({"meshShader/mgs.mesh", "meshShader/mgs.task", "meshShader/mgs.frag"}).bindPushConstants(*mPushConstant);
+            recorder.flushAndDrawMeshTasks(1, 1, 1);
         });
 }
 void GrassPass::updateGui() {

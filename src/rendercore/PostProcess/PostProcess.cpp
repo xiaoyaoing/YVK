@@ -2,6 +2,7 @@
 
 #include "imgui.h"
 #include "Common/ResourceCache.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "RenderGraph/RenderGraph.h"
 
@@ -19,18 +20,19 @@ void PostProcess::render(RenderGraph& rg) {
         [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
             auto inputRt = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
             auto output  = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
-            builder.readTextures({inputRt}, TextureUsage::SAMPLEABLE);
-            builder.writeTexture(output, TextureUsage::COLOR_ATTACHMENT);
+            builder.readTextures({inputRt}, RenderGraphTexture::Usage::SAMPLEABLE);
+            builder.writeTexture(output, RenderGraphTexture::Usage::COLOR_ATTACHMENT);
             RenderGraphPassDescriptor desc{};
             desc.textures = {inputRt, output};
             desc.addSubpass({{}, {output}});
             builder.declare(desc);
         },
         [&](RenderPassContext& context) {
-            g_context->getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthTestEnable = false}).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
-            g_context->bindImageSampler(0, rg.getBlackBoard().getImageView(RENDER_VIEW_PORT_IMAGE_NAME), *mSampler)
+            auto& recorder = context.recorder;
+            recorder.getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthTestEnable = false}).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
+            recorder.bindImageSampler(0, rg.getBlackBoard().getImageView(RENDER_VIEW_PORT_IMAGE_NAME), *mSampler)
                     .bindPushConstants(pcPost)
-                    .flushAndDraw(context.commandBuffer, 3, 1, 0, 0);
+                    .flushAndDraw(3, 1, 0, 0);
         });
 }
 void PostProcess::updateGui() {
@@ -38,3 +40,5 @@ void PostProcess::updateGui() {
     ImGui::SliderFloat("Bloom Exposure", &pcPost.bloom_exposure, 0.0f, 10.0f);
     ImGui::Combo("Tonemapper", reinterpret_cast<int*>(&pcPost.tone_mapper), tonemapperNames.data(), tonemapperNames.size());
 }
+
+

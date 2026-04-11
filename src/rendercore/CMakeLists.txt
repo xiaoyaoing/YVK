@@ -11,8 +11,6 @@ endfunction()
 file(GLOB_RECURSE YVK_RENDERGRAPH_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/RenderGraph/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/RenderGraph/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/RenderContext.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/RenderContext.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/FrameBuffer.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/FrameBuffer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../rhi/Core/RenderPass.h

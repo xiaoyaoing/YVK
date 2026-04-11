@@ -11,6 +11,11 @@
 #include "../Integrators/RestirIntegrator.h"
 #include "../scene/RTSceneBuilder.h"
 
+namespace {
+constexpr bool kEnableRayTracingIntegratorRender = true;
+constexpr bool kEnableRayTracingPresentCopy = true;
+}
+
 void RTRenderer::initialize(Device& device, const RTConfing& config) {
     GlslCompiler::setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_6);
     GlslCompiler::setForceRecompile(false);
@@ -44,6 +49,11 @@ void RTRenderer::onResize(uint32_t width, uint32_t height) {
 }
 
 void RTRenderer::render(RenderGraph& renderGraph, Camera& camera) {
+    if (!rtSceneEntry) {
+        LOGE("RT renderer scene entry is not initialized before render");
+        return;
+    }
+
     VkExtent2D extent = g_context->getViewPortExtent();
     if (integrator && (integrator->getWidth() != extent.width || integrator->getHeight() != extent.height)) {
         integrator->onResize(extent.width, extent.height);
@@ -63,8 +73,13 @@ void RTRenderer::render(RenderGraph& renderGraph, Camera& camera) {
 
     lastFrameSceneUbo = sceneUbo;
     renderGraph.createTexture(RT_IMAGE_NAME, {integrator->getWidth(), integrator->getHeight(), TextureUsage::STORAGE | TextureUsage::TRANSFER_SRC | TextureUsage::SAMPLEABLE | TextureUsage::COLOR_ATTACHMENT, VK_FORMAT_R32G32B32A32_SFLOAT});
-    integrator->render(renderGraph);
-    if (renderGraph.getBlackBoard().contains(RT_IMAGE_NAME)) {
+    if (kEnableRayTracingIntegratorRender) {
+        integrator->render(renderGraph);
+        if (renderGraph.getBlackBoard().contains(RT_IMAGE_NAME)) {
+            renderGraph.setOutput(renderGraph.getBlackBoard().getHandle(RT_IMAGE_NAME));
+        }
+    }
+    if (kEnableRayTracingPresentCopy && renderGraph.getBlackBoard().contains(RT_IMAGE_NAME)) {
         renderGraph.addImageCopyPass(renderGraph.getBlackBoard().getHandle(RT_IMAGE_NAME), renderGraph.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME));
     }
 }
@@ -88,4 +103,3 @@ std::unique_ptr<Integrator> DDGIRTRenderer::createIntegrator(Device& device, con
 std::unique_ptr<Integrator> RestirDIRTRenderer::createIntegrator(Device& device, const RTConfing&) const {
     return std::make_unique<RestirIntegrator>(device);
 }
-

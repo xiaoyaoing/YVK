@@ -9,6 +9,7 @@
 #include "Core/PipelineState.h"
 #include "Core/Texture.h"
 #include "Core/Descriptor/DescriptorSet.h"
+#include "imgui.h"
 //#include "App/Application.h"
 
 class RenderContext;
@@ -29,6 +30,9 @@ namespace ImGui {
 
 class Gui {
 public:
+    static ImTextureID getFontTextureId();
+    static ImTextureID getViewportTextureId();
+
     Gui(Device& device);
     ~Gui();
     bool        inputEvent(const InputEvent& event);

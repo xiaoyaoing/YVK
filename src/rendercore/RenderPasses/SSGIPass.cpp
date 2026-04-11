@@ -4,6 +4,7 @@
 #include "imgui.h"
 #include "Common/ResourceCache.h"
 #include "Common/TextureHelper.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "RenderGraph/RenderGraph.h"
@@ -40,10 +41,10 @@ void SSGIPass::render(RenderGraph& rg) {
             // builder.addSubPass();
         },
         [&](RenderPassContext& context) {
-            auto& commandBuffer = context.commandBuffer;
+            auto& recorder      = context.recorder;
             auto& view          = requireView();
             auto& blackBoard    = rg.getBlackBoard();
-            view.bindViewBuffer();
+            view.bindViewBuffer(recorder);
             auto& sampler = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_FILTER_LINEAR, 1);
 
             mPushConstant.screen_size       = ivec2(g_context->getViewPortExtent().width, g_context->getViewPortExtent().height);
@@ -52,19 +53,19 @@ void SSGIPass::render(RenderGraph& rg) {
             auto&      hizDepth             = rg.getBlackBoard().getImageView("depth_hiz");
             auto&      hizSampler           = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, VK_FILTER_LINEAR, hizDepth.getSubResourceRange().levelCount);
             glm::ivec2 dispatchSize         = glm::ivec2((g_context->getViewPortExtent().width + 7) / 8, (g_context->getViewPortExtent().height + 7) / 8);
-            g_context->bindImageSampler(0, blackBoard.getImageView("diffuse"), sampler)
+            recorder.bindImageSampler(0, blackBoard.getImageView("diffuse"), sampler)
                 .bindImage(0, blackBoard.getImageView("ssgi"))
                 .bindPushConstants(mPushConstant);
             bool useCombinedSampler = false;
             if (useCombinedSampler) {
-                g_context->bindImageSampler(1, blackBoard.getImageView("normal"), sampler)
+                recorder.bindImageSampler(1, blackBoard.getImageView("normal"), sampler)
                     .bindImageSampler(2, blackBoard.getImageView("emission"), sampler)
                     .bindImageSampler(3, blackBoard.getImageView(DEPTH_IMAGE_NAME), sampler)
                     .bindImageSampler(4, blackBoard.getImageView(RENDER_VIEW_PORT_IMAGE_NAME), sampler)
                     .bindImageSampler(5, TextureHelper::GetBlueNoise()->getVkImageView(), sampler)
                     .bindImageSampler(6, hizDepth, hizSampler);
             } else {
-                g_context->bindImage(1, blackBoard.getImageView("normal"))
+                recorder.bindImage(1, blackBoard.getImageView("normal"))
                     .bindImage(2, blackBoard.getImageView("emission"))
                     .bindImage(3, blackBoard.getImageView(DEPTH_IMAGE_NAME))
                     .bindImage(4, blackBoard.getImageView(RENDER_VIEW_PORT_IMAGE_NAME))
@@ -72,7 +73,7 @@ void SSGIPass::render(RenderGraph& rg) {
                     .bindImage(6, hizDepth)
                     .bindSampler(7, sampler);
             }
-            g_context->flushAndDispatch(commandBuffer, dispatchSize.x, dispatchSize.y, 1);
+            recorder.dispatch(dispatchSize.x, dispatchSize.y, 1);
         });
 
     rg.addImageCopyPass(rg.getBlackBoard().getHandle("ssgi"), rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME));

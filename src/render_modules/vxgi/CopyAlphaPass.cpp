@@ -1,6 +1,7 @@
 #include "CopyAlphaPass.h"
 
 #include "ClipmapCleaner.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 
 struct CopyAlphaPassData {
@@ -18,13 +19,14 @@ void CopyAlphaPass::render(RenderGraph& rg) {
             builder.readTextures({opacity, radiance}).writeTexture(radiance);
         },
         [&](RenderPassContext& context) {
-            g_context->getPipelineState().setPipelineLayout(*mPipelineLayout);
-            g_context->bindImageSampler(0, rg.getBlackBoard().getImageView("opacity"), *mSampler).bindImage(0, rg.getBlackBoard().getImageView("radiance"));
+            auto& recorder = context.recorder;
+            recorder.getPipelineState().setPipelineLayout(*mPipelineLayout);
+            recorder.bindImageSampler(0, rg.getBlackBoard().getImageView("opacity"), *mSampler).bindImage(0, rg.getBlackBoard().getImageView("radiance"));
             CopyAlphaPassData data{.uClipmapResolution = VxgiConfig::voxelResolution, .uFaceCount = 6};
             for (int i = 0; i < VxgiConfig::clipMapLevelCount; i++) {
                 data.uClipLevel     = i;
                 uint32_t groupCount = VxgiConfig::voxelResolution / 8;
-                g_context->bindPushConstants(data).flushAndDispatch(context.commandBuffer, groupCount, groupCount, groupCount);
+                recorder.bindPushConstants(data).dispatch(groupCount, groupCount, groupCount);
             }
         });
 

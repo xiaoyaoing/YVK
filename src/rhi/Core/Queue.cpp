@@ -2,7 +2,9 @@
 // Created by 打工人 on 2023/3/6.
 //
 #include "Core/Device/Device.h"
+#include "Common/AftermathCrashTracker.h"
 #include "Queue.h"
+#include "Common/DebugUtils.h"
 #include "Core/CommandBuffer.h"
 
 Queue::Queue(Device* device, int familyIndex, int queueIndex, bool canPresent, const VkQueueFamilyProperties& prop)
@@ -22,7 +24,16 @@ void Queue::submit(const std::vector<VkSubmitInfo>& submit_infos, VkFence fence)
     auto result = vkQueueSubmit(_queue, uint32_t(submit_infos.size()), submit_infos.data(), fence);
     if (result != VK_SUCCESS)
     {
-        LOGI("Failed to submit command buffer to queue.");
+        LOGI("Failed to submit command buffer to queue. VkResult={} ({}) familyIndex={} queueIndex={} submitCount={} fence={}",
+             static_cast<int>(result),
+             DebugUtils::errorString(result),
+             _familyIndex,
+             _queueIndex,
+             submit_infos.size(),
+             reinterpret_cast<const void*>(fence));
+        if (result == VK_ERROR_DEVICE_LOST) {
+            AftermathCrashTracker::get().waitForCrashDump(4000);
+        }
         exit(EXIT_FAILURE);
     }
 }

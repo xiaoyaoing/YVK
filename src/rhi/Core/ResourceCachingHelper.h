@@ -180,9 +180,9 @@ namespace std {
     struct hash<RenderTarget> {
         std::size_t operator()(const RenderTarget& renderTarget) const {
             std::size_t res = 0;
-            for (auto& attachment : renderTarget.getHwTextures()) {
-                hash_combine(res, attachment->getVkImage().getHandle());
-                hash_combine(res, attachment->getVkImageView().getHandle());
+            for (const auto& attachment : renderTarget.getAttachmentResources()) {
+                hash_combine(res, attachment.imageHandle);
+                hash_combine(res, attachment.imageViewHandle);
             }
             hash_combine(res, renderTarget.getExtent());
             return res;

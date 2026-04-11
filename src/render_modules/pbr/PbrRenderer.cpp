@@ -4,6 +4,7 @@
 
 #include "Common/FIleUtils.h"
 #include "Common/ResourceCache.h"
+#include "Core/CommandRecorder.h"
 #include "Core/Shader/GlslCompiler.h"
 #include "Core/View.h"
 #include "RenderPasses/GBufferPass.h"
@@ -101,18 +102,18 @@ void PbrRenderer::render(EditorApplication& editor, RenderGraph& rg) {
         },
         [&](RenderPassContext& context) {
             auto* view = editor.getView();
-            auto& renderContext = editor.getRenderContext();
             auto& device = editor.getDevice();
-            renderContext.getPipelineState()
+            auto& recorder = context.recorder;
+            recorder.getPipelineState()
                 .setDepthStencilState({.depthTestEnable = false})
                 .setRasterizationState({.depthClampEnable = VK_FALSE, .cullMode = VK_CULL_MODE_NONE})
                 .setPipelineLayout(device.getResourceCache().requestPipelineLayout(ShaderPipelineKey{"skybox.vert", "skybox.frag"}));
-            view->bindViewBuffer();
+            view->bindViewBuffer(recorder);
 
-            renderContext.bindPrimitiveGeom(context.commandBuffer, *cube)
+            recorder.bindPrimitiveGeom(*cube)
                 .bindImageSampler(0, environmentCube->getImage().getVkImageView(), environmentCube->getSampler())
                 .bindPushConstants(SkyBoxPushConstant{.exposure = exposure, .gamma = gamma});
-            renderContext.flushAndDrawIndexed(context.commandBuffer, cube->indexCount, 1, 0, 0, 0);
+            recorder.flushAndDrawIndexed(cube->indexCount, 1, 0, 0, 0);
         });
 
     for (auto& pass : mRenderPasses) {

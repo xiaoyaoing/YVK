@@ -4,6 +4,7 @@
 
 #include "Common/Distrib.hpp"
 #include "Common/ResourceCache.h"
+#include "Core/CommandRecorder.h"
 #include "render_modules/raytracing/scene/RTSceneBuilder.h"
 
 #include <numeric>
@@ -89,13 +90,14 @@ void Integrator::initLightAreaDistribution(RenderGraph& _graph) {
             [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
                 auto areaBuffer = graph.importBuffer("area_distribution" + std::to_string(prim_idx), entry_->primAreaBuffers[prim_idx].get());
                 graph.setOutput(areaBuffer);
-                builder.writeBuffer(areaBuffer, BufferUsage::STORAGE);
+                builder.writeBuffer(areaBuffer, RenderGraphBuffer::Usage::STORAGE);
             },
             [this, prim_idx, &graph, tri_count](RenderPassContext& context) {
-                g_context->getPipelineState().setPipelineLayout(*computePrimAreaLayout);
+                auto& recorder = context.recorder;
+                recorder.getPipelineState().setPipelineLayout(*computePrimAreaLayout);
                 PC pc{entry_->primitives[prim_idx].index_offset, entry_->primitives[prim_idx].vertex_offset, entry_->primitives[prim_idx].index_count, 0, entry_->vertexBuffer->getDeviceAddress(), entry_->indexBuffer->getDeviceAddress(), entry_->primitives[prim_idx].world_matrix};
                 LOGI("model matrix {} ", glm::to_string(entry_->primitives[prim_idx].world_matrix));
-                g_context->bindBuffer(0, graph.getBlackBoard().getBuffer("area_distribution" + std::to_string(prim_idx))).bindPushConstants(pc).flushAndDispatch(context.commandBuffer, ceil(float(tri_count) / 16), 1, 1);
+                recorder.bindBuffer(0, graph.getBlackBoard().getBuffer("area_distribution" + std::to_string(prim_idx))).bindPushConstants(pc).dispatch(ceil(float(tri_count) / 16), 1, 1);
             });
     }
 
@@ -126,13 +128,21 @@ Integrator::~Integrator() {
 void Integrator::bindRaytracingResources(CommandBuffer& commandBuffer, Buffer* sceneDescOverride)
 
 {
+    CHECK_RESULT(g_context != nullptr);
+    auto recorder = g_context->createRecorder(commandBuffer);
+    bindRaytracingResources(recorder, sceneDescOverride);
+}
+
+void Integrator::bindRaytracingResources(CommandRecorder& recorder, Buffer* sceneDescOverride)
+{
     Buffer* sceneDescBuffer = sceneDescOverride ? sceneDescOverride : entry_->sceneDescBuffer.get();
-    g_context->bindAcceleration(0, entry_->tlas)
+    recorder.bindAcceleration(0, entry_->tlas)
         .bindBuffer(2, *entry_->sceneUboBuffer, 0, sizeof(SceneUbo))
         .bindBuffer(3, *sceneDescBuffer)
         .bindBuffer(4, *entry_->rtLightBuffer);
     uint32_t arrayElement = 0;
     for (const auto& texture : mScene->getTextures()) {
-        g_context->bindImageSampler(6, texture->getImage().getVkImageView(), texture->getSampler(), 1, arrayElement++);
+        recorder.bindImageSampler(6, texture->getImage().getVkImageView(), texture->getSampler(), 1, arrayElement++);
     }
 }
+

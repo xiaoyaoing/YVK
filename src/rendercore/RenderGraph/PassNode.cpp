@@ -3,6 +3,7 @@
 #include "Core/Device/Device.h"
 #include <Common/ResourceCache.h>
 
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "RenderGraph/RenderGraph.h"
 #include "Core/Images/ImageUtil.h"
@@ -74,6 +75,12 @@ RenderTarget& GraphicsPassNode::RenderPassData::getRenderTarget() {
 VkPipeline pipeline = VK_NULL_HANDLE;
 
 void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
+    CHECK_RESULT(g_context != nullptr);
+    auto recorder = g_context->createRecorder(commandBuffer);
+    execute(renderGraph, commandBuffer, recorder);
+}
+
+void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) {
     renderPassData.devirtualize(renderGraph, *this);
 
     auto& renderTarget = renderPassData.getRenderTarget();
@@ -108,12 +115,11 @@ void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandB
         });
     }
 
-    auto hwTextures = renderTarget.getHwTextures();
-    g_context->getPipelineState().setPipelineType(PIPELINE_TYPE::E_GRAPHICS);
+    recorder.getPipelineState().setPipelineType(PIPELINE_TYPE::E_GRAPHICS);
     g_context->beginRenderPass(commandBuffer, renderTarget, subpassInfos);
 
     RenderPassContext context = {
-        .commandBuffer = commandBuffer, .renderGraph = renderGraph};
+        .commandBuffer = commandBuffer, .recorder = recorder, .renderGraph = renderGraph};
 
     auto passName = getPassName("Render Pass", getName());
     DebugUtils::CmdBeginLabel(context.commandBuffer.getHandle(), passName, {1, 0, 0, 1});
@@ -121,7 +127,7 @@ void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandB
     DebugUtils::CmdEndLabel(context.commandBuffer.getHandle());
 
     g_context->endRenderPass(commandBuffer, renderTarget);
-    g_context->clearPassResources();
+    g_context->clearPassResources(recorder.getRecordingState());
 }
 
 void GraphicsPassNode::declareRenderTarget(const std::string& name, const RenderGraphPassDescriptor& descriptor) {
@@ -159,7 +165,6 @@ void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& co
         RenderPassType srcState{UNDEFINED};
 
         if (std::get<0>(state) == nullptr) {
-            //srcState = getType();
             srcUsage = resource->getDefaultUsage(resourceIt.second);
         } else {
             srcState = std::get<0>(state)->getType();
@@ -200,6 +205,12 @@ void PassNode::addResourceUsage(RenderGraphHandle handle, uint16_t usage) {
 }
 
 void ImageCopyPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
+    CHECK_RESULT(g_context != nullptr);
+    auto recorder = g_context->createRecorder(commandBuffer);
+    execute(renderGraph, commandBuffer, recorder);
+}
+
+void ImageCopyPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder&) {
 
     auto& srcVkImage = renderGraph.getTexture(src)->getHwTexture()->getVkImage();
     auto& dstVkImage = renderGraph.getTexture(dst)->getHwTexture()->getVkImage();
@@ -237,38 +248,50 @@ RenderPassType ImageCopyPassNode::getType() const {
 }
 
 void ComputePassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
-    g_context->getPipelineState().setPipelineType(PIPELINE_TYPE::E_COMPUTE);
-    if (mPass->getData().pipelineLayout)
-        g_context->getPipelineState().setPipelineLayout(*mPass->getData().pipelineLayout);
+    CHECK_RESULT(g_context != nullptr);
+    auto recorder = g_context->createRecorder(commandBuffer);
+    execute(renderGraph, commandBuffer, recorder);
+}
 
-    RenderPassContext context{.commandBuffer = commandBuffer, .renderGraph = renderGraph};
+void ComputePassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) {
+    recorder.getPipelineState().setPipelineType(PIPELINE_TYPE::E_COMPUTE);
+    if (mPass->getData().pipelineLayout)
+        recorder.getPipelineState().setPipelineLayout(*mPass->getData().pipelineLayout);
+
+    RenderPassContext context{.commandBuffer = commandBuffer, .recorder = recorder, .renderGraph = renderGraph};
 
     auto passName = getPassName("Compute Pass", getName());
     DebugUtils::CmdBeginLabel(commandBuffer.getHandle(), passName, {1, 0, 0, 1});
     mPass->execute(context);
     DebugUtils::CmdEndLabel(context.commandBuffer.getHandle());
 
-    g_context->clearPassResources();
+    g_context->clearPassResources(recorder.getRecordingState());
 }
 
 void RayTracingPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
+    CHECK_RESULT(g_context != nullptr);
+    auto recorder = g_context->createRecorder(commandBuffer);
+    execute(renderGraph, commandBuffer, recorder);
+}
+
+void RayTracingPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) {
     auto& settings = mPass->getData();
-    g_context->getPipelineState().setPipelineType(PIPELINE_TYPE::E_RAY_TRACING).setrTPipelineSettings(settings.rTPipelineSettings);
+    recorder.getPipelineState().setPipelineType(PIPELINE_TYPE::E_RAY_TRACING).setrTPipelineSettings(settings.rTPipelineSettings);
     if (settings.pipelineLayout)
-        g_context->getPipelineState().setPipelineLayout(*settings.pipelineLayout);
+        recorder.getPipelineState().setPipelineLayout(*settings.pipelineLayout);
     else {
         CHECK_RESULT(settings.shaderPaths.size() > 0);
-        g_context->bindShaders(settings.shaderPaths);
+        recorder.bindShaders(settings.shaderPaths);
     }
-    g_context->bindAcceleration(0, *settings.accel);
-    RenderPassContext context{.commandBuffer = commandBuffer, .renderGraph = renderGraph};
+    recorder.bindAcceleration(0, *settings.accel);
+    RenderPassContext context{.commandBuffer = commandBuffer, .recorder = recorder, .renderGraph = renderGraph};
 
     auto passName = getPassName("RayTracing Pass", getName());
     DebugUtils::CmdBeginLabel(context.commandBuffer.getHandle(), passName, {1, 0, 0, 1});
     mPass->execute(context);
     DebugUtils::CmdEndLabel(context.commandBuffer.getHandle());
 
-    g_context->clearPassResources();
+    g_context->clearPassResources(recorder.getRecordingState());
     // g_context->getPipelineState().setPipelineType(PIPELINE_TYPE::E_RAY_TRACING).setPipelineLayout(*layout).setrTPipelineSettings({.maxDepth = 5,.dims = {width,height,1}});
     // renderContext->getPipelineState().setPipelineType(PIPELINE_TYPE::E_RAY_TRACING).setPipelineLayout(*layout).setrTPipelineSettings({.maxDepth = 5,.dims = {width,height,1}});
 }

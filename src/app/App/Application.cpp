@@ -1,5 +1,5 @@
-﻿//
-// Created by 鎵撳伐浜?on 2023/3/19.
+//
+// Created by 打工�?on 2023/3/19.
 //
 
 #include "Application.h"
@@ -8,6 +8,7 @@
 
 #include <Core/Device/Instance.h>
 #include "Common/VkCommon.h"
+#include "Common/AftermathCrashTracker.h"
 #include "Common/Config.h"
 #include "Common/TextureHelper.h"
 #include "Gui/Gui.h"
@@ -134,6 +135,7 @@ Application::~Application() {
     camera.reset();
     renderContext.reset();
     gui.reset();
+    AftermathCrashTracker::get().shutdown();
     _instance.reset();
     window.reset();
     device.reset();
@@ -214,8 +216,13 @@ void Application::initVk() {
     VkPhysicalDeviceProperties deviceProperties;
     vkGetPhysicalDeviceProperties(physical_devices[0], &deviceProperties);
     LOGI("Device Name: {}", deviceProperties.deviceName)
-    
-    
+
+    if (deviceProperties.vendorID == 0x10DE) {
+        AftermathCrashTracker::get().initialize(mAppName);
+        addDeviceExtension(VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME);
+        addDeviceExtension(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME);
+    }
+
     device = std::make_unique<Device>(physical_devices[0], surface, _instance->getHandle(), deviceExtensions);
 
     createRenderContext();
@@ -307,7 +314,7 @@ void Application::update() {
     graph.importTexture(RENDER_VIEW_PORT_IMAGE_NAME, &renderContext->getCurHwtexture());
     
     if (scene && scene->getLoadCompleteInfo().GetSceneLoaded()) {
-        if(sceneFirstLoad){
+        if (sceneFirstLoad) {
             onSceneLoaded();
         }
         updateScene();
@@ -534,14 +541,14 @@ void Application::updateGUI() {
     mViewportHovered = false;
     mViewportFocused = false;
     ImGui::SetNextWindowSize(ImVec2(1920.0f, 1080.0f), ImGuiCond_FirstUseEver);
-    auto& texture = g_context->getCurHwtexture();
     if (ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         mViewportHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
         mViewportFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
         ImVec2 viewportSize = ImGui::GetContentRegionAvail();
         viewportSize.x = std::max(viewportSize.x, 1.0f);
         viewportSize.y = std::max(viewportSize.y, 1.0f);
-        ImGui::Image(&texture.getVkImageView(), viewportSize, ImVec2(0, 0), ImVec2(1, 1));
+        resizeRenderTarget(static_cast<uint32_t>(viewportSize.x), static_cast<uint32_t>(viewportSize.y));
+        ImGui::Image(Gui::getViewportTextureId(), viewportSize, ImVec2(0, 0), ImVec2(1, 1));
     }
     ImGui::End();
 
@@ -590,10 +597,10 @@ void Application::handleSaveImage(RenderGraph& graph) {
                 else {
                      image = graph.getBlackBoard().getHandle(getHdrImageToSave());
                 }
-                builder.readTexture(image, TextureUsage::TRANSFER_SRC);
+                builder.readTexture(image, RenderGraphTexture::Usage::TRANSFER_SRC);
 
                 //Not really write to image. Avoid pass cut
-                builder.writeTexture(image, TextureUsage::TRANSFER_SRC);
+                builder.writeTexture(image, RenderGraphTexture::Usage::TRANSFER_SRC);
             },
             [&](RenderPassContext& context) {
                 auto& swapchainImage = graph.getBlackBoard().getHwImage(imageSave.savePng ? getLdrImageToSave() : getHdrImageToSave());
@@ -828,12 +835,26 @@ void Application::inputEvent(const InputEvent& inputEvent) {
 void Application::onResize(uint32_t width, uint32_t height) {
     this->mWidth  = width;
     this->mHeight = height;
+}
+
+void Application::resizeRenderTarget(uint32_t width, uint32_t height) {
+    if (!renderContext || width == 0 || height == 0) {
+        return;
+    }
+
+    if (!renderContext->resizeViewport({width, height})) {
+        return;
+    }
+
     if (camera) {
         camera->resize(static_cast<float>(width), static_cast<float>(height));
     }
+    if (scene && scene->getLoadCompleteInfo().GetSceneLoaded() && !sceneFirstLoad) {
+        onRenderTargetResize(width, height);
+    }
 }
-
 void Application::loadScene(const std::string& path) {
+    sceneFirstLoad = true;
     scene = SceneLoaderInterface::LoadSceneFromFile(*device, path, sceneLoadingConfig);
 }
 
@@ -850,10 +871,13 @@ void Application::onSceneLoaded() {
 }
 
 void Application::initView() {
-    view = std::make_unique<View>(*device);
+    if (!view) {
+        view = std::make_unique<View>(*device);
+    }
     if (scene->getCameras().empty()) {
         camera = std::make_shared<Camera>();
-        camera->setPerspective(60.0f, (float)mWidth / (float)mHeight, 0.1f, 256.0f);
+        auto extent = renderContext->getViewPortExtent();
+        camera->setPerspective(60.0f, (float)extent.width / (float)extent.height, 0.1f, 256.0f);
     }
     view->setScene(scene.get());
     view->setCamera(camera.get());
@@ -885,5 +909,13 @@ void Application::onViewUpdated() {
 }
 void Application::preparePerViewData() {
 }
+
+
+
+
+
+
+
+
 
 

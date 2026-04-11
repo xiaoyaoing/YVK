@@ -1,7 +1,8 @@
-﻿#include "ShadowMapPass.h"
+#include "ShadowMapPass.h"
 
 #include "Common/ResourceCache.h"
 #include "Common/VkCommon.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "Core/math.h"
@@ -105,11 +106,12 @@ void ShadowMapPass::render(RenderGraph& rg) {
                     auto desc = RenderGraphPassDescriptor({depth}, {.outputAttachments = {depth}});
                     desc.setFinalLayout(depth,VulkanLayout::DEPTH_SAMPLER);
                 builder.declare(desc);
-                builder.writeTexture(depth, TextureUsage::DEPTH_ATTACHMENT);
+                builder.writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
                 },
                 
                 [light = &lights[i], name = shadowName, i, lastDirectionalLight, this, &rg, sceneBBox, &view](RenderPassContext& context) {
-                    g_context->getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
+                    auto& recorder = context.recorder;
+                    recorder.getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
                     auto desc = getLightMVP(sceneBBox, light->lightProperties.direction);
                     // Keep light.position coherent with the fitted shadow camera origin.
                     glm::vec3 lightDirection = glm::length(light->lightProperties.direction) > 1e-4f
@@ -117,13 +119,13 @@ void ShadowMapPass::render(RenderGraph& rg) {
                                                    : glm::vec3(0.0f, -1.0f, 0.0f);
                     light->lightProperties.position = sceneBBox.center() - lightDirection * (glm::length(sceneBBox.extent()) + 1.0f);
                     auto mvp = desc.proj * desc.view;
-                    g_context->bindPushConstants(mvp);
+                    recorder.bindPushConstants(mvp);
                     light->lightProperties.shadow_index = view.bindTexture(rg.getBlackBoard().getImageView(name), mSampler);
                     light->lightProperties.shadow_matrix = mvp;
                     light->lightProperties.shadow_desc = desc;
                     context.commandBuffer.setViewport(0,{vkCommon::initializers::viewport(float(4096), float(4096), 0.0f, 1.0f, false)});
                     context.commandBuffer.setScissor(0,{vkCommon::initializers::rect2D(4096, 4096, 0, 0)});
-                    view.bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer);
+                    view.bindViewGeom(recorder).drawPrimitives(recorder);
 
                     // rg.getBlackBoard().getImage(name).transitionLayout(context.commandBuffer, VulkanLayout::DEPTH_SAMPLER);
                     view.setLightDirty(true);
@@ -139,3 +141,4 @@ void ShadowMapPass::init() {
     PassBase::init();
     mPipelineLayout = std::make_unique<PipelineLayout>(g_context->getDevice().getResourceCache().requestPipelineLayout({"shadows/shadowMap.vert", "shadows/shadowMap.frag"}));
 }
+

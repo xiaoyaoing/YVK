@@ -116,20 +116,23 @@ public:
     // Resource Functions Begin
 
     RenderContext(Device& device, VkSurfaceKHR surface, Window& window);
+    ~RenderContext();
 
-    RenderContext& bindBuffer(uint32_t binding, const Buffer& buffer, VkDeviceSize offset = 0, VkDeviceSize range = 0, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindAcceleration(uint32_t binding, const Accel& acceleration, uint32_t setId = -1, uint32_t array_element = 0) {
-        if (setId == -1) {
-            setId = static_cast<uint32_t>(DescriptorSetPoints::ACCELERATION);
-        }
-        auto& state = currentRecordingState();
-        state.resourceSets[setId].bindAccel(acceleration, binding, array_element);
-        state.resourceSetsDirty = true;
-        return *this;
-    }
-    RenderContext& bindImageSampler(uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindImage(uint32_t binding, const ImageView& view, uint32_t setId = -1, uint32_t array_element = 0);
-    RenderContext& bindSampler(uint32_t binding, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
+    RenderContext& bindBuffer(RecordingState& state, uint32_t binding, const Buffer& buffer, VkDeviceSize offset = 0, VkDeviceSize range = 0, uint32_t setId = -1, uint32_t array_element = 0);
+    RenderContext& bindAcceleration(RecordingState& state, uint32_t binding, const Accel& acceleration, uint32_t setId = -1, uint32_t array_element = 0);
+    RenderContext& bindImageSampler(RecordingState& state, uint32_t binding, const ImageView& view, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
+    RenderContext& bindImage(RecordingState& state, uint32_t binding, const ImageView& view, uint32_t setId = -1, uint32_t array_element = 0);
+    RenderContext& bindSampler(RecordingState& state, uint32_t binding, const Sampler& sampler, uint32_t setId = -1, uint32_t array_element = 0);
+    RenderContext& bindPushConstants(RecordingState& state, const std::vector<uint8_t>& pushConstants);
+    RenderContext& bindShaders(RecordingState& state, const ShaderPipelineKey& shaderKeys);
+    void           flushDescriptorState(RecordingState& state, CommandBuffer& commandBuffer, VkPipelineBindPoint pipeline_bind_point);
+    void           flushPipelineState(RecordingState& state, CommandBuffer& commandBuffer);
+    void           flushPushConstantStage(RecordingState& state, CommandBuffer& commandBuffer);
+    void           flush(RecordingState& state, CommandBuffer& commandBuffer);
+    void           traceRay(RecordingState& state, CommandBuffer& commandBuffer, VkExtent3D dims);
+    void           flushAndDispatch(RecordingState& state, CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
+    void           clearPassResources(RecordingState& state);
+
     // RenderContext& bindMaterial(const Material& material);
     RenderContext& bindView(const View& view);
     RenderContext& bindPrimitiveGeom(CommandBuffer& commandBuffer, const Primitive& primitive);
@@ -137,23 +140,10 @@ public:
     RenderContext& bindPrimitiveShading(CommandBuffer& commandBuffer, const Primitive& primitive);
     template<typename T>
     RenderContext& bindLight(const std::vector<SgLight>& lights, uint32_t setId, uint32_t binding);
-    template<typename T>
-    RenderContext& bindPushConstants(const T& pushConstants) {
-        return bindPushConstants(toBytes(pushConstants));
-    }
-    template<>
-    RenderContext& bindPushConstants<std::vector<uint8_t>>(const std::vector<uint8_t>& pushConstants);
-    
-    RenderContext & bindShaders(const ShaderPipelineKey& shaderKeys);
-    void flushPipelineState(CommandBuffer& commandBuffer);
-
-    void flushPushConstantStage(CommandBuffer& commandBuffer);
-
-    void clearPassResources();
-
     const std::unordered_map<uint32_t, ResourceSet>& getResourceSets() const;
 
     VkPipelineBindPoint getPipelineBindPoint() const;
+    VkPipelineBindPoint getPipelineBindPoint(const RecordingState& state) const;
 
     VkExtent2D getViewPortExtent() const;
     VkExtent3D getViewPortExtent3D() const;
@@ -182,15 +172,10 @@ public:
     SgImage& getCurHwtexture();
     SgImage& getSwapChainImage();
 
-    void flushDescriptorState(CommandBuffer& commandBuffer, VkPipelineBindPoint pipeline_bind_point);
-
     void flushAndDrawIndexed(CommandBuffer& commandBuffer, uint32_t indexCount, uint32_t instanceCount = 1, uint32_t firstIndex = 0, uint32_t vertexOffset = 0, uint32_t firstInstance = 0);
 
     void flushAndDraw(CommandBuffer& commandBuffer, uint32_t vertexCount, uint32_t instanceCount = 1, uint32_t firstVertex = 0, uint32_t firstInstance = 0);
 
-    void traceRay(CommandBuffer& commandBuffer, VkExtent3D dims);
-
-    void flushAndDispatch(CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
     void flushAndDispatchMesh(CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
     void flushAndDrawMeshTasks(CommandBuffer& commandBuffer,uint groupCountX, uint groupCountY, uint groupCountZ);
     void beginRenderPass(CommandBuffer& commandBuffer, RenderTarget& renderTarget, const std::vector<SubpassInfo>& subpassInfos);
@@ -223,6 +208,7 @@ public:
     void handleSurfaceChanges();
 
     void recrateSwapChain(VkExtent2D extent);
+    bool resizeViewport(VkExtent2D extent);
 
     void copyBuffer(const Buffer& src, Buffer& dst);
     void setFlipViewport(bool flip);
@@ -258,13 +244,15 @@ private:
         VkSemaphore renderFinishedSem;
         VkSemaphore computeFinishedSem;
         VkSemaphore graphicFinishedSem;
+        VkSemaphore graphicsTimelineSem;
     } semaphores;
+
+    uint64_t nextGraphicsSubmitValue{1};
+    uint64_t completedGraphicsSubmitValue{0};
 
     std::vector<std::unique_ptr<FrameResource>> frameResources{};
 
     std::vector<SgImage> hwTextures;
-
-    RecordingState defaultRecordingState{};
     uint32_t             maxPushConstantSize;
     bool                 flipViewport = true;
     bool                 timestampProfilingSupported{false};

@@ -42,54 +42,65 @@ enum class TextureUsage : uint16_t
     //!< Texture can be used as a depth attachment
     STENCIL_ATTACHMENT = 0x4,
     //!< Texture can be used as a stencil attachment
-    UPLOADABLE = 0x8,
-    //!< Data can be uploaded into this texture (default)
-    SAMPLEABLE = 0x10,
+    SAMPLEABLE = 0x8,
     //!< Texture can be sampled (default)
-    SUBPASS_INPUT = 0x20,
-    
-    READ_ONLY = 0x40,
-    
-    DEPTH_READ_ONLY = 0x80,
-
-    TRANSFER_SRC= 0x100,
-    
-    TRANSFER_DST= 0x200,
-
-    STORAGE  = 0x400,
-
-    PRESENT = 0x800,
+    SUBPASS_INPUT = 0x10,
+    TRANSFER_SRC= 0x20,
+    TRANSFER_DST= 0x40,
+    STORAGE  = 0x80,
     
     //!< Texture can be used as a subpass input
-    DEFAULT = UPLOADABLE | SAMPLEABLE //!< Default texture usage
+    DEFAULT = SAMPLEABLE
 };
 
 enum class BufferUsage : uint16_t
 {
     NONE = 0x0,
-    UPLOADABLE = 0x1,
-    //!< Data can be uploaded into this buffer (default)
-    INDEX = 0x2,
+    INDEX = 0x1,
     //!< Buffer can be used as an index buffer
-    VERTEX = 0x4,
+    VERTEX = 0x2,
     //!< Buffer can be used as a vertex buffer
-    READ = 0x8,
-    //!< Buffer can be used as a constant buffer
-    INDIRECT = 0x10,
+    UNIFORM = 0x4,
+    //!< Buffer can be used as a uniform buffer
+    INDIRECT = 0x8,
     //!< Buffer can be used as an indirect buffer
-    STORAGE = 0x20,
+    STORAGE = 0x10,
     //!< Buffer can be used as a storage buffer
-    TRANSFER_SRC = 0x40,
+    TRANSFER_SRC = 0x20,
     //!< Buffer can be used as a transfer source
-    TRANSFER_DST = 0x80,
+    TRANSFER_DST = 0x40,
     //!< Buffer can be used as a transfer destination
-    UNIFORM_TEXEL = 0x100,
+    UNIFORM_TEXEL = 0x80,
     //!< Buffer can be used as a uniform texel buffer
-    STORAGE_TEXEL = 0x200,
+    STORAGE_TEXEL = 0x100,
     //!< Buffer can be used as a storage texel buffer
-    RAY_TRACING = 0x400,
+    RAY_TRACING = 0x200,
     //!< Buffer can be used as a ray tracing buffer
-    DEFAULT = UPLOADABLE //!< Default buffer usage
+    DEFAULT = NONE
+};
+
+enum class TextureAccess : uint16_t
+{
+    NONE              = 0x0,
+    READ_ONLY         = 0x1,
+    SAMPLEABLE        = READ_ONLY,
+    DEPTH_READ_ONLY   = 0x2,
+    COLOR_ATTACHMENT  = 0x4,
+    DEPTH_ATTACHMENT  = 0x8,
+    TRANSFER_SRC      = 0x10,
+    TRANSFER_DST      = 0x20,
+    STORAGE           = 0x40,
+};
+
+enum class BufferAccess : uint16_t
+{
+    NONE         = 0x0,
+    READ         = 0x1,
+    STORAGE      = 0x2,
+    TRANSFER_SRC = 0x4,
+    TRANSFER_DST = 0x8,
+    INDIRECT     = 0x10,
+    RAY_TRACING  = 0x20,
 };
 
 
@@ -142,6 +153,48 @@ inline BufferUsage operator &(BufferUsage lhs, BufferUsage rhs)
 inline bool any(BufferUsage usage)
 {
     return static_cast<uint16_t>(usage) != 0;
+}
+
+inline TextureAccess operator |(TextureAccess lhs, TextureAccess rhs)
+{
+    return static_cast<TextureAccess>(static_cast<uint16_t>(lhs) | static_cast<uint16_t>(rhs));
+}
+
+inline TextureAccess operator &(TextureAccess lhs, TextureAccess rhs)
+{
+    return static_cast<TextureAccess>(static_cast<uint16_t>(lhs) & static_cast<uint16_t>(rhs));
+}
+
+inline TextureAccess& operator |=(TextureAccess& lhs, TextureAccess rhs)
+{
+    lhs = lhs | rhs;
+    return lhs;
+}
+
+inline bool any(TextureAccess access)
+{
+    return static_cast<uint16_t>(access) != 0;
+}
+
+inline BufferAccess operator |(BufferAccess lhs, BufferAccess rhs)
+{
+    return static_cast<BufferAccess>(static_cast<uint16_t>(lhs) | static_cast<uint16_t>(rhs));
+}
+
+inline BufferAccess operator &(BufferAccess lhs, BufferAccess rhs)
+{
+    return static_cast<BufferAccess>(static_cast<uint16_t>(lhs) & static_cast<uint16_t>(rhs));
+}
+
+inline BufferAccess& operator |=(BufferAccess& lhs, BufferAccess rhs)
+{
+    lhs = lhs | rhs;
+    return lhs;
+}
+
+inline bool any(BufferAccess access)
+{
+    return static_cast<uint16_t>(access) != 0;
 }
 
 

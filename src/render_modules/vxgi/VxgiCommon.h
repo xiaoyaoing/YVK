@@ -8,6 +8,7 @@
 #define CLIP_MAP_LEVEL_COUNT 6
 
 class CommandBuffer;
+class CommandRecorder;
 class Buffer;
 class Scene;
 
@@ -147,7 +148,7 @@ public:
     static VxgiConfig& getConfig();
     static void Gui();
     static  Buffer * GetVoxelProjectionBuffer(int clipmapLevel);
-    static void SetVoxelzationViewPortPipelineState(CommandBuffer & commandBuffer, glm::uvec3 viewportSize);
+    static void SetVoxelzationViewPortPipelineState(CommandRecorder& recorder, glm::uvec3 viewportSize);
     static void OnFrameBegin();
 };
 

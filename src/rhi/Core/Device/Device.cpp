@@ -1,6 +1,7 @@
 #include "GLFW/glfw3.h"
 #include "Device.h"
 #include "Common/DebugUtils.h"
+#include "Common/AftermathCrashTracker.h"
 #include "Core/Queue.h"
 #include "Core/CommandPool.h"
 
@@ -87,8 +88,26 @@ Device::Device(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, VkInstance
         }
     }
 
-    enabled_extensions.push_back("VK_KHR_get_memory_requirements2");
-    enabled_extensions.push_back("VK_KHR_dedicated_allocation");
+    auto appendExtensionIfMissing = [this](const char* extensionName) {
+        const auto it = std::find_if(enabled_extensions.begin(), enabled_extensions.end(), [extensionName](const char* extension) {
+            return strcmp(extensionName, extension) == 0;
+        });
+        if (it == enabled_extensions.end()) {
+            enabled_extensions.push_back(extensionName);
+        }
+    };
+
+    appendExtensionIfMissing("VK_KHR_get_memory_requirements2");
+    appendExtensionIfMissing("VK_KHR_dedicated_allocation");
+
+    if (AftermathCrashTracker::get().isEnabled()) {
+        if (isExtensionSupported(VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME)) {
+            appendExtensionIfMissing(VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME);
+        }
+        if (isExtensionSupported(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME)) {
+            appendExtensionIfMissing(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME);
+        }
+    }
 
     VkDeviceCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -117,6 +136,7 @@ Device::Device(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, VkInstance
     features12.runtimeDescriptorArray           = VK_TRUE;
     features12.bufferDeviceAddress              = VK_TRUE;
     features12.descriptorIndexing               = VK_TRUE;
+    features12.timelineSemaphore                = VK_TRUE;
 
     VkPhysicalDeviceSynchronization2FeaturesKHR syncronization2_features = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR};
@@ -179,7 +199,19 @@ Device::Device(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, VkInstance
         device_features2.features.fragmentStoresAndAtomics = VK_TRUE;
     }
 
-    createInfo.pNext = &device_features2;
+    VkDeviceDiagnosticsConfigCreateInfoNV diagnosticsConfigInfo{VK_STRUCTURE_TYPE_DEVICE_DIAGNOSTICS_CONFIG_CREATE_INFO_NV};
+    if (AftermathCrashTracker::get().isEnabled() && enableExtension(VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME)) {
+        diagnosticsConfigInfo.flags = VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_RESOURCE_TRACKING_BIT_NV |
+                                     VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_ERROR_REPORTING_BIT_NV |
+                                     VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_DEBUG_INFO_BIT_NV;
+        if (enableExtension(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME)) {
+            diagnosticsConfigInfo.flags |= VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_AUTOMATIC_CHECKPOINTS_BIT_NV;
+        }
+        diagnosticsConfigInfo.pNext = &device_features2;
+        createInfo.pNext = &diagnosticsConfigInfo;
+    } else {
+        createInfo.pNext = &device_features2;
+    }
 
     VK_CHECK_RESULT(vkCreateDevice(_physicalDevice, &createInfo, nullptr, &_device));
 

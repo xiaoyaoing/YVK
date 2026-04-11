@@ -2,6 +2,7 @@
 
 #include "imgui.h"
 #include "Common/ResourceCache.h"
+#include "Core/CommandRecorder.h"
 #include "Core/View.h"
 #include "Scene/Compoments/Camera.h"
 #include "Scene/SceneLoader/SceneLoaderInterface.h"
@@ -95,16 +96,16 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                 settings.accel                   = &entry_->tlas;
                 settings.shaderPaths             = PrimaryRayGen;
                 settings.rTPipelineSettings.dims = {width, height, 1};
-                builder.writeTexture(RT_IMAGE_NAME, TextureUsage::STORAGE);
+                builder.writeTexture(RT_IMAGE_NAME, RenderGraphTexture::Usage::STORAGE);
 
                 settings.rTPipelineSettings.maxDepth = 2;
             },
             [&](RenderPassContext& context) {
-                auto& commandBuffer = context.commandBuffer;
-                bindRaytracingResources(commandBuffer);
-                g_context->bindImage(0, renderGraph.getBlackBoard().getImageView(RT_IMAGE_NAME));
-                g_context->bindPushConstants(pc_ray);
-                g_context->traceRay(commandBuffer, VkExtent3D{width, height, 1});
+                auto& recorder = context.recorder;
+                bindRaytracingResources(recorder);
+                recorder.bindImage(0, renderGraph.getBlackBoard().getImageView(RT_IMAGE_NAME));
+                recorder.bindPushConstants(pc_ray);
+                recorder.traceRay(VkExtent3D{width, height, 1});
             });
     } else {
         auto gbufferBuffer = renderGraph.importBuffer("gbufferBuffer", buffers->gbufferBuffer.get());
@@ -125,22 +126,22 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
 
             auto probeRayBuffer = renderGraph.importBuffer(kProbeDataBufferName, buffers->probeRayData.get());
             auto probeOffsets   = renderGraph.importBuffer(kprobeOffsetBufferName, buffers->probeOffsets.get());
-            builder.writeBuffer(probeRayBuffer, BufferUsage::STORAGE);
-            builder.readBuffer(probeOffsets, BufferUsage::READ);
+            builder.writeBuffer(probeRayBuffer, RenderGraphBuffer::Usage::STORAGE);
+            builder.readBuffer(probeOffsets, RenderGraphBuffer::Usage::READ);
             builder.readTexture(radiance, RenderGraphTexture::Usage::SAMPLEABLE).readTexture(depth_ddgi_map, RenderGraphTexture::Usage::SAMPLEABLE);
         },
         [&](RenderPassContext& context) {
-            auto& commandBuffer = context.commandBuffer;
-            bindRaytracingResources(commandBuffer);
+            auto& recorder = context.recorder;
+            bindRaytracingResources(recorder);
             auto& sampler = device.getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1);
-            g_context->bindImageSampler(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"), sampler)
+            recorder.bindImageSampler(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"), sampler)
                 .bindImageSampler(1, renderGraph.getBlackBoard().getImageView("ddgi_depth_map"), sampler);
-            g_context->bindBuffer(0, *buffers->uboBuffer)
+            recorder.bindBuffer(0, *buffers->uboBuffer)
                 .bindBuffer(6, *buffers->probeRayData)
                 .bindBuffer(7, *buffers->probeOffsets);
             uint probeCount = ubo.probe_counts.x * ubo.probe_counts.y * ubo.probe_counts.z;
-            g_context->bindPushConstants(pc_ray)
-                .traceRay(commandBuffer, VkExtent3D{probeCount, uint(ubo.rays_per_probe), 1});
+            recorder.bindPushConstants(pc_ray);
+            recorder.traceRay(VkExtent3D{probeCount, uint(ubo.rays_per_probe), 1});
         });
 
     renderGraph.addComputePass(
@@ -150,12 +151,13 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
             builder.readBuffer(renderGraph.getBlackBoard().getHandle(kProbeDataBufferName), RenderGraphBuffer::Usage::READ);
         },
         [&](RenderPassContext& context) {
-            g_context->bindImage(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"))
+            auto& recorder = context.recorder;
+            recorder.bindImage(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"))
                 .bindBuffer(6, renderGraph.getBlackBoard().getBuffer(kProbeDataBufferName))
                 .bindBuffer(0, *buffers->uboBuffer);
-            g_context->bindShaders({kRadianceUpdate})
+            recorder.bindShaders({kRadianceUpdate})
                 .bindPushConstants(pc_ray)
-                .flushAndDispatch(context.commandBuffer, ubo.probe_counts.x * ubo.probe_counts.y, ubo.probe_counts.z, 1);
+                .dispatch(ubo.probe_counts.x * ubo.probe_counts.y, ubo.probe_counts.z, 1);
         });
 
     renderGraph.addComputePass(
@@ -165,12 +167,13 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
             builder.readBuffer(renderGraph.getBlackBoard().getHandle(kProbeDataBufferName), RenderGraphBuffer::Usage::READ);
         },
         [&](RenderPassContext& context) {
-            g_context->bindImage(0, renderGraph.getBlackBoard().getImageView("ddgi_depth_map"))
+            auto& recorder = context.recorder;
+            recorder.bindImage(0, renderGraph.getBlackBoard().getImageView("ddgi_depth_map"))
                 .bindBuffer(6, renderGraph.getBlackBoard().getBuffer(kProbeDataBufferName))
                 .bindBuffer(0, *buffers->uboBuffer);
-            g_context->bindShaders({kDepthUpdate})
+            recorder.bindShaders({kDepthUpdate})
                 .bindPushConstants(pc_ray)
-                .flushAndDispatch(context.commandBuffer, (ubo.probe_counts.x * ubo.probe_counts.y * ubo.probe_counts.z + 31) / 32, 1, 1);
+                .dispatch((ubo.probe_counts.x * ubo.probe_counts.y * ubo.probe_counts.z + 31) / 32, 1, 1);
         });
 
     if (showIndirect)
@@ -182,26 +185,28 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                 builder.writeTexture(RT_IMAGE_NAME, RenderGraphTexture::Usage::STORAGE);
             },
             [&](RenderPassContext& context) {
+                auto& recorder = context.recorder;
                 auto& sampler = device.getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1);
-                bindRaytracingResources(context.commandBuffer);
+                bindRaytracingResources(recorder);
 
-                g_context->bindImageSampler(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"), sampler)
+                recorder.bindImageSampler(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"), sampler)
                     .bindImageSampler(1, renderGraph.getBlackBoard().getImageView("ddgi_depth_map"), sampler)
                     .bindBuffer(3, *entry_->sceneDescBuffer)
                     .bindBuffer(0, *buffers->uboBuffer)
                     .bindBuffer(1, *buffers->probeOffsets)
                     .bindImage(0, renderGraph.getBlackBoard().getImageView(RT_IMAGE_NAME))
                     .bindPushConstants(pc_ray);
-                g_context->bindShaders({kSampleProbe})
-                    .flushAndDispatch(context.commandBuffer, (width + 15) / 16, (height + 15) / 16, 1);
+                recorder.bindShaders({kSampleProbe})
+                    .dispatch((width + 15) / 16, (height + 15) / 16, 1);
             });
     if (relocate)
         renderGraph.addComputePass("ddgi_relocate_probes", [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
                                    builder.readBuffer(renderGraph.getBlackBoard().getHandle(kProbeDataBufferName), RenderGraphBuffer::Usage::READ);
-                                   builder.writeBuffer(renderGraph.getBlackBoard().getHandle(kprobeOffsetBufferName), BufferUsage::STORAGE); }, [&](RenderPassContext& context) {
-                                   g_context->bindBuffer(0, *buffers->uboBuffer).bindBuffer(1, renderGraph.getBlackBoard().getBuffer(kprobeOffsetBufferName)).bindBuffer(2, renderGraph.getBlackBoard().getBuffer(kProbeDataBufferName));
-                                   g_context->bindPushConstants(pc_ray); 
-                                       g_context->bindShaders({kPorbeRelocate}).flushAndDispatch(context.commandBuffer, ubo.probe_counts.x * ubo.probe_counts.y, ubo.probe_counts.z, 1); });
+                                   builder.writeBuffer(renderGraph.getBlackBoard().getHandle(kprobeOffsetBufferName), RenderGraphBuffer::Usage::STORAGE); }, [&](RenderPassContext& context) {
+                                   auto& recorder = context.recorder;
+                                   recorder.bindBuffer(0, *buffers->uboBuffer).bindBuffer(1, renderGraph.getBlackBoard().getBuffer(kprobeOffsetBufferName)).bindBuffer(2, renderGraph.getBlackBoard().getBuffer(kProbeDataBufferName));
+                                   recorder.bindPushConstants(pc_ray); 
+                                   recorder.bindShaders({kPorbeRelocate}).dispatch(ubo.probe_counts.x * ubo.probe_counts.y, ubo.probe_counts.z, 1); });
 
     if (debugDDGI) {
         if (!renderGraph.getBlackBoard().contains(DEPTH_IMAGE_NAME))
@@ -213,7 +218,7 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                         {.extent = g_context->getViewPortExtent(),
                          .useage = TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE | TextureUsage::STORAGE,
                          .format = VK_FORMAT_D32_SFLOAT});
-                    builder.writeTexture(depth, TextureUsage::DEPTH_ATTACHMENT);
+                    builder.writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
                     RenderGraphPassDescriptor desc;
                     desc.textures = {depth};
                     desc.addSubpass({.outputAttachments = {depth}});
@@ -223,20 +228,23 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                     if (!mView) {
                         LOGE("DDGIIntegrator requires View for debug raster passes");
                     }
-                    g_context->bindShaders({kShadowMapVert, kShadowMapFrag}).bindPushConstants(camera->viewProj());
-                    mView->bindViewGeom(context.commandBuffer).drawPrimitives(context.commandBuffer);
+                    auto& recorder = context.recorder;
+                    recorder.bindShaders({kShadowMapVert, kShadowMapFrag}).bindPushConstants(camera->viewProj());
+                    mView->bindViewGeom(recorder).drawPrimitives(recorder);
                 });
 
         renderGraph.addGraphicPass(
             "Visualize ddgi_probe",
             [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
                 auto radiance = renderGraph.getBlackBoard().getHandle("ddgi_radiance_map");
-                builder.readTexture(radiance, TextureUsage::SAMPLEABLE);
+                builder.readTexture(radiance, RenderGraphTexture::Usage::SAMPLEABLE);
 
                 auto output = renderGraph.getBlackBoard().getHandle(RT_IMAGE_NAME);
-                builder.readAndWriteTexture(output, TextureUsage::COLOR_ATTACHMENT | TextureUsage::SAMPLEABLE);
+                builder.readTexture(output, RenderGraphTexture::Usage::READ_ONLY);
+                builder.writeTexture(output, RenderGraphTexture::Usage::COLOR_ATTACHMENT);
                 auto depth = renderGraph.getBlackBoard().getHandle(DEPTH_IMAGE_NAME);
-                builder.readAndWriteTexture(depth, TextureUsage::DEPTH_ATTACHMENT);
+                builder.readTexture(depth, RenderGraphTexture::Usage::DEPTH_READ_ONLY);
+                builder.writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
 
                 RenderGraphPassDescriptor desc;
                 desc.textures = {output, depth};
@@ -244,15 +252,16 @@ void DDGIIntegrator::render(RenderGraph& renderGraph) {
                 builder.declare(desc);
             },
             [&](RenderPassContext& context) {
-                g_context->bindShaders({kVisualizeVert, kVisualizeFrag})
+                auto& recorder = context.recorder;
+                recorder.bindShaders({kVisualizeVert, kVisualizeFrag})
                     .getPipelineState()
                     .setVertexInputState({})
                     .setRasterizationState({.cullMode = VK_CULL_MODE_BACK_BIT})
                     .setDepthStencilState({.depthTestEnable = true, .depthWriteEnable = true});
-                g_context->bindBuffer(0, *buffers->uboBuffer).bindBuffer(1, *buffers->probeOffsets).bindBuffer(2, *entry_->sceneUboBuffer).bindImageSampler(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"), device.getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1));
+                recorder.bindBuffer(0, *buffers->uboBuffer).bindBuffer(1, *buffers->probeOffsets).bindBuffer(2, *entry_->sceneUboBuffer).bindImageSampler(0, renderGraph.getBlackBoard().getImageView("ddgi_radiance_map"), device.getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 1));
                 uint probeCount = ubo.probe_counts.x * ubo.probe_counts.y * ubo.probe_counts.z;
                 // g_context->bindPrimitiveGeom(context.commandBuffer,*spherePrimitive).flushAndDrawIndexed(context.commandBuffer, spherePrimitive->indexCount, probeCount, 0, 0);
-                g_context->flushAndDraw(context.commandBuffer, kSphereVertexCount, probeCount, 0, 0);
+                recorder.flushAndDraw(kSphereVertexCount, probeCount, 0, 0);
             });
     }
 }
@@ -410,3 +419,8 @@ void DDGIIntegrator::onUpdateGUI() {
     ImGui::SliderFloat("min frontface distance", &pc_ray.min_frontface_distance, 0.0f, 1.0f);
     ImGui::Checkbox("Use RT GBuffer", &useRTGBuffer);
 }
+
+
+
+
+

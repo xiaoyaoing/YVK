@@ -3,6 +3,8 @@
 #include "app/editor/Renderer.h"
 #include "RayTracingRenderer.h"
 
+class Scene;
+
 class RayTracingEditorRendererBase : public EditorRenderer {
 public:
     void initialize(EditorApplication& editor) override;
@@ -17,15 +19,19 @@ protected:
     virtual std::unique_ptr<RTRenderer> createRenderer() const = 0;
     RTRenderer& renderer();
     const RTRenderer& renderer() const;
+    void markSceneBound(Scene* scene);
+    bool needsSceneBinding(Scene* scene) const;
 
 private:
     std::unique_ptr<RTRenderer> mRenderer;
     RTConfing mConfig;
+    Scene* mBoundScene{nullptr};
 };
 
 class PathTracingEditorRenderer final : public RayTracingEditorRendererBase {
 public:
     std::string_view getName() const override { return "Path Tracing"; }
+    void render(EditorApplication& editor, RenderGraph& renderGraph) override;
 protected:
     std::unique_ptr<RTRenderer> createRenderer() const override;
 };

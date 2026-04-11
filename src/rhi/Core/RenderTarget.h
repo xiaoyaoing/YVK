@@ -24,7 +24,13 @@ struct Attachment {
 };
 
 class RenderTarget {
-    std::vector<SgImage*> mHwTextures;
+    struct AttachmentResource {
+        VkImage imageHandle{VK_NULL_HANDLE};
+        VkImageView imageViewHandle{VK_NULL_HANDLE};
+        VkFormat format{VK_FORMAT_UNDEFINED};
+    };
+
+    std::vector<AttachmentResource> mAttachmentResources;
 
     std::vector<Image>      _images;
     std::vector<ImageView>  _views;
@@ -64,9 +70,5 @@ public:
 
     void setAttachments(const std::vector<Attachment>& attachments);
 
-    const std::vector<SgImage*>& getHwTextures() const;
-
-    const ImageView& getImageView(uint32_t index) const;
-
-    Image& getImage(uint32_t index) const;
+    const std::vector<AttachmentResource>& getAttachmentResources() const;
 };

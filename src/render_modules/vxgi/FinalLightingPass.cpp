@@ -2,6 +2,7 @@
 
 #include "ClipmapRegion.h"
 #include "imgui.h"
+#include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "RenderGraph/RenderGraph.h"
@@ -44,25 +45,26 @@ void FinalLightingPass::render(RenderGraph& rg) {
             builder.declare(desc);
         },
         [&](RenderPassContext& context) {
+            auto& recorder = context.recorder;
             auto& view = requireView();
-            view.bindViewBuffer().bindViewShading();
+            view.bindViewBuffer(recorder).bindViewShading(recorder);
 
             auto& blackBoard  = rg.getBlackBoard();
             auto& radianceMap = blackBoard.getHwImage("radiance");
 
-            g_context->getPipelineState().setPipelineLayout(*mFinalLightingPipelineLayout).setDepthStencilState({.depthTestEnable = false}).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
-            g_context->bindImage(0, blackBoard.getImageView("diffuse"))
+            recorder.getPipelineState().setPipelineLayout(*mFinalLightingPipelineLayout).setDepthStencilState({.depthTestEnable = false}).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
+            recorder.bindImage(0, blackBoard.getImageView("diffuse"))
                 //  .bindImage(1, blackBoard.getImageView("specular"))
                 .bindImage(1, blackBoard.getImageView("normal"))
                 .bindImage(2, blackBoard.getImageView("emission"))
                 .bindImage(3, blackBoard.getImageView(DEPTH_IMAGE_NAME))
                 .bindImageSampler(0, radianceMap.getVkImageView(), *mRadianceMapSampler);
-            pushFinalLightingParam();
-            g_context->flushAndDraw(context.commandBuffer, 3, 1, 0, 0);
+            pushFinalLightingParam(recorder);
+            recorder.flushAndDraw(3, 1, 0, 0);
         });
 }
 
-void FinalLightingPass::pushFinalLightingParam() {
+void FinalLightingPass::pushFinalLightingParam(CommandRecorder& recorder) {
     auto& region = VxgiContext::getClipmapRegions()[0];
 
     mVoxelParam.volume_center       = region.getBoundingBox().center();
@@ -70,7 +72,7 @@ void FinalLightingPass::pushFinalLightingParam() {
     mVoxelParam.clip_map_resoultion = VOXEL_RESOLUTION;
     mVoxelParam.debugMode           = static_cast<uint32_t>(_renderingMode);
 
-    g_context->bindPushConstants(mVoxelParam);
+    recorder.bindPushConstants(mVoxelParam);
 }
 
 void FinalLightingPass::updateGui() {

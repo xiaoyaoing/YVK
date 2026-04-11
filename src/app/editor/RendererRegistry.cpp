@@ -1,6 +1,7 @@
 #include "RendererRegistry.h"
 
 #include "EditorApplication.h"
+#include "render_modules/pbr/AlbedoRenderer.h"
 #include "render_modules/pbr/PbrRenderer.h"
 #include "render_modules/raytracing/renderer/RayTracingEditorRenderer.h"
 #include "render_modules/vxgi/VxgiRenderer.h"
@@ -8,6 +9,9 @@
 namespace {
 
 const std::vector<RendererDescriptor> kRendererRegistry = {
+    {"albedo", "Rasterized albedo debug renderer",
+     [](EditorApplication&) {},
+     [] { return std::make_unique<AlbedoRenderer>(); }},
     {"pbr", "PBR and IBL renderer",
      [](EditorApplication& editor) {
          editor.requireDeviceExtension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);

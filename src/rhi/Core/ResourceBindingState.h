@@ -15,7 +15,7 @@ class ImageView;
 
 class Sampler;
 
-class Accel;
+struct Accel;
 
 struct ResourceInfo {
     bool dirty{false};
