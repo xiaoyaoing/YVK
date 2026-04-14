@@ -76,7 +76,7 @@ void EditorApplication::initializeRendererMetadata() {
     }
 
     for (int i = 0; i < static_cast<int>(mRendererNames.size()); ++i) {
-        if (mRendererNames[i] == "albedo") {
+        if (mRendererNames[i] == RendererNames::PathTracing) {
             mCurrentRendererIndex = i;
             break;
         }

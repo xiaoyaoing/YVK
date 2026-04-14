@@ -9,22 +9,22 @@
 namespace {
 
 const std::vector<RendererDescriptor> kRendererRegistry = {
-    {"albedo", "Rasterized albedo debug renderer",
+    {RendererNames::Albedo, "Rasterized albedo debug renderer",
      [](EditorApplication&) {},
      [] { return std::make_unique<AlbedoRenderer>(); }},
-    {"pbr", "PBR and IBL renderer",
+    {RendererNames::Pbr, "PBR and IBL renderer",
      [](EditorApplication& editor) {
          editor.requireDeviceExtension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
      },
      [] { return std::make_unique<PbrRenderer>(); }},
-    {"vxgi", "Voxel cone tracing renderer",
+    {RendererNames::Vxgi, "Voxel cone tracing renderer",
      [](EditorApplication& editor) {
          editor.requireDeviceExtension(VK_EXT_CONSERVATIVE_RASTERIZATION_EXTENSION_NAME);
          editor.requireInstanceExtension(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
          editor.requireDeviceExtension(VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME);
      },
      [] { return std::make_unique<VxgiRenderer>(); }},
-    {"pt", "Path tracing renderer",
+    {RendererNames::PathTracing, "Path tracing renderer",
      [](EditorApplication& editor) {
          editor.requireDeviceExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
          editor.requireDeviceExtension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
@@ -37,7 +37,7 @@ const std::vector<RendererDescriptor> kRendererRegistry = {
          editor.requireDeviceExtension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
      },
      [] { return std::make_unique<PathTracingEditorRenderer>(); }},
-    {"ddgi", "DDGI ray tracing renderer",
+    {RendererNames::Ddgi, "DDGI ray tracing renderer",
      [](EditorApplication& editor) {
          editor.requireDeviceExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
          editor.requireDeviceExtension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
@@ -50,7 +50,7 @@ const std::vector<RendererDescriptor> kRendererRegistry = {
          editor.requireDeviceExtension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
      },
      [] { return std::make_unique<DDGIEditorRenderer>(); }},
-    {"restir", "ReSTIR DI ray tracing renderer",
+    {RendererNames::Restir, "ReSTIR DI ray tracing renderer",
      [](EditorApplication& editor) {
          editor.requireDeviceExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
          editor.requireDeviceExtension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
