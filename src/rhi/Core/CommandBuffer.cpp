@@ -24,6 +24,10 @@ void CommandBuffer::beginRecord(VkCommandBufferUsageFlags usage) {
     VK_CHECK_RESULT(vkBeginCommandBuffer(mCommandBuffer, &beginInfo))
 }
 
+void CommandBuffer::reset(VkCommandBufferResetFlags flags) {
+    VK_CHECK_RESULT(vkResetCommandBuffer(mCommandBuffer, flags))
+}
+
 void CommandBuffer::bindVertexBuffer(std::vector<const Buffer*>&      buffers,
                                      const std::vector<VkDeviceSize>& offsets) const {
     std::vector<VkBuffer> bufferHandles(buffers.size());

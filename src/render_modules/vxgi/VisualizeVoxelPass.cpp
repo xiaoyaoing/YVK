@@ -32,7 +32,7 @@ struct alignas(16) VisualizeFragConstant {
 
 std::unique_ptr<Primitive> GetVoxelPrimitive(int resolution) {
 
-    std::size_t       vertexCount = std::size_t(resolution * resolution * resolution);
+    const uint32_t    vertexCount = static_cast<uint32_t>(resolution * resolution * resolution);
     std::vector<vec3> position;
     position.reserve(vertexCount);
     for (int z = 0; z < resolution; ++z) {

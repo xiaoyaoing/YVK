@@ -61,16 +61,34 @@ void RenderContext::popRecordingState() {
 void FrameResource::reset() {
     for (auto& it : bufferPools)
         it.second->reset();
-    secondaryCommandBuffers.clear();
+    for (auto& it : commandPools)
+        it.second->reset();
+    nextSecondaryCommandBuffer.clear();
 }
 
 FrameResource::FrameResource(Device& device) {
     this->device = &device;
+    commandPools.emplace(
+        VK_QUEUE_GRAPHICS_BIT,
+        std::make_unique<CommandPool>(
+            device,
+            device.getQueueByFlag(VK_QUEUE_GRAPHICS_BIT, 0).getFamilyIndex(),
+            CommandBuffer::ResetMode::ResetPool));
+    commandPools.emplace(
+        VK_QUEUE_TRANSFER_BIT,
+        std::make_unique<CommandPool>(
+            device,
+            device.getQueueByFlag(VK_QUEUE_TRANSFER_BIT, 0).getFamilyIndex(),
+            CommandBuffer::ResetMode::ResetPool));
     for (auto& it : supported_usage_map) {
         bufferPools.emplace(
             it.first,
             std::move(std::make_unique<BufferPool>(device, BUFFER_POOL_BLOCK_SIZE * it.second * 1024, it.first)));
     }
+
+    VkSemaphoreCreateInfo semaphoreCreateInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    VK_CHECK_RESULT(vkCreateSemaphore(device.getHandle(), &semaphoreCreateInfo, nullptr, &presentFinishedSem));
+    VK_CHECK_RESULT(vkCreateSemaphore(device.getHandle(), &semaphoreCreateInfo, nullptr, &renderFinishedSem));
 
     VkQueryPoolCreateInfo queryPoolInfo{};
     queryPoolInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
@@ -80,6 +98,12 @@ FrameResource::FrameResource(Device& device) {
 }
 
 FrameResource::~FrameResource() {
+    if (device && renderFinishedSem != VK_NULL_HANDLE) {
+        vkDestroySemaphore(device->getHandle(), renderFinishedSem, nullptr);
+    }
+    if (device && presentFinishedSem != VK_NULL_HANDLE) {
+        vkDestroySemaphore(device->getHandle(), presentFinishedSem, nullptr);
+    }
     if (device && timestampQueryPool != VK_NULL_HANDLE) {
         vkDestroyQueryPool(device->getHandle(), timestampQueryPool, nullptr);
     }
@@ -97,14 +121,9 @@ RenderContext::RenderContext(Device& device, VkSurfaceKHR surface, Window& windo
             hwTextures.emplace_back(device, image_handle, extent, swapchain->getImageFormat(), swapchain->getUseage());
         }
     }
+    virtualViewport = std::make_unique<VirtualViewport>(device, surfaceExtent, 1);
 
     VkSemaphoreCreateInfo semaphoreCreateInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-    VK_CHECK_RESULT(
-        vkCreateSemaphore(device.getHandle(), &semaphoreCreateInfo, nullptr, &semaphores.renderFinishedSem));
-    VK_CHECK_RESULT(
-        vkCreateSemaphore(device.getHandle(), &semaphoreCreateInfo, nullptr, &semaphores.presentFinishedSem));
-    VK_CHECK_RESULT(
-        vkCreateSemaphore(device.getHandle(), &semaphoreCreateInfo, nullptr, &semaphores.graphicFinishedSem));
 
     VkSemaphoreTypeCreateInfo timelineSemaphoreCreateInfo{VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
     timelineSemaphoreCreateInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
@@ -122,23 +141,13 @@ RenderContext::RenderContext(Device& device, VkSurfaceKHR surface, Window& windo
     submit_info.pSignalSemaphores    = &semaphores.computeFinishedSem;
     device.getQueueByFlag(VK_QUEUE_GRAPHICS_BIT, 0).submit({submit_info}, VK_NULL_HANDLE);
 
-    VkCommandBufferAllocateInfo allocateInfo{};
-    allocateInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocateInfo.commandPool        = device.getCommandPool().getHandle();
-    allocateInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    allocateInfo.commandBufferCount = getSwapChainImageCount();
-
-    std::vector<VkCommandBuffer> vkGraphicCommandBuffers(getSwapChainImageCount());
-    VK_CHECK_RESULT(vkAllocateCommandBuffers(device.getHandle(), &allocateInfo, vkGraphicCommandBuffers.data()))
-
     for (uint32_t i = 0; i < getSwapChainImageCount(); i++) {
         frameResources.emplace_back(std::make_unique<FrameResource>(device));
         frameResources.back()->graphicCommandBuffer = std::make_unique<CommandBuffer>(
-            device.getHandle(),
-            device.getCommandPool().getHandle(),
-            vkGraphicCommandBuffers[i],
-            VK_QUEUE_GRAPHICS_BIT,
-            VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+            frameResources.back()->commandPools.at(VK_QUEUE_GRAPHICS_BIT)->allocateCommandBuffer(
+                VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+                false,
+                VK_QUEUE_GRAPHICS_BIT));
     }
 
     maxPushConstantSize = device.getProperties().limits.maxPushConstantsSize;
@@ -157,32 +166,31 @@ RenderContext::~RenderContext() {
     if (semaphores.computeFinishedSem != VK_NULL_HANDLE) {
         vkDestroySemaphore(device.getHandle(), semaphores.computeFinishedSem, nullptr);
     }
-    if (semaphores.graphicFinishedSem != VK_NULL_HANDLE) {
-        vkDestroySemaphore(device.getHandle(), semaphores.graphicFinishedSem, nullptr);
-    }
-    if (semaphores.renderFinishedSem != VK_NULL_HANDLE) {
-        vkDestroySemaphore(device.getHandle(), semaphores.renderFinishedSem, nullptr);
-    }
-    if (semaphores.presentFinishedSem != VK_NULL_HANDLE) {
-        vkDestroySemaphore(device.getHandle(), semaphores.presentFinishedSem, nullptr);
-    }
 }
 
 void RenderContext::beginFrame() {
     device.getResourceCache().beginPooledSgImageFrame();
     vkGetSemaphoreCounterValue(device.getHandle(), semaphores.graphicsTimelineSem, &completedGraphicsSubmitValue);
     device.getResourceCache().trimPooledSgImages(completedGraphicsSubmitValue);
+    auto& frameResource = *frameResources[currentFrameIndex];
+    if (frameResource.graphicsSubmitValue > completedGraphicsSubmitValue) {
+        VkSemaphoreWaitInfo waitInfo{VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
+        waitInfo.semaphoreCount = 1;
+        waitInfo.pSemaphores = &semaphores.graphicsTimelineSem;
+        waitInfo.pValues = &frameResource.graphicsSubmitValue;
+        VK_CHECK_RESULT(vkWaitSemaphores(device.getHandle(), &waitInfo, UINT64_MAX));
+        completedGraphicsSubmitValue = frameResource.graphicsSubmitValue;
+    }
+    frameResource.reset();
     if (swapchain) {
-        VK_CHECK_RESULT(swapchain->acquireNextImage(activeFrameIndex, semaphores.presentFinishedSem, VK_NULL_HANDLE));
+        VK_CHECK_RESULT(swapchain->acquireNextImage(swapchainImageIndex, frameResource.presentFinishedSem, VK_NULL_HANDLE));
     }
     frameActive = true;
-
-    frameResources[activeFrameIndex]->reset();
 
     auto& commandBuffer = getGraphicCommandBuffer();
     commandBuffer.beginRecord(0);
     if (timestampProfilingSupported) {
-        auto& frameResource = *frameResources[activeFrameIndex];
+        auto& frameResource = *frameResources[currentFrameIndex];
         frameResource.nextTimestampQuery = 0;
         frameResource.pendingTimestampSamples.clear();
         commandBuffer.resetQueryPool(frameResource.timestampQueryPool, 0, FrameResource::MAX_TIMESTAMP_QUERIES);
@@ -199,7 +207,7 @@ void RenderContext::prepare() {
 }
 
 uint32_t RenderContext::getActiveFrameIndex() const {
-    return activeFrameIndex;
+    return currentFrameIndex;
 }
 
 void RenderContext::submitAndPresent(CommandBuffer& commandBuffer, VkFence fence) {
@@ -208,12 +216,13 @@ void RenderContext::submitAndPresent(CommandBuffer& commandBuffer, VkFence fence
 
     auto queue = device.getQueueByFlag(VK_QUEUE_GRAPHICS_BIT, 0);
     const uint64_t submitValue = nextGraphicsSubmitValue++;
+    auto& frameResource = *frameResources[currentFrameIndex];
 
     VkSubmitInfo         submitInfo{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-    VkSemaphore          waitSems[]   = {semaphores.presentFinishedSem};
+    VkSemaphore          waitSems[]   = {frameResource.presentFinishedSem};
     uint64_t             waitValues[] = {0};
-    VkSemaphore          signalSems[] = {semaphores.renderFinishedSem, semaphores.graphicsTimelineSem};
+    VkSemaphore          signalSems[] = {frameResource.renderFinishedSem, semaphores.graphicsTimelineSem};
     uint64_t             signalValues[] = {0, submitValue};
     VkTimelineSemaphoreSubmitInfo timelineSubmitInfo{VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
     timelineSubmitInfo.waitSemaphoreValueCount = 1;
@@ -233,6 +242,7 @@ void RenderContext::submitAndPresent(CommandBuffer& commandBuffer, VkFence fence
     submitInfo.pCommandBuffers    = commandBuffer.getHandlePointer();
 
     queue.submit({submitInfo}, fence);
+    frameResource.graphicsSubmitValue = submitValue;
     device.getResourceCache().retireReleasedPooledSgImages(submitValue);
 
     if (swapchain) {
@@ -241,10 +251,10 @@ void RenderContext::submitAndPresent(CommandBuffer& commandBuffer, VkFence fence
         VkPresentInfoKHR present_info{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
 
         present_info.waitSemaphoreCount = 1;
-        present_info.pWaitSemaphores    = &semaphores.renderFinishedSem;
+        present_info.pWaitSemaphores    = &frameResource.renderFinishedSem;
         present_info.swapchainCount     = 1;
         present_info.pSwapchains        = &vk_swapchain;
-        present_info.pImageIndices      = &activeFrameIndex;
+        present_info.pImageIndices      = &swapchainImageIndex;
 
         if (queue.present(present_info) == VK_ERROR_OUT_OF_DATE_KHR) {
             handleSurfaceChanges();
@@ -252,9 +262,10 @@ void RenderContext::submitAndPresent(CommandBuffer& commandBuffer, VkFence fence
 
         frameActive = false;
     }
-    resolveTimestampProfile(activeFrameIndex);
+    resolveTimestampProfile(currentFrameIndex);
     vkGetSemaphoreCounterValue(device.getHandle(), semaphores.graphicsTimelineSem, &completedGraphicsSubmitValue);
     device.getResourceCache().trimPooledSgImages(completedGraphicsSubmitValue);
+    currentFrameIndex = (currentFrameIndex + 1) % static_cast<uint32_t>(frameResources.size());
 }
 
 void RenderContext::submit(CommandBuffer& commandBuffer, bool waiteFence,VkQueueFlagBits queueFlags ) {
@@ -281,6 +292,7 @@ void RenderContext::submit(CommandBuffer& commandBuffer, bool waiteFence,VkQueue
 }
 
 VkExtent2D RenderContext::getViewPortExtent() const {
+    CHECK_RESULT(virtualViewport != nullptr);
     return virtualViewport->getExtent();
 }
 
@@ -297,7 +309,7 @@ uint32_t RenderContext::getSwapChainImageCount() const {
 }
 
 void RenderContext::setActiveFrameIdx(int idx) {
-    activeFrameIndex = idx;
+    currentFrameIndex = idx;
 }
 
 bool RenderContext::isPrepared() const {
@@ -312,7 +324,7 @@ SgImage& RenderContext::getCurHwtexture() {
     return virtualViewport->getImage(0);
 }
 SgImage& RenderContext::getSwapChainImage() {
-    return hwTextures[activeFrameIndex];
+    return hwTextures[swapchainImageIndex];
 }
 
 // RenderContext & RenderContext::bindBuffer(uint32_t setId, const Buffer& buffer, VkDeviceSize offset, VkDeviceSize range,
@@ -825,25 +837,30 @@ RenderContext &  RenderContext::bindShaders(RecordingState& state, const ShaderP
 }
 
 BufferAllocation RenderContext::allocateBuffer(VkDeviceSize allocateSize, VkBufferUsageFlags usage) {
-    auto& frameResource = frameResources[activeFrameIndex];
+    auto& frameResource = frameResources[currentFrameIndex];
     // assert(frameResource.bufferPools.contains(usage), "Buffer usage not contained");
     return frameResource->bufferPools.at(usage)->AllocateBufferBlock(allocateSize);
 }
 
 CommandBuffer& RenderContext::getGraphicCommandBuffer() {
-    return *frameResources[activeFrameIndex]->graphicCommandBuffer;
+    return *frameResources[currentFrameIndex]->graphicCommandBuffer;
 }
 
 CommandBuffer& RenderContext::getComputeCommandBuffer() {
-    return *frameResources[activeFrameIndex]->graphicCommandBuffer;
+    return *frameResources[currentFrameIndex]->graphicCommandBuffer;
 }
 
 CommandBuffer& RenderContext::allocateSecondaryCommandBuffer(VkQueueFlags queueFlags) {
-    auto& frameResource = *frameResources[activeFrameIndex];
-    auto  cmd = std::make_unique<CommandBuffer>(
-        device.getCommandPool(queueFlags).allocateCommandBuffer(VK_COMMAND_BUFFER_LEVEL_SECONDARY, false, queueFlags));
-    frameResource.secondaryCommandBuffers.emplace_back(std::move(cmd));
-    return *frameResource.secondaryCommandBuffers.back();
+    auto& frameResource = *frameResources[currentFrameIndex];
+    auto& commandBuffers = frameResource.secondaryCommandBuffers[queueFlags];
+    auto& nextCommandBuffer = frameResource.nextSecondaryCommandBuffer[queueFlags];
+
+    if (nextCommandBuffer == commandBuffers.size()) {
+        commandBuffers.emplace_back(std::make_unique<CommandBuffer>(
+            frameResource.commandPools.at(queueFlags)->allocateCommandBuffer(VK_COMMAND_BUFFER_LEVEL_SECONDARY, false, queueFlags)));
+    }
+
+    return *commandBuffers[nextCommandBuffer++];
 }
 
 CommandRecorder RenderContext::createRecorder(CommandBuffer& commandBuffer) {
@@ -932,7 +949,7 @@ int RenderContext::beginPassTimestamp(CommandBuffer& commandBuffer, const std::s
         return -1;
     }
 
-    auto& frameResource = *frameResources[activeFrameIndex];
+    auto& frameResource = *frameResources[currentFrameIndex];
     if (frameResource.nextTimestampQuery + 1 >= FrameResource::MAX_TIMESTAMP_QUERIES) {
         return -1;
     }
@@ -954,7 +971,7 @@ void RenderContext::endPassTimestamp(CommandBuffer& commandBuffer, int sampleInd
         return;
     }
 
-    auto& frameResource = *frameResources[activeFrameIndex];
+    auto& frameResource = *frameResources[currentFrameIndex];
     if (sampleIndex >= static_cast<int>(frameResource.pendingTimestampSamples.size())) {
         return;
     }
@@ -966,7 +983,7 @@ void RenderContext::endPassTimestamp(CommandBuffer& commandBuffer, int sampleInd
 }
 
 const FrameResource::TimestampProfile& RenderContext::getResolvedTimestampProfile() const {
-    return frameResources[activeFrameIndex]->resolvedTimestampProfile;
+    return frameResources[currentFrameIndex]->resolvedTimestampProfile;
 }
 
 void RenderContext::resolveTimestampProfile(uint32_t frameIndex) {

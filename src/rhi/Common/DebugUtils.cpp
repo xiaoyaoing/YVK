@@ -3,7 +3,6 @@
 //
 
 #include "DebugUtils.h"
-#define VK_EXT_debug_utils
 
 std::string DebugUtils::errorString(VkResult errorCode) {
     switch (errorCode) {

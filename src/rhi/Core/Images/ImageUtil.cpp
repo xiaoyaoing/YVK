@@ -7,6 +7,8 @@ VkImageLayout ImageUtil::getVkImageLayout(VulkanLayout layout) {
                 return VK_IMAGE_LAYOUT_UNDEFINED;
             case VulkanLayout::READ_WRITE:
                 return VK_IMAGE_LAYOUT_GENERAL;
+            case VulkanLayout::STORAGE:
+                return VK_IMAGE_LAYOUT_GENERAL;
             case VulkanLayout::READ_ONLY:
                 return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
             case VulkanLayout::TRANSFER_SRC:
@@ -50,6 +52,7 @@ ImageUtil::getVkTransition(VulkanLayout oldLayout, VulkanLayout newLayout) {
             srcStage      = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
             break;
         case VulkanLayout::READ_WRITE:
+        case VulkanLayout::STORAGE:
             srcAccessMask = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
             srcStage      = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
             break;
@@ -93,6 +96,7 @@ ImageUtil::getVkTransition(VulkanLayout oldLayout, VulkanLayout newLayout) {
             dstStage      = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
             break;
         case VulkanLayout::READ_WRITE:
+        case VulkanLayout::STORAGE:
             dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
             dstStage      = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
             break;

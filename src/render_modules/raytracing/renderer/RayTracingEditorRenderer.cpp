@@ -51,9 +51,6 @@ void RayTracingEditorRendererBase::render(EditorApplication& editor, RenderGraph
     renderer().render(renderGraph, editor.getCamera());
 }
 
-void PathTracingEditorRenderer::render(EditorApplication&, RenderGraph&) {
-}
-
 void RayTracingEditorRendererBase::updateGui(EditorApplication&) {
     renderer().updateGui();
 }

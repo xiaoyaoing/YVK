@@ -90,7 +90,7 @@ void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandB
     {
         auto& renderGraphSubpassInfos = renderPassData.desc.subpasses;
 
-        std::unordered_map<RenderGraphHandle, size_t, RenderGraphHandle::Hash> attachmentMap = renderPassData.getAttachmentTextures();
+        std::unordered_map<RenderGraphHandle, uint32_t, RenderGraphHandle::Hash> attachmentMap = renderPassData.getAttachmentTextures();
 
         uint32_t index = 0;
 

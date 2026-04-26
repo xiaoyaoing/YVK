@@ -102,7 +102,7 @@ private:
         static constexpr size_t                                                ATTACHMENT_COUNT = 6;
         std::string                                                            name             = {};
         bool                                                                   imported         = false;
-        std::unordered_map<RenderGraphHandle, size_t, RenderGraphHandle::Hash> attachment_textures;
+        std::unordered_map<RenderGraphHandle, uint32_t, RenderGraphHandle::Hash> attachment_textures;
 
         RenderGraphPassDescriptor desc;
 
@@ -111,7 +111,7 @@ private:
         std::unique_ptr<RenderTarget> renderTarget;
 
         RenderTarget&                                                                 getRenderTarget();
-        const std::unordered_map<RenderGraphHandle, size_t, RenderGraphHandle::Hash>& getAttachmentTextures() const {
+        const std::unordered_map<RenderGraphHandle, uint32_t, RenderGraphHandle::Hash>& getAttachmentTextures() const {
             return attachment_textures;
         }
     };

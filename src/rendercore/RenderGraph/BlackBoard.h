@@ -24,17 +24,17 @@ public:
     Blackboard(const RenderGraph& graph) noexcept;
     ~Blackboard() noexcept;
 
-    RenderGraphHandle& operator[](const std::string& name) noexcept;
-    void               put(const std::string& name, RenderGraphHandle handle) noexcept;
+    RenderGraphHandle& operator[](const std::string& name);
+    void               put(const std::string& name, RenderGraphHandle handle);
 
-    RenderGraphHandle getHandle(const std::string& name) const noexcept;
-    Image&            getImage(const std::string& name) const noexcept;
-    const ImageView&  getImageView(const std::string& name) const noexcept;
-    const SgImage&    getHwImage(const std::string& name) const noexcept;
-    const Buffer&     getBuffer(const std::string& name) const noexcept;
+    RenderGraphHandle getHandle(const std::string& name) const;
+    Image&            getImage(const std::string& name) const;
+    const ImageView&  getImageView(const std::string& name) const;
+    const SgImage&    getHwImage(const std::string& name) const;
+    const Buffer&     getBuffer(const std::string& name) const;
     bool              contains(const std::string& name) const noexcept;
 
-    void remove(const std::string& name) noexcept;
+    void remove(const std::string& name);
 
 private:
     // RenderGraphHandle getHandle(const std::string & name) const noexcept;

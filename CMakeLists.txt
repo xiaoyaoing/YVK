@@ -7,11 +7,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if (MSVC)
     add_compile_options(/FS)
+    add_compile_options(/utf-8)
 endif()
 
-add_definitions(-DGLM_FORCE_DEPTH_ZERO_TO_ONE)
-add_definitions(-DVK_RESOURCES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/resources/\")
-add_definitions(-DVK_SHADERS_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/shaders/\")
+add_library(yvk_project_options INTERFACE)
+target_compile_definitions(yvk_project_options INTERFACE
+    GLM_FORCE_DEPTH_ZERO_TO_ONE
+    VK_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/resources/"
+    VK_SHADERS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders/"
+)
 
 file(GLOB_RECURSE shaders_src CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.glsl

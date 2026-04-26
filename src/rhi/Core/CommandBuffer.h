@@ -66,6 +66,7 @@ public:
     }
 
     void beginRecord(VkCommandBufferUsageFlags usage);
+    void reset(VkCommandBufferResetFlags flags = 0);
 
     void beginRenderPass(RenderPass& render_pass, FrameBuffer& frameBuffer, const std::vector<VkClearValue>& clear_values, VkSubpassContents contents);
 

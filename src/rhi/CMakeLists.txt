@@ -18,7 +18,6 @@ else()
 endif()
 
 function(yvk_setup_target target_name)
-    target_compile_definitions(${target_name} PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
     target_compile_definitions(${target_name} PUBLIC YVK_HAS_AFTERMATH=${YVK_HAS_AFTERMATH})
     target_include_directories(${target_name} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -39,6 +38,7 @@ file(GLOB_RECURSE YVK_PLATFORM_SOURCES CONFIGURE_DEPENDS
 add_library(yvk_platform STATIC ${YVK_PLATFORM_SOURCES})
 yvk_setup_target(yvk_platform)
 target_link_libraries(yvk_platform PUBLIC
+    yvk_project_options
     glfw
     glm
     spdlog
@@ -93,6 +93,7 @@ list(FILTER YVK_RHI_SOURCES EXCLUDE REGEX "/ResourceBindingState\\.(h|cpp)$")
 add_library(yvk_rhi STATIC ${YVK_RHI_SOURCES})
 yvk_setup_target(yvk_rhi)
 target_link_libraries(yvk_rhi PUBLIC
+    yvk_project_options
     yvk_platform
     spdlog
     vma

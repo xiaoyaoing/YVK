@@ -235,7 +235,8 @@ void GBufferPass::render(RenderGraph& rg) {
          RenderGraphPassDescriptor desc({diffuse,  normal, emission, depth}, {.outputAttachments = {diffuse,  normal, emission, depth}});
             builder.declare(desc);
 
-            builder.writeTextures({diffuse,  emission, depth}, RenderGraphTexture::Usage::COLOR_ATTACHMENT).writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT); }, [&](RenderPassContext& context) {
+            builder.writeTextures({diffuse, normal, emission}, RenderGraphTexture::Usage::COLOR_ATTACHMENT)
+                .writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT); }, [&](RenderPassContext& context) {
             auto& recorder = context.recorder;
             recorder.getPipelineState().setPipelineLayout(*mPipelineLayout).setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS}).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});
             requireView().bindViewBuffer(recorder).bindViewShading(recorder).bindViewGeom(recorder).drawPrimitives(recorder); });

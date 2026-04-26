@@ -1,5 +1,4 @@
 function(yvk_setup_engine_target target_name)
-    target_compile_definitions(${target_name} PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
     target_include_directories(${target_name} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
@@ -33,6 +32,7 @@ file(GLOB_RECURSE YVK_SCENE_SOURCES CONFIGURE_DEPENDS
 add_library(yvk_scene STATIC ${YVK_SCENE_SOURCES})
 yvk_setup_engine_target(yvk_scene)
 target_link_libraries(yvk_scene PUBLIC yvk_rhi)
+target_link_libraries(yvk_scene PUBLIC yvk_project_options)
 
 file(GLOB_RECURSE YVK_ENGINE_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Gui/Gui.h
@@ -46,4 +46,5 @@ file(GLOB_RECURSE YVK_ENGINE_SOURCES CONFIGURE_DEPENDS
 add_library(yvk_engine STATIC ${YVK_ENGINE_SOURCES})
 yvk_setup_engine_target(yvk_engine)
 target_link_libraries(yvk_engine PUBLIC yvk_scene yvk_rhi)
+target_link_libraries(yvk_engine PUBLIC yvk_project_options)
 

@@ -1,5 +1,4 @@
 function(yvk_setup_renderer_target target_name)
-    target_compile_definitions(${target_name} PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
     target_include_directories(${target_name} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
@@ -7,6 +6,7 @@ function(yvk_setup_renderer_target target_name)
         $<BUILD_INTERFACE:${Y_VK_THIRD_PARTY_DIR}/DirectXShaderCompiler/include>
     )
     target_link_libraries(${target_name} PUBLIC
+        yvk_project_options
         yvk_rendercore
         yvk_engine
         yvk_scene

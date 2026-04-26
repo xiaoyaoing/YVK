@@ -81,7 +81,7 @@ DescriptorLayout::DescriptorLayout(Device& device, std::vector<Shader>& shaders)
             resourceLookUp.emplace(resource.name, resource.binding);
             //layoutBindings.emplace_back(bindingInfo);
             bindingInfoMap.emplace(binding, bindingInfo);
-            bindingLookUp.emplace(bindingInfo.binding, bindingInfoMap.size() - 1);
+            bindingLookUp.emplace(bindingInfo.binding, static_cast<uint32_t>(bindingInfoMap.size() - 1));
         }
     }
 
@@ -140,7 +140,7 @@ DescriptorLayout::DescriptorLayout(Device& device, uint32_t setIdx, const std::v
         bindingFlags.emplace_back(0);
         resourceLookUp.emplace(resource.name, binding);
         bindingInfoMap.emplace(binding, bindingInfo);
-        bindingLookUp.emplace(bindingInfo.binding, bindingInfoMap.size() - 1);
+        bindingLookUp.emplace(bindingInfo.binding, static_cast<uint32_t>(bindingInfoMap.size() - 1));
     }
 
     for (auto& binding : bindingInfoMap) {
@@ -166,7 +166,7 @@ void DescriptorLayout::addBinding(VkShaderStageFlags       stageFlags,
     bindingInfo.pImmutableSamplers           = nullptr;
 
     _descBindingInfos.emplace_back(std::move(bindingInfo), bindingFlags);
-    bindingLookUp.emplace(bindingPoint, _descBindingInfos.size() - 1);
+    bindingLookUp.emplace(bindingPoint, static_cast<uint32_t>(_descBindingInfos.size() - 1));
 }
 
 void DescriptorLayout::createLayout(VkDescriptorSetLayoutCreateFlags flags) {

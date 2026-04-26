@@ -31,7 +31,6 @@ private:
 class PathTracingEditorRenderer final : public RayTracingEditorRendererBase {
 public:
     std::string_view getName() const override { return "Path Tracing"; }
-    void render(EditorApplication& editor, RenderGraph& renderGraph) override;
 protected:
     std::unique_ptr<RTRenderer> createRenderer() const override;
 };

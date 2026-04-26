@@ -27,6 +27,7 @@ class Sampler;
 class Scene;
 class View;
 class CommandRecorder;
+class CommandPool;
 
 struct FrameResource {
     static constexpr uint32_t BUFFER_POOL_BLOCK_SIZE = 256;
@@ -58,13 +59,18 @@ struct FrameResource {
         bool                         supported{false};
     };
 
-    std::unique_ptr<CommandBuffer> graphicCommandBuffer{nullptr};
-    // std::unique_ptr<CommandBuffer> computeComputeBuffer{nullptr};
+    std::unordered_map<VkQueueFlags, std::unique_ptr<CommandPool>> commandPools{};
 
     std::unordered_map<VkBufferUsageFlags, std::unique_ptr<BufferPool>> bufferPools{};
-    std::vector<std::unique_ptr<CommandBuffer>>         secondaryCommandBuffers{};
+    std::unique_ptr<CommandBuffer> graphicCommandBuffer{nullptr};
+    // std::unique_ptr<CommandBuffer> computeComputeBuffer{nullptr};
+    std::unordered_map<VkQueueFlags, std::vector<std::unique_ptr<CommandBuffer>>> secondaryCommandBuffers{};
+    std::unordered_map<VkQueueFlags, size_t>                                      nextSecondaryCommandBuffer{};
     Device*                                            device{nullptr};
+    VkSemaphore                                        presentFinishedSem{VK_NULL_HANDLE};
+    VkSemaphore                                        renderFinishedSem{VK_NULL_HANDLE};
     VkQueryPool                                        timestampQueryPool{VK_NULL_HANDLE};
+    uint64_t                                           graphicsSubmitValue{0};
     uint32_t                                           nextTimestampQuery{0};
     std::vector<TimestampSample>                       pendingTimestampSamples{};
     TimestampProfile                                   resolvedTimestampProfile{};
@@ -225,9 +231,9 @@ private:
     void resolveTimestampProfile(uint32_t frameIndex);
 
     bool        frameActive = false;
-    VkSemaphore acquiredSem;
     bool        prepared{false};
-    uint32_t    activeFrameIndex{0};
+    uint32_t    currentFrameIndex{0};
+    uint32_t    swapchainImageIndex{0};
 
     Device&                          device;
     std::unique_ptr<SwapChain>       swapchain;
@@ -240,10 +246,7 @@ private:
 
     struct
     {
-        VkSemaphore presentFinishedSem;
-        VkSemaphore renderFinishedSem;
         VkSemaphore computeFinishedSem;
-        VkSemaphore graphicFinishedSem;
         VkSemaphore graphicsTimelineSem;
     } semaphores;
 

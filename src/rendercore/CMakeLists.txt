@@ -1,5 +1,4 @@
 function(yvk_setup_rendercore_target target_name)
-    target_compile_definitions(${target_name} PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
     target_include_directories(${target_name} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
@@ -24,6 +23,7 @@ file(GLOB_RECURSE YVK_RENDERGRAPH_SOURCES CONFIGURE_DEPENDS
 add_library(yvk_rendergraph STATIC ${YVK_RENDERGRAPH_SOURCES})
 yvk_setup_rendercore_target(yvk_rendergraph)
 target_link_libraries(yvk_rendergraph PUBLIC yvk_scene yvk_rhi)
+target_link_libraries(yvk_rendergraph PUBLIC yvk_project_options)
 
 file(GLOB_RECURSE YVK_RENDERCORE_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/PostProcess/*.h
@@ -37,6 +37,7 @@ file(GLOB_RECURSE YVK_RENDERCORE_SOURCES CONFIGURE_DEPENDS
 add_library(yvk_rendercore STATIC ${YVK_RENDERCORE_SOURCES})
 yvk_setup_rendercore_target(yvk_rendercore)
 target_link_libraries(yvk_rendercore PUBLIC yvk_rendergraph yvk_scene yvk_engine yvk_rhi)
+target_link_libraries(yvk_rendercore PUBLIC yvk_project_options)
 
 if (MSVC)
     target_compile_options(yvk_rendercore PRIVATE /d2SSAOptimizer-)
