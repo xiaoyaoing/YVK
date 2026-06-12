@@ -1,0 +1,236 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Y-VK shadow grid combined scene generator"
+  },
+  "extensionsUsed": [
+    "KHR_lights_punctual"
+  ],
+  "extensions": {
+    "KHR_lights_punctual": {
+      "lights": [
+        {
+          "name": "ShadowDebugDirectionalLight",
+          "type": "directional",
+          "color": [
+            1,
+            1,
+            1
+          ],
+          "intensity": 3.5
+        }
+      ]
+    }
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "ShadowGridScene",
+      "nodes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "ShadowGridCombinedMesh",
+      "mesh": 0
+    },
+    {
+      "name": "ShadowDebugCamera",
+      "camera": 0,
+      "translation": [
+        6.71,
+        2.94,
+        -8.58
+      ],
+      "rotation": [
+        0.9,
+        0.21,
+        0.35,
+        -0.17
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "ShadowDebugDirectionalLight",
+      "extensions": {
+        "KHR_lights_punctual": {
+          "light": 0
+        }
+      },
+      "matrix": [
+        0.7893522173763263,
+        0.0,
+        -0.6139406135149204,
+        0,
+        -0.5333575224316215,
+        0.49526055654364853,
+        -0.6857453859835135,
+        0,
+        0.30406056993414854,
+        0.8687444855261388,
+        0.3909350184867625,
+        0,
+        -34.265351638241285,
+        25.097379937724934,
+        46.60087822800815,
+        1
+      ]
+    },
+    {
+      "name": "DirectionalLightCamera",
+      "camera": 1,
+      "translation": [
+        -34.265351638241285,
+        25.097379937724934,
+        46.60087822800815
+      ],
+      "rotation": [
+        0.06279545907963396,
+        0.9306930264338139,
+        -0.19140532090874707,
+        0.3053378849639621
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "cameras": [
+    {
+      "name": "ShadowDebugCamera",
+      "type": "perspective",
+      "perspective": {
+        "yfov": 1.1344640137963142,
+        "aspectRatio": 1.7777777777777777,
+        "znear": 0.1,
+        "zfar": 128.0
+      }
+    },
+    {
+      "name": "DirectionalLightCamera",
+      "type": "perspective",
+      "perspective": {
+        "yfov": 0.7853981633974483,
+        "aspectRatio": 1.7777777777777777,
+        "znear": 0.1,
+        "zfar": 140.0
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "Mat_Grey_Shadow_Test",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.55,
+          0.55,
+          0.55,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.85
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "ShadowGridCombined",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "ShadowGrid.bin",
+      "byteLength": 365712
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 115488,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 115488,
+      "byteLength": 115488,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 230976,
+      "byteLength": 76992,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 307968,
+      "byteLength": 57744,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 9624,
+      "type": "VEC3",
+      "min": [
+        -13.035000000000002,
+        -0.12,
+        -13.035000000000002
+      ],
+      "max": [
+        13.035000000000002,
+        0.63,
+        13.035000000000002
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 9624,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 9624,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5125,
+      "count": 14436,
+      "type": "SCALAR",
+      "min": [
+        0
+      ],
+      "max": [
+        9623
+      ]
+    }
+  ]
+}

@@ -5,7 +5,8 @@
 #include "Raytracing/PT/path_commons.h"
 #include "RenderPasses/GBufferPass.h"
 
-class PathIntegrator : public Integrator {
+class PathIntegrator : public Integrator
+{
 public:
     void render(RenderGraph& renderGraph) override;
     void initScene(RTSceneEntry& entry) override;
@@ -16,7 +17,6 @@ public:
     // ~PathIntegrator();
 protected:
     GBufferPass                     gbufferPass;
-    LightingPass                    lightingPass;
     std::unique_ptr<PipelineLayout> layout;
     std::unique_ptr<PipelineLayout> tem_layout;
     struct

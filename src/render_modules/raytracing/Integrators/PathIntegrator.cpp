@@ -1,4 +1,4 @@
-﻿#include "PathIntegrator.h"
+#include "PathIntegrator.h"
 
 #include "imgui.h"
 #include "Common/Distrib.hpp"
@@ -12,10 +12,12 @@
 
 #define OFFSET(structure, member) ((int64_t)&((structure*)0)->member)// 64位系�?
 
-void PathIntegrator::render(RenderGraph& renderGraph) {
+void PathIntegrator::render(RenderGraph& renderGraph)
+{
     pcPath.light_num = static_cast<uint32_t>(entry_->lights.size());
 
-    if (!entry_->primAreaBuffersInitialized) {
+    if (!entry_->primAreaBuffersInitialized)
+    {
         initLightAreaDistribution(renderGraph);
     }
 
@@ -23,15 +25,18 @@ void PathIntegrator::render(RenderGraph& renderGraph) {
         pcPath.frame_num = 0;
 
     renderGraph.addRaytracingPass(
-        "PT pass", [&](RenderGraph::Builder& builder, RaytracingPassSettings& settings) {
+        "PT pass", [&](RenderGraph::Builder& builder, RaytracingPassSettings& settings)
+        {
         settings.accel = &entry_->tlas;
         settings.pipelineLayout = layout.get();
         settings.rTPipelineSettings.dims = {width,height,1};
         settings.rTPipelineSettings.maxDepth = 5;
-    
-    
+
+
         auto output = renderGraph.getBlackBoard().getHandle(RT_IMAGE_NAME);
-        builder.writeTexture(output,RenderGraphTexture::Usage::STORAGE); }, [&](RenderPassContext& context) {
+        builder.writeTexture(output,RenderGraphTexture::Usage::STORAGE); },
+        [&](RenderPassContext& context)
+        {
             auto& recorder = context.recorder;
             bindRaytracingResources(recorder);
             recorder.bindPushConstants(pcPath);
@@ -40,7 +45,8 @@ void PathIntegrator::render(RenderGraph& renderGraph) {
             pcPath.frame_num++; });
 }
 
-void PathIntegrator::initScene(RTSceneEntry& entry) {
+void PathIntegrator::initScene(RTSceneEntry& entry)
+{
     Integrator::initScene(entry);
 
     //  return;
@@ -58,16 +64,19 @@ void PathIntegrator::initScene(RTSceneEntry& entry) {
     pcPath.light_num = entry_->lights.size();
 }
 
-void PathIntegrator::onUpdateGUI() {
+void PathIntegrator::onUpdateGUI()
+{
     int maxDepth = pcPath.max_depth;
     int minDepth = pcPath.min_depth;
     ImGui::SliderInt("Min Depth", &minDepth, 0, pcPath.max_depth);
     ImGui::SliderInt("Max Depth", &maxDepth, 1, 10);
-    if (maxDepth != pcPath.max_depth) {
+    if (maxDepth != pcPath.max_depth)
+    {
         pcPath.max_depth = maxDepth;
         pcPath.frame_num = 0;
     }
-    if (minDepth != pcPath.min_depth) {
+    if (minDepth != pcPath.min_depth)
+    {
         pcPath.min_depth = minDepth;
         pcPath.frame_num = 0;
     }
@@ -81,7 +90,8 @@ void PathIntegrator::onUpdateGUI() {
     ImGui::Checkbox("Visual Material Type", reinterpret_cast<bool*>(&pcPath.visual_material_type));
     ImGui::Checkbox("Visual Albedo", reinterpret_cast<bool*>(&pcPath.visual_albedo));
 }
-PathIntegrator::PathIntegrator(Device& device, PathTracingConfig config) : Integrator(device) {
+PathIntegrator::PathIntegrator(Device& device, PathTracingConfig config) : Integrator(device)
+{
     layout = std::make_unique<PipelineLayout>(device, ShaderPipelineKey{
                                                           "Raytracing/PT/raygen.rgen",
                                                           "Raytracing/PT/miss.rmiss",
@@ -98,4 +108,3 @@ PathIntegrator::PathIntegrator(Device& device, PathTracingConfig config) : Integ
     pcPath.max_depth           = config.max_depth;
     pcPath.min_depth           = config.min_depth;
 }
-

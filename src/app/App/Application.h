@@ -10,6 +10,7 @@
 #include "Gui/Gui.h"
 
 #include <vk_mem_alloc.h>
+#include <limits>
 #include <vector>
 
 #include "Common/Timer.h"
@@ -25,28 +26,30 @@
 // #endif
 
 #ifdef YVK_STANDALONE_APP
-#define EXAMPLE_MAIN                  \
-    int main(int argc, char** argv) { \
-        Example app;                  \
-        app.prepare();                \
-        app.mainloop();               \
-        return 0;                     \
+#define EXAMPLE_MAIN                \
+    int main(int argc, char** argv) \
+    {                               \
+        Example app;                \
+        app.prepare();              \
+        app.mainloop();             \
+        return 0;                   \
     }
 
-#define MAIN(APP_NAME)                \
-    int main(int argc, char** argv) { \
-        APP_NAME app;                 \
-        app.prepare();                \
-        app.mainloop();               \
-        return 0;                     \
+#define MAIN(APP_NAME)              \
+    int main(int argc, char** argv) \
+    {                               \
+        APP_NAME app;               \
+        app.prepare();              \
+        app.mainloop();             \
+        return 0;                   \
     }
 #else
 #define EXAMPLE_MAIN
 #define MAIN(APP_NAME)
 #endif
 
-
-class Application : public WindowEventHandler {
+class Application : public WindowEventHandler
+{
     /**
      * @brief Initializes the window for the application.
      */
@@ -60,14 +63,15 @@ class Application : public WindowEventHandler {
     void initLogger();
 
 public:
-    Application(const char* name, uint32_t width, uint32_t height,RTConfing config = RTConfing());
+    Application(const char* name, uint32_t width, uint32_t height, RTConfing config = RTConfing());
     Application(const char* name, std::string configPath);
-    Application() : Application("Vulkan", 1920, 1080) {
+    Application() : Application("Vulkan", 1920, 1080)
+    {
     }
     virtual ~Application();
 
     virtual void prepare();
-    void inputEvent(const InputEvent& inputEvent) override;
+    void         inputEvent(const InputEvent& inputEvent) override;
 
     void         setFocused(bool focused) override;
     void         mainloop();
@@ -77,36 +81,44 @@ public:
     virtual void onSceneLoaded();
 
 protected:
-    inline void addDeviceExtension(const char* extension, bool optional = true) {
+    inline void addDeviceExtension(const char* extension, bool optional = true)
+    {
         deviceExtensions[extension] = optional;
     }
-    inline void addInstanceExtension(const char* extension, bool optional = true) {
+    inline void addInstanceExtension(const char* extension, bool optional = true)
+    {
         instanceExtensions[extension] = optional;
     }
 
-    virtual void update();
-    virtual void getRequiredInstanceExtensions();
-    virtual void initVk();
-    virtual void drawFrame(RenderGraph& rg) = 0;
-    virtual void updateScene();
-    virtual void onUpdateGUI();
-    virtual void onMouseMove();
-    virtual void onViewUpdated();
-    virtual void preparePerViewData();
-    virtual void onRenderTargetResize(uint32_t width, uint32_t height) {}
-    virtual std::string getLdrImageToSave() {return RENDER_VIEW_PORT_IMAGE_NAME;}
-    virtual std::string getHdrImageToSave() {return RENDER_VIEW_PORT_IMAGE_NAME;}
+    virtual void        update();
+    virtual void        getRequiredInstanceExtensions();
+    virtual void        initVk();
+    virtual void        drawFrame(RenderGraph& rg) = 0;
+    virtual void        updateScene();
+    virtual void        onUpdateGUI();
+    virtual void        onMouseMove();
+    virtual void        onViewUpdated();
+    virtual void        preparePerViewData();
+    virtual void        onRenderTargetResize(uint32_t width, uint32_t height) {}
+    virtual std::string getLdrImageToSave() { return RENDER_VIEW_PORT_IMAGE_NAME; }
+    virtual std::string getHdrImageToSave() { return RENDER_VIEW_PORT_IMAGE_NAME; }
 
     void updateGUI();
     void createRenderContext();
     void resizeRenderTarget(uint32_t width, uint32_t height);
+    void setActiveCamera(uint32_t cameraIndex);
+    void updateDirectionalLightCameras();
+    void ensureDirectionalLightCameras();
+    std::string getCameraGuiName(uint32_t cameraIndex) const;
 
     void handleSaveImage(RenderGraph& graph);
     void resetImageSave();
     //void loadScene(const std::string & path);
 protected:
-    struct RenderGraphProfileView {
-        struct PassTiming {
+    struct RenderGraphProfileView
+    {
+        struct PassTiming
+        {
             std::string name;
             std::string type;
             double      gpuMs{0.0};
@@ -157,33 +169,38 @@ protected:
     uint32_t           frameCounter{0};
     SceneLoadingConfig sceneLoadingConfig;
 
-    struct ImageSave {
+    struct ImageSave
+    {
         bool                    savePng = false;
         bool                    saveExr = false;
         std::unique_ptr<Buffer> buffer{nullptr};
     } imageSave;
 
     bool saveCamera{false};
-    
+
     void handleMouseMove(float x, float y);
-    
+
 protected:
-    bool sceneFirstLoad{true};
-    RTConfing config;
-    bool mRenderGraphProfilingEnabled{true};
-    bool mEditorLayoutInitialized{false};
+    bool                   sceneFirstLoad{true};
+    RTConfing              config;
+    bool                   mRenderGraphProfilingEnabled{true};
+    bool                   mEditorLayoutInitialized{false};
     RenderGraphProfileView mRenderGraphProfile{};
-    std::vector<float> mRenderGraphFrameHistory{};
-    bool mViewportHovered{false};
-    bool mViewportFocused{false};
+    std::vector<float>     mRenderGraphFrameHistory{};
+    bool                   mViewportHovered{false};
+    bool                   mViewportFocused{false};
 
     std::string               mPresentTexture = RENDER_VIEW_PORT_IMAGE_NAME;
     std::vector<std::string>  mCurrentTextures{RENDER_VIEW_PORT_IMAGE_NAME};
+    uint32_t                  mActiveCameraIndex{0};
+    uint32_t                  mLightCameraStartIndex{std::numeric_limits<uint32_t>::max()};
+    uint32_t                  mLightCameraCount{0};
     const char*               mAppName;
     std::unique_ptr<PassBase> mPostProcessPass{};
     //Camera related  variable end
-    VkFence   fence{VK_NULL_HANDLE};
-    std::unique_ptr<Device>               device{nullptr};
+    VkFence                 mFrameFence{VK_NULL_HANDLE};
+    bool                    mUseFrameFence{false};
+    std::unique_ptr<Device> device{nullptr};
 #ifdef NOEBUG
     const bool enableValidationLayers = false;
 #else

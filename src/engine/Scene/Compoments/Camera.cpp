@@ -8,6 +8,7 @@
 
 #include <vec3.hpp>
 #include <gtx/quaternion.hpp>
+#include <gtx/matrix_decompose.hpp>
 // Camera0::Camera0() {
 // }
 
@@ -120,12 +121,14 @@
 //     return mMoveSpeed;
 // }
 
-void Frustum::transform(const glm::mat4& matrix) {
+void Frustum::transform(const glm::mat4& matrix)
+{
     for (auto& p : points)
         p = glm::vec3(matrix * glm::vec4(p, 1.0f));
 }
 
-BBox Frustum::getBBox() const {
+BBox Frustum::getBBox() const
+{
     BBox bbox;
 
     for (auto& p : points)
@@ -133,24 +136,30 @@ BBox Frustum::getBBox() const {
 
     return bbox;
 }
-Camera::Camera() {
+Camera::Camera()
+{
     m_transform = std::make_unique<Transform>();
 }
 
 // Camera::Camera() {}
-Camera::~Camera() {
+Camera::~Camera()
+{
 }
 
-void Camera::update(float deltaTime) {
-    if (moving() || firstUpdate) {
+void Camera::update(float deltaTime)
+{
+    if (moving() || firstUpdate)
+    {
         {
             // mMoveSpeed += deltaTime;
             float moveDistance = deltaTime * mMoveSpeed;
 
-            if (keys.up) {
+            if (keys.up)
+            {
                 walk(-moveDistance);
             }
-            if (keys.down) {
+            if (keys.down)
+            {
                 walk(moveDistance);
             }
             if (keys.left)
@@ -160,19 +169,22 @@ void Camera::update(float deltaTime) {
             updateViewMatrix();
             firstUpdate = false;
         }
-    } else {
+    }
+    else
+    {
         // mMoveSpeed = 1.f;
     }
 }
 
-void Camera::onShowInEditor() {
+void Camera::onShowInEditor()
+{
     glm::vec3 pos = getPosition();
     ImGui::Text("Camera Position: %.2f %.2f %.2f", pos.x, pos.y, pos.z);
     glm::quat rotat = getTransform()->getRotation();
     ImGui::Text("Camera Rotation: %.2f %.2f %.2f %.2f", rotat.x, rotat.y, rotat.z, rotat.w);
     // ImGui::PopItemWidth();
     ImGui::NextColumn();
-  //  ImGui::InputFloat("Camera Move Speed", &mMoveSpeed);
+    //  ImGui::InputFloat("Camera Move Speed", &mMoveSpeed);
 
     const char* mode[]{
         "Perspective",
@@ -188,16 +200,17 @@ void Camera::onShowInEditor() {
 
     ImGui::SliderFloat("Move Speed", &mMoveSpeed, 0.0f, 100.0f);
     ImGui::Checkbox("Flip Y", &flipYTemp);
-    if (flipYTemp != flipY) {
+    if (flipYTemp != flipY)
+    {
         flipY = flipYTemp;
     }
 
-    //Todo Add cache 
+    //Todo Add cache
     updateProjMatrix();
-
 }
 
-void Camera::setOrthographic(float screenWidth, float screenHeight, float zn, float zf) noexcept {
+void Camera::setOrthographic(float screenWidth, float screenHeight, float zn, float zf) noexcept
+{
     m_screenWidth  = screenWidth;
     m_screenHeight = screenHeight;
     m_nearZ        = zn;
@@ -207,7 +220,8 @@ void Camera::setOrthographic(float screenWidth, float screenHeight, float zn, fl
     setViewport(0.0f, 0.0f, screenWidth, screenHeight);
 }
 
-void Camera::setPerspective(float fovY, float screenWidth, float screenHeight, float zn, float zf) noexcept {
+void Camera::setPerspective(float fovY, float screenWidth, float screenHeight, float zn, float zf) noexcept
+{
     m_screenWidth  = screenWidth;
     m_screenHeight = screenHeight;
     m_fovY         = fovY;
@@ -219,7 +233,8 @@ void Camera::setPerspective(float fovY, float screenWidth, float screenHeight, f
     setViewport(0.0f, 0.0f, screenWidth, screenHeight);
 }
 
-void Camera::setViewport(float x, float y, float width, float height) noexcept {
+void Camera::setViewport(float x, float y, float width, float height) noexcept
+{
     const float safeScreenWidth  = std::max(m_screenWidth, 1.0f);
     const float safeScreenHeight = std::max(m_screenHeight, 1.0f);
     const float safeX            = std::isfinite(x) ? x : 0.0f;
@@ -230,7 +245,7 @@ void Camera::setViewport(float x, float y, float width, float height) noexcept {
     m_viewport = Rect(safeX, safeY, safeX + safeWidth, safeY + safeHeight);
     m_normalizedViewport =
         Rect(safeX / safeScreenWidth, safeY / safeScreenHeight, (safeX + safeWidth) / safeScreenWidth, (safeY + safeHeight) / safeScreenHeight);
-    m_aspect             = m_viewport.width() / m_viewport.height();
+    m_aspect = m_viewport.width() / m_viewport.height();
 
     float nz = useInverseDepth ? m_farZ : m_nearZ;
     float fz = useInverseDepth ? m_nearZ : m_farZ;
@@ -246,7 +261,8 @@ void Camera::setViewport(float x, float y, float width, float height) noexcept {
     m_projInv = glm::inverse(m_proj);
 }
 
-void Camera::resize(float screenWidth, float screenHeight) {
+void Camera::resize(float screenWidth, float screenHeight)
+{
     m_screenWidth  = std::max(screenWidth, 1.0f);
     m_screenHeight = std::max(screenHeight, 1.0f);
 
@@ -257,7 +273,8 @@ void Camera::resize(float screenWidth, float screenHeight) {
 
     if (!std::isfinite(normalizedMinX) || !std::isfinite(normalizedMinY) || !std::isfinite(normalizedMaxX) ||
         !std::isfinite(normalizedMaxY) ||
-        m_normalizedViewport.width() <= 0.0f || m_normalizedViewport.height() <= 0.0f) {
+        m_normalizedViewport.width() <= 0.0f || m_normalizedViewport.height() <= 0.0f)
+    {
         setViewport(0.0f, 0.0f, m_screenWidth, m_screenHeight);
         return;
     }
@@ -268,7 +285,8 @@ void Camera::resize(float screenWidth, float screenHeight) {
                 m_normalizedViewport.height() * m_screenHeight);
 }
 
-void Camera::updateViewMatrix() noexcept {
+void Camera::updateViewMatrix() noexcept
+{
     auto transform = m_transform.get();
 
     glm::mat3 rotation = glm::toMat3(transform->getRotation());
@@ -308,7 +326,8 @@ void Camera::updateViewMatrix() noexcept {
     m_viewInv     = glm::inverse(m_view);
     m_viewProjInv = m_viewInv * m_projInv;
 }
-void Camera::updateProjMatrix() noexcept {
+void Camera::updateProjMatrix() noexcept
+{
     float nz = useInverseDepth ? m_farZ : m_nearZ;
     float fz = useInverseDepth ? m_nearZ : m_farZ;
 
@@ -323,7 +342,8 @@ void Camera::updateProjMatrix() noexcept {
     updateViewMatrix();
 }
 
-glm::vec3 Camera::screenToWorldPoint(const glm::vec3& p) const noexcept {
+glm::vec3 Camera::screenToWorldPoint(const glm::vec3& p) const noexcept
+{
     // Convert to NDC space
     glm::vec4 point(screenToNDC(p), 1.f);
 
@@ -334,14 +354,16 @@ glm::vec3 Camera::screenToWorldPoint(const glm::vec3& p) const noexcept {
     return glm::vec3(point);
 }
 
-glm::vec3 Camera::screenToNDC(const glm::vec3& p) const noexcept {
+glm::vec3 Camera::screenToNDC(const glm::vec3& p) const noexcept
+{
     return glm::vec3(
         p.x / m_screenWidth * 2.0f - 1.0f,
         p.y / m_screenHeight * 2.0f - 1.0f,
         (p.z - m_nearZ) / (m_farZ - m_nearZ) * 2.0f - 1.0f);
 }
 
-glm::vec3 Camera::worldToScreenPoint(const glm::vec3& worldPoint) const noexcept {
+glm::vec3 Camera::worldToScreenPoint(const glm::vec3& worldPoint) const noexcept
+{
     glm::vec4 ndc = m_viewProj * glm::vec4(worldPoint, 1.0f);
     ndc /= ndc.w;
     return glm::vec3((ndc.x * 0.5f + 0.5f) * m_screenWidth,
@@ -353,14 +375,16 @@ glm::vec3 Camera::screenToViewportPoint(const glm::vec3& p) const noexcept { ret
 
 glm::vec3 Camera::viewportToScreenPoint(const glm::vec3& p) const noexcept { return glm::vec3(p.x + m_viewport.minX(), p.y + m_viewport.minY(), p.z); }
 
-glm::vec3 Camera::viewportToNDC(const glm::vec3& p) const noexcept {
+glm::vec3 Camera::viewportToNDC(const glm::vec3& p) const noexcept
+{
     return glm::vec3(
         p.x / m_viewport.width() * 2.0f - 1.0f,
         p.y / m_viewport.height() * 2.0f - 1.0f,
         (p.z - m_nearZ) / (m_farZ - m_nearZ) * 2.0f - 1.0f);
 }
 
-glm::vec3 Camera::viewportToWorldPoint(const glm::vec3& p) const noexcept {
+glm::vec3 Camera::viewportToWorldPoint(const glm::vec3& p) const noexcept
+{
     // Convert to NDC space
     glm::vec4 point(viewportToNDC(p), 1.f);
 
@@ -371,7 +395,8 @@ glm::vec3 Camera::viewportToWorldPoint(const glm::vec3& p) const noexcept {
     return glm::vec3(point);
 }
 
-glm::vec3 Camera::worldToViewportPoint(const glm::vec3& p) const noexcept {
+glm::vec3 Camera::worldToViewportPoint(const glm::vec3& p) const noexcept
+{
     glm::vec4 ndc = m_viewProj * glm::vec4(p, 1.0f);
     ndc /= ndc.w;
     return glm::vec3((ndc.x * 0.5f + 0.5f) * m_viewport.width(),
@@ -379,7 +404,8 @@ glm::vec3 Camera::worldToViewportPoint(const glm::vec3& p) const noexcept {
                      (ndc.z + 1.f) * (m_farZ - m_nearZ) * 0.5f + m_nearZ);
 }
 
-Ray Camera::screenPointToRay(const glm::vec3& p) const noexcept {
+Ray Camera::screenPointToRay(const glm::vec3& p) const noexcept
+{
     // Convert to NDC space
     glm::vec3 ndcP = screenToNDC(p);
     glm::vec4 start(ndcP, 1.f);
@@ -396,7 +422,8 @@ Ray Camera::screenPointToRay(const glm::vec3& p) const noexcept {
     // return Ray(glm::vec3(start), glm::normalize(glm::vec3(end - start)));
 }
 
-Ray Camera::viewportPointToRay(const glm::vec3& p) const noexcept {
+Ray Camera::viewportPointToRay(const glm::vec3& p) const noexcept
+{
     // Convert to NDC space
     glm::vec3 ndcP = viewportToNDC(p);
     glm::vec4 start(ndcP, 1.f);
@@ -413,14 +440,16 @@ Ray Camera::viewportPointToRay(const glm::vec3& p) const noexcept {
     //return Ray(glm::vec3(start), glm::normalize(glm::vec3(end - start)));
 }
 
-Frustum Camera::getFrustum() const {
+Frustum Camera::getFrustum() const
+{
     float nz = useInverseDepth ? m_farZ : m_nearZ;
     float fz = useInverseDepth ? m_nearZ : m_farZ;
 
     return getFrustum(nz, fz);
 }
 
-Frustum Camera::getFrustum(float nearZ, float farZ) const {
+Frustum Camera::getFrustum(float nearZ, float farZ) const
+{
     Frustum frustum;
 
     float thHFOV = tanf(math::toRadians(getHorizontalFOV() * 0.5f));
@@ -458,7 +487,7 @@ Frustum Camera::getFrustum(float nearZ, float farZ) const {
     frustum.nearBottomRight = glm::vec3(nearBottomRight / nearBottomRight.w);
     frustum.nearTopLeft     = glm::vec3(nearTopLeft / nearTopLeft.w);
     frustum.nearTopRight    = glm::vec3(nearTopRight / nearTopRight.w);
-                                        
+
     frustum.farBottomLeft   = glm::vec3(farBottomLeft / farBottomLeft.w);
     frustum.farBottomRight	= glm::vec3(farBottomRight / farBottomRight.w);
     frustum.farTopLeft		= glm::vec3(farTopLeft / farTopLeft.w);
@@ -468,10 +497,12 @@ Frustum Camera::getFrustum(float nearZ, float farZ) const {
     return frustum;
 }
 
-bool Camera::moving() const {
+bool Camera::moving() const
+{
     return keys.up || keys.down || keys.left || keys.right || mouseButtons.left || mouseButtons.right || mouseButtons.middle;
 }
-void Camera::setPerspective(float fov, float aspect, float zNear, float zFar) {
+void Camera::setPerspective(float fov, float aspect, float zNear, float zFar)
+{
     m_fovY        = fov;
     m_aspect      = aspect;
     m_nearZ       = zNear;
@@ -480,18 +511,62 @@ void Camera::setPerspective(float fov, float aspect, float zNear, float zFar) {
 
     updateProjMatrix();
 }
-void Camera::setRotation(glm::vec3 rotation) {
+void Camera::setRotation(glm::vec3 rotation)
+{
     m_transform->setRotation(math::eulerYZXQuat(rotation));
+    mViewAnglesInitialized = false;
     updateViewMatrix();
 }
-void Camera::setRotation(glm::quat rotation) {
+void Camera::rotateView(float yaw, float pitch) noexcept
+{
+    if (!mViewAnglesInitialized)
+    {
+        syncViewAnglesFromTransform();
+    }
+
+    mYaw += yaw;
+    mPitch += flipY ? -pitch : pitch;
+    const float maxPitch = glm::radians(89.5f);
+    mPitch = glm::clamp(mPitch, -maxPitch, maxPitch);
+
+    glm::vec3 forward;
+    forward.x = std::cos(mPitch) * std::sin(mYaw);
+    forward.y = std::sin(mPitch);
+    forward.z = std::cos(mPitch) * std::cos(mYaw);
+    forward   = glm::normalize(forward);
+
+    glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+    glm::vec3 right = glm::normalize(glm::cross(worldUp, forward));
+    glm::vec3 up    = glm::normalize(glm::cross(forward, right));
+
+    glm::mat3 rotation;
+    rotation[0] = right;
+    rotation[1] = up;
+    rotation[2] = forward;
+
+    m_transform->setRotation(glm::normalize(glm::toQuat(rotation)));
+    updateViewMatrix();
+}
+void Camera::setRotation(glm::quat rotation)
+{
     m_transform->setRotation(rotation);
+    mViewAnglesInitialized = false;
     updateViewMatrix();
 }
-void Camera::setMoveSpeed(float moveSpeed) {
+void Camera::setMoveSpeed(float moveSpeed)
+{
     mMoveSpeed = moveSpeed;
 }
-float Camera::getMoveSpeed() const {
+float Camera::getMoveSpeed() const
+{
     return mMoveSpeed;
+}
+
+void Camera::syncViewAnglesFromTransform() noexcept
+{
+    glm::vec3 forward = glm::normalize(getForward());
+    mPitch = std::asin(glm::clamp(forward.y, -1.0f, 1.0f));
+    mYaw   = std::atan2(forward.x, forward.z);
+    mViewAnglesInitialized = true;
 }
 #include <cmath>

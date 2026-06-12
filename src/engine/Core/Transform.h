@@ -6,9 +6,11 @@
 
 #include <string>
 
-class Transform {
+class Transform
+{
 public:
-    Transform() {
+    Transform()
+    {
         updateCache();
     }
 
@@ -123,6 +125,7 @@ public:
 
     void pitch(float angle) noexcept;
     void rotateY(float angle) noexcept;
+    void rotateView(float yaw, float pitch, const glm::vec3& worldUp = glm::vec3(0.0f, 1.0f, 0.0f)) noexcept;
     void roll(float angle) noexcept;
 
     void strafe(float d) noexcept { setPosition(getPosition() + getRight() * d); }

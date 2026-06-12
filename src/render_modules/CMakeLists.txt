@@ -39,6 +39,7 @@ file(GLOB_RECURSE YVK_PBR_RENDERER_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/pbr/*.cpp
 )
 yvk_add_renderer(yvk_renderer_pbr SOURCES "${YVK_PBR_RENDERER_SOURCES}")
+target_link_libraries(yvk_renderer_pbr PUBLIC yvk_renderer_raytracing)
 
 add_library(yvk_renderer INTERFACE)
 target_link_libraries(yvk_renderer INTERFACE

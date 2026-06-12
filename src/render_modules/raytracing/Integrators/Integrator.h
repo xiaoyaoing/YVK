@@ -7,7 +7,8 @@
 class CommandRecorder;
 class View;
 
-class Integrator {
+class Integrator
+{
 public:
     Integrator(Device& device);
     virtual ~Integrator();
@@ -24,7 +25,7 @@ public:
     virtual void bindRaytracingResources(CommandBuffer& commandBuffer, Buffer* sceneDescOverride = nullptr);
     virtual void bindRaytracingResources(CommandRecorder& recorder, Buffer* sceneDescOverride = nullptr);
     virtual void onUpdateGUI() {}
-    void setView(View* view) { mView = view; }
+    void         setView(View* view) { mView = view; }
 
     uint32_t getWidth() const { return width; }
     uint32_t getHeight() const { return height; }

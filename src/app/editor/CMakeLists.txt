@@ -12,6 +12,7 @@ target_link_libraries(yvk_editor
     PRIVATE
         yvk_app
         yvk_renderer
+        yvk_renderer_raytracing
 )
 target_include_directories(yvk_editor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/..

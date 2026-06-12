@@ -10,17 +10,18 @@
 class EditorApplication;
 class RenderGraph;
 
-class EditorRenderer {
+class EditorRenderer
+{
 public:
     virtual ~EditorRenderer() = default;
 
-    virtual std::string_view getName() const = 0;
-    virtual void initialize(EditorApplication& editor) = 0;
-    virtual void onActivated(EditorApplication& editor) = 0;
-    virtual void onSceneLoaded(EditorApplication& editor) = 0;
-    virtual void onResize(EditorApplication& editor, uint32_t width, uint32_t height) {}
-    virtual void render(EditorApplication& editor, RenderGraph& renderGraph) = 0;
-    virtual void updateGui(EditorApplication& editor) = 0;
+    virtual std::string_view getName() const                          = 0;
+    virtual void             initialize(EditorApplication& editor)    = 0;
+    virtual void             onActivated(EditorApplication& editor)   = 0;
+    virtual void             onSceneLoaded(EditorApplication& editor) = 0;
+    virtual void             onResize(EditorApplication& editor, uint32_t width, uint32_t height) {}
+    virtual void             render(EditorApplication& editor, RenderGraph& renderGraph) = 0;
+    virtual void             updateGui(EditorApplication& editor)                        = 0;
 
     virtual std::string getLdrImageToSave() const { return RENDER_VIEW_PORT_IMAGE_NAME; }
     virtual std::string getHdrImageToSave() const { return getLdrImageToSave(); }

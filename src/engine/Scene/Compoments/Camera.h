@@ -66,10 +66,12 @@
 //     // bool rotating{false};
 // };
 
-struct Frustum {
+struct Frustum
+{
     Frustum() {}
 
-    union {
+    union
+    {
         glm::vec3 points[8];
 
         struct
@@ -90,14 +92,16 @@ struct Frustum {
     BBox getBBox() const;
 };
 
-struct Ray {
+struct Ray
+{
 };
 
 /**
 * Default assumption for screen coordinates is (0, 0) in lower left corner, (screenWidth, screenHeight) in upper right corner.
 * The viewport is described in screen coordinates.
 */
-class Camera {
+class Camera
+{
 public:
     Camera();
     ~Camera();
@@ -128,6 +132,8 @@ public:
     void pitch(float angle) const noexcept { m_transform->pitch(flipY ? -angle : angle); }
 
     void rotateY(float angle) const noexcept { m_transform->rotateY(angle); }
+
+    void rotateView(float yaw, float pitch) noexcept;
 
     void roll(float angle) const noexcept { m_transform->roll(angle); }
 
@@ -172,7 +178,11 @@ public:
 
     void setView(glm::mat4& view) { m_view = view; }
 
-    void setFlipY(bool flip) { flipY = flip; flipYTemp = flip; }
+    void setFlipY(bool flip)
+    {
+        flipY     = flip;
+        flipYTemp = flip;
+    }
 
     /**
     * Flips y coordinate in screen space.
@@ -213,14 +223,20 @@ public:
     void  setMoveSpeed(float moveSpeed);
     float getMoveSpeed() const;
 
-    struct {
+private:
+    void syncViewAnglesFromTransform() noexcept;
+
+public:
+    struct
+    {
         bool up{false};
         bool down{false};
         bool left{false};
         bool right{false};
     } keys;
 
-    struct {
+    struct
+    {
         bool left{false};
         bool middle{false};
         bool right{false};
@@ -252,6 +268,9 @@ protected:
     Rect                       m_viewport;
     Rect                       m_normalizedViewport;
     std::unique_ptr<Transform> m_transform;
+    float                      mYaw{0.0f};
+    float                      mPitch{0.0f};
+    bool                       mViewAnglesInitialized{false};
 };
 
 // using Camera = Camera;

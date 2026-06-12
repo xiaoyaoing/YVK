@@ -24,11 +24,11 @@
       "intensity": 1.5
     }
   ],
-  
+
   "integrator": {
     "type": "ddgi"
   },
-  "scene_path": "E:\\code\\Y-VK\\resources\\Sponza\\glTF\\Sponza.gltf",
+  "scene_path": "E:\\code\\Y-VK\\resources\\ShadowGrid\\ShadowGrid.gltf",
   "scene_scale": 1.0,
   "scene_translation": [
     0.0,

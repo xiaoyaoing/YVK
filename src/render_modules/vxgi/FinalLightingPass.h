@@ -2,18 +2,26 @@
 #include "VxgiCommon.h"
 #include "Core/Images/Sampler.h"
 #include "RenderPasses/RenderPassBase.h"
+#include "RenderGraph/BlackBoard.h"
+
+#include <string>
+#include <utility>
 
 class CommandRecorder;
 
-class FinalLightingPass : public PassBase {
+class FinalLightingPass : public PassBase
+{
 public:
     void init() override;
     void render(RenderGraph& rg) override;
     void pushFinalLightingParam(CommandRecorder& recorder);
     void updateGui() override;
+    void setOutputTextureName(std::string name) { mOutputTextureName = std::move(name); }
+    void setDirectLightingScale(float scale) { mVoxelParam.uDirectLighting = scale; }
 
 protected:
-    struct FinalLightingParam {
+    struct FinalLightingParam
+    {
         glm::vec3 volume_center;                // 12
         uint32_t  uRenderingMode{0};            // 16
         float     voxel_size;                   // 20
@@ -30,7 +38,8 @@ protected:
         float     maxTraceDistance{50.f};
         uint32_t  debugMode;
     };
-    enum class RenderingMode : uint32_t {
+    enum class RenderingMode : uint32_t
+    {
         Diffuse            = 0,
         Specular           = 1,
         Roughness          = 2,
@@ -48,4 +57,5 @@ protected:
     uint32_t                        frameIndex{0};
     FinalLightingParam              mVoxelParam{};
     RenderingMode                   _renderingMode{RenderingMode::CombinedGI};
+    std::string                     mOutputTextureName{RENDER_VIEW_PORT_IMAGE_NAME};
 };

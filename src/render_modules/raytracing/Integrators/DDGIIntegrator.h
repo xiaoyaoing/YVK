@@ -9,14 +9,23 @@
 
 #include <variant>
 
-class IBLRenderer {};
-class RayTracerRenderer {};
-class DeferredRenderer {};
-class DDGIRenderer {};
+class IBLRenderer
+{
+};
+class RayTracerRenderer
+{
+};
+class DeferredRenderer
+{
+};
+class DDGIRenderer
+{
+};
 
 using Renderer = std::variant<IBLRenderer, RayTracerRenderer, DeferredRenderer, DDGIRenderer>;
 
-class DDGIIntegrator : public Integrator {
+class DDGIIntegrator : public Integrator
+{
     void render(RenderGraph& graph) override;
 
 public:
