@@ -64,24 +64,7 @@ namespace
         return splits;
     }
 
-    const Camera* getShadowCamera(const Scene* scene, const SgLight& light)
-    {
-        if (!scene || light.lightProperties.shadow_camera_index < 0)
-        {
-            return nullptr;
-        }
-
-        auto& cameras = const_cast<Scene*>(scene)->getCameras();
-        const auto cameraIndex = static_cast<size_t>(light.lightProperties.shadow_camera_index);
-        if (cameraIndex >= cameras.size())
-        {
-            return nullptr;
-        }
-
-        return cameras[cameraIndex].get();
-    }
-
-    DirectionalLightShadowDesc getCascadeLightMVP(const BBox&, const Camera& camera, const Camera* lightCamera, const glm::vec3& lightDir, float splitNear, float splitFar, uint32_t shadowMapSize)
+    DirectionalLightShadowDesc getCascadeLightMVP(const BBox& sceneBBox, const Camera& camera, const glm::vec3& lightDir, float splitNear, float splitFar, uint32_t shadowMapSize)
     {
         glm::vec3 direction = glm::length(lightDir) > 1e-4f ? glm::normalize(lightDir) : glm::vec3(0.0f, -1.0f, 0.0f);
         Frustum   frustum   = camera.getFrustum(splitNear, splitFar);
@@ -99,8 +82,9 @@ namespace
             up = glm::vec3(0.0f, 0.0f, 1.0f);
         }
 
-        glm::vec3 origin = frustumCenter - direction;
-        glm::mat4 view   = lightCamera ? lightCamera->view() : glm::lookAtLH(origin, frustumCenter, up);
+        const float sceneRadius = std::max(glm::length(sceneBBox.extent()) * 0.5f, 1.0f);
+        glm::vec3   origin      = frustumCenter - direction * sceneRadius;
+        glm::mat4   view        = glm::lookAtLH(origin, frustumCenter, up);
 
         glm::vec3 minFrustumLS(FLT_MAX);
         glm::vec3 maxFrustumLS(-FLT_MAX);
@@ -111,23 +95,37 @@ namespace
             maxFrustumLS = glm::max(maxFrustumLS, ls);
         }
 
-        glm::vec3   centerLS  = (minFrustumLS + maxFrustumLS) * 0.5f;
-        glm::vec3   extentLS  = (maxFrustumLS - minFrustumLS) * 0.5f;
-        const float texelSize = (2.0f * std::max(extentLS.x, extentLS.y)) / float(shadowMapSize);
-        if (texelSize > 0.0f)
+        glm::vec3 minSceneLS(FLT_MAX);
+        glm::vec3 maxSceneLS(-FLT_MAX);
+        for (const auto& c : getBBoxCorners(sceneBBox))
         {
-            centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
-            centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
+            glm::vec3 ls = glm::vec3(view * glm::vec4(c, 1.0f));
+            minSceneLS   = glm::min(minSceneLS, ls);
+            maxSceneLS   = glm::max(maxSceneLS, ls);
         }
 
-        float left   = centerLS.x - extentLS.x;
-        float right  = centerLS.x + extentLS.x;
-        float bottom = centerLS.y - extentLS.y;
-        float top    = centerLS.y + extentLS.y;
+        glm::vec2   centerXY   = (glm::vec2(minFrustumLS) + glm::vec2(maxFrustumLS)) * 0.5f;
+        glm::vec2   extentXY   = (glm::vec2(maxFrustumLS) - glm::vec2(minFrustumLS)) * 0.5f;
+        const float minExtent  = 0.05f;
+        extentXY.x             = std::max(extentXY.x, minExtent);
+        extentXY.y             = std::max(extentXY.y, minExtent);
+        const float texelSize = (2.0f * std::max(extentXY.x, extentXY.y)) / float(shadowMapSize);
+        if (texelSize > 0.0f)
+        {
+            centerXY.x = std::floor(centerXY.x / texelSize) * texelSize;
+            centerXY.y = std::floor(centerXY.y / texelSize) * texelSize;
+        }
 
-        const float zMargin = std::max((maxFrustumLS.z - minFrustumLS.z) * 0.05f, 0.1f);
-        float       zNear   = minFrustumLS.z - zMargin;
-        float       zFar    = std::max(zNear + 0.1f, maxFrustumLS.z + zMargin);
+        float left   = centerXY.x - extentXY.x;
+        float right  = centerXY.x + extentXY.x;
+        float bottom = centerXY.y - extentXY.y;
+        float top    = centerXY.y + extentXY.y;
+
+        const float zMin    = std::min(minFrustumLS.z, minSceneLS.z);
+        const float zMax    = std::max(maxFrustumLS.z, maxSceneLS.z);
+        const float zMargin = std::max((zMax - zMin) * 0.02f, 0.1f);
+        float       zNear   = zMin - zMargin;
+        float       zFar    = std::max(zNear + 0.1f, zMax + zMargin);
 
         DirectionalLightShadowDesc desc;
         desc.proj  = glm::orthoLH_ZO(left, right, bottom, top, zNear, zFar);
@@ -394,8 +392,7 @@ void ShadowMapPass::render(RenderGraph& rg)
                 continue;
             }
 
-            auto          splits      = getCascadeSplits(*camera, sceneBBox);
-            const Camera* lightCamera = getShadowCamera(scene, lights[i]);
+            auto splits = getCascadeSplits(*camera, sceneBBox);
             for (uint32_t cascadeIndex = 0; cascadeIndex < kActiveCascadeCount; ++cascadeIndex)
             {
                 auto shadowName = std::format("ShadowMapLight{}_Cascade{}", i, cascadeIndex);
@@ -411,7 +408,7 @@ void ShadowMapPass::render(RenderGraph& rg)
                         builder.writeTexture(depth, RenderGraphTexture::Usage::DEPTH_ATTACHMENT);
                     },
 
-                    [light = &lights[i], name = shadowName, i, lastDirectionalLight, cascadeIndex, splits, shadowMapSize, this, &rg, sceneBBox, &view, camera, lightCamera](RenderPassContext& context)
+                    [light = &lights[i], name = shadowName, i, lastDirectionalLight, cascadeIndex, splits, shadowMapSize, this, &rg, sceneBBox, &view, camera](RenderPassContext& context)
                     {
                         auto& recorder = context.recorder;
                         recorder.getPipelineState()
@@ -419,7 +416,7 @@ void ShadowMapPass::render(RenderGraph& rg)
                             .setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS})
                             .setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
 
-                        auto      desc                  = getCascadeLightMVP(sceneBBox, *camera, lightCamera, light->lightProperties.direction, splits[cascadeIndex], splits[cascadeIndex + 1], shadowMapSize);
+                        auto      desc                  = getCascadeLightMVP(sceneBBox, *camera, light->lightProperties.direction, splits[cascadeIndex], splits[cascadeIndex + 1], shadowMapSize);
                         glm::vec3 lightDirection        = glm::length(light->lightProperties.direction) > 1e-4f ? glm::normalize(light->lightProperties.direction) : glm::vec3(0.0f, -1.0f, 0.0f);
                         light->lightProperties.position = sceneBBox.center() - lightDirection * (glm::length(sceneBBox.extent()) + 1.0f);
 
