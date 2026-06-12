@@ -6,6 +6,7 @@
 #include "Core/RenderContext.h"
 #include "Core/View.h"
 #include "Core/math.h"
+#include "Common/Log.h"
 #include "RenderGraph/RenderGraph.h"
 #include "Scene/Scene.h"
 #include "Scene/Compoments/Camera.h"
@@ -41,9 +42,9 @@ namespace
         }};
     }
 
-    uint32_t getCascadeShadowMapSize(uint32_t cascadeIndex)
+    uint32_t getCascadeShadowMapSize()
     {
-        return std::max(kCSMBaseShadowMapSize >> cascadeIndex, 128u);
+        return kCSMBaseShadowMapSize;
     }
 
     std::array<float, MAX_SHADOW_CASCADES + 1> getCascadeSplits(const Camera& camera, const BBox& sceneBBox)
@@ -64,7 +65,7 @@ namespace
         return splits;
     }
 
-    DirectionalLightShadowDesc getCascadeLightMVP(const BBox& sceneBBox, const Camera& camera, const glm::vec3& lightDir, float splitNear, float splitFar, uint32_t shadowMapSize)
+    DirectionalLightShadowDesc getCascadeLightMVP(const Camera& camera, const glm::vec3& lightDir, float splitNear, float splitFar, uint32_t shadowMapSize)
     {
         glm::vec3 direction = glm::length(lightDir) > 1e-4f ? glm::normalize(lightDir) : glm::vec3(0.0f, -1.0f, 0.0f);
         Frustum   frustum   = camera.getFrustum(splitNear, splitFar);
@@ -82,26 +83,25 @@ namespace
             up = glm::vec3(0.0f, 0.0f, 1.0f);
         }
 
-        const float sceneRadius = std::max(glm::length(sceneBBox.extent()) * 0.5f, 1.0f);
-        glm::vec3   origin      = frustumCenter - direction * sceneRadius;
-        glm::mat4   view        = glm::lookAtLH(origin, frustumCenter, up);
+        glm::vec3 minWorld(FLT_MAX);
+        glm::vec3 maxWorld(-FLT_MAX);
+        for (const auto& p : frustum.points)
+        {
+            minWorld = glm::min(minWorld, p);
+            maxWorld = glm::max(maxWorld, p);
+        }
+
+        const float cascadeDiagonal = std::max(glm::length(maxWorld - minWorld), 1.0f);
+        glm::vec3   origin          = frustumCenter - direction * cascadeDiagonal;
+        glm::mat4   lightView       = glm::lookAtLH(origin, frustumCenter, up);
 
         glm::vec3 minFrustumLS(FLT_MAX);
         glm::vec3 maxFrustumLS(-FLT_MAX);
         for (const auto& c : frustum.points)
         {
-            glm::vec3 ls = glm::vec3(view * glm::vec4(c, 1.0f));
+            glm::vec3 ls = glm::vec3(lightView * glm::vec4(c, 1.0f));
             minFrustumLS = glm::min(minFrustumLS, ls);
             maxFrustumLS = glm::max(maxFrustumLS, ls);
-        }
-
-        glm::vec3 minSceneLS(FLT_MAX);
-        glm::vec3 maxSceneLS(-FLT_MAX);
-        for (const auto& c : getBBoxCorners(sceneBBox))
-        {
-            glm::vec3 ls = glm::vec3(view * glm::vec4(c, 1.0f));
-            minSceneLS   = glm::min(minSceneLS, ls);
-            maxSceneLS   = glm::max(maxSceneLS, ls);
         }
 
         glm::vec2   centerXY   = (glm::vec2(minFrustumLS) + glm::vec2(maxFrustumLS)) * 0.5f;
@@ -121,17 +121,40 @@ namespace
         float bottom = centerXY.y - extentXY.y;
         float top    = centerXY.y + extentXY.y;
 
-        const float zMin    = std::min(minFrustumLS.z, minSceneLS.z);
-        const float zMax    = std::max(maxFrustumLS.z, maxSceneLS.z);
+        const float zMin    = minFrustumLS.z;
+        const float zMax    = maxFrustumLS.z;
         const float zMargin = std::max((zMax - zMin) * 0.02f, 0.1f);
         float       zNear   = zMin - zMargin;
         float       zFar    = std::max(zNear + 0.1f, zMax + zMargin);
 
         DirectionalLightShadowDesc desc;
         desc.proj  = glm::orthoLH_ZO(left, right, bottom, top, zNear, zFar);
-        desc.view  = view;
+        desc.view  = lightView;
         desc.zNear = zNear;
         desc.zFar  = zFar;
+
+#ifndef NDEBUG
+        glm::vec2 minNdc(FLT_MAX);
+        glm::vec2 maxNdc(-FLT_MAX);
+        glm::mat4 mvp = desc.proj * desc.view;
+        for (const auto& p : frustum.points)
+        {
+            glm::vec4 clip = mvp * glm::vec4(p, 1.0f);
+            glm::vec3 ndc  = glm::vec3(clip) / clip.w;
+            minNdc         = glm::min(minNdc, glm::vec2(ndc));
+            maxNdc         = glm::max(maxNdc, glm::vec2(ndc));
+        }
+        if (minNdc.x < -1.05f || minNdc.y < -1.05f || maxNdc.x > 1.05f || maxNdc.y > 1.05f)
+        {
+            LOGW("CSM cascade frustum outside its own shadow matrix: split [{}, {}], ndc min [{}, {}], max [{}, {}]",
+                 splitNear,
+                 splitFar,
+                 minNdc.x,
+                 minNdc.y,
+                 maxNdc.x,
+                 maxNdc.y);
+        }
+#endif
         return desc;
     }
 
@@ -282,7 +305,12 @@ static DirectionalLightShadowDesc getLightMVP(const BBox& sceneBBox, const glm::
     return desc;
 }
 
-ShadowMapPass::ShadowMapPass() : mSampler(g_context->getDevice().getResourceCache().requestSampler())
+ShadowMapPass::ShadowMapPass() : mSampler(g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                                                    VK_FILTER_LINEAR,
+                                                                                                    1.0f,
+                                                                                                    VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                                                    VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                                                    VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE))
 {
 }
 
@@ -354,6 +382,7 @@ void ShadowMapPass::render(RenderGraph& rg)
                     [&rg, shadowName](RenderGraph::Builder& builder, GraphicPassSettings& settings)
                     {
                         auto depth = rg.createTexture(shadowName, {.extent = VkExtent2D{kSingleShadowMapSize, kSingleShadowMapSize}, .useage = TextureUsage::SUBPASS_INPUT | TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE});
+                        rg.setOutput(depth);
                         auto desc  = RenderGraphPassDescriptor({depth}, {.depthAttachment = depth});
                         desc.setFinalLayout(depth, VulkanLayout::DEPTH_SAMPLER);
                         builder.declare(desc);
@@ -396,12 +425,13 @@ void ShadowMapPass::render(RenderGraph& rg)
             for (uint32_t cascadeIndex = 0; cascadeIndex < kActiveCascadeCount; ++cascadeIndex)
             {
                 auto shadowName = std::format("ShadowMapLight{}_Cascade{}", i, cascadeIndex);
-                auto shadowMapSize = getCascadeShadowMapSize(cascadeIndex);
+                auto shadowMapSize = getCascadeShadowMapSize();
                 rg.addGraphicPass(
                     "CSMShadowMap",
                     [&rg, shadowName, shadowMapSize](RenderGraph::Builder& builder, GraphicPassSettings& settings)
                     {
                         auto depth = rg.createTexture(shadowName, {.extent = VkExtent2D{shadowMapSize, shadowMapSize}, .useage = TextureUsage::SUBPASS_INPUT | TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE});
+                        rg.setOutput(depth);
                         auto desc  = RenderGraphPassDescriptor({depth}, {.depthAttachment = depth});
                         desc.setFinalLayout(depth, VulkanLayout::DEPTH_SAMPLER);
                         builder.declare(desc);
@@ -416,7 +446,7 @@ void ShadowMapPass::render(RenderGraph& rg)
                             .setDepthStencilState({.depthCompareOp = VK_COMPARE_OP_LESS})
                             .setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
 
-                        auto      desc                  = getCascadeLightMVP(sceneBBox, *camera, light->lightProperties.direction, splits[cascadeIndex], splits[cascadeIndex + 1], shadowMapSize);
+                        auto      desc                  = getCascadeLightMVP(*camera, light->lightProperties.direction, splits[cascadeIndex], splits[cascadeIndex + 1], shadowMapSize);
                         glm::vec3 lightDirection        = glm::length(light->lightProperties.direction) > 1e-4f ? glm::normalize(light->lightProperties.direction) : glm::vec3(0.0f, -1.0f, 0.0f);
                         light->lightProperties.position = sceneBBox.center() - lightDirection * (glm::length(sceneBBox.extent()) + 1.0f);
 
@@ -463,6 +493,7 @@ void ShadowMapPass::render(RenderGraph& rg)
                 [&rg, shadowName](RenderGraph::Builder& builder, GraphicPassSettings& settings)
                 {
                     auto depth = rg.createTexture(shadowName, {.extent = VkExtent2D{kShadowMapSize, kShadowMapSize}, .useage = TextureUsage::SUBPASS_INPUT | TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE});
+                    rg.setOutput(depth);
                     auto desc  = RenderGraphPassDescriptor({depth}, {.depthAttachment = depth});
                     desc.setFinalLayout(depth, VulkanLayout::DEPTH_SAMPLER);
                     builder.declare(desc);

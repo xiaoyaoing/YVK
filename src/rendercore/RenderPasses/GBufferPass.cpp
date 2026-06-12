@@ -25,6 +25,30 @@ struct RasterCompositePushConstant
     int padding[3]{};
 };
 
+enum class RasterLightingDebugMode : int
+{
+    Composite       = 0,
+    Direct          = 1,
+    GI              = 2,
+    CSMCascades     = 3,
+    CSMReceiverDepth = 4,
+    CSMMapDepth     = 5,
+    CSMDepthDelta   = 6,
+    CSMShadowUV     = 7,
+    CSMShadowZRange = 8,
+};
+
+static constexpr const char* kRasterLightingDebugModeNames =
+    "Composite\0"
+    "Direct\0"
+    "GI\0"
+    "CSM Cascades\0"
+    "CSM Receiver Depth\0"
+    "CSM Map Depth\0"
+    "CSM Depth Delta\0"
+    "CSM Shadow UV\0"
+    "CSM Shadow Z Range\0";
+
 static const SgLight* getSkyLightFromView(const View* view)
 {
     if (!view || !view->getScene())
@@ -303,7 +327,7 @@ void RasterLightingPass::render(RenderGraph& rg)
 
 void RasterLightingPass::updateGui()
 {
-    ImGui::Combo("Debug Mode", &debugMode, "Composite\0Direct\0GI\0CSM Cascades\0");
+    ImGui::Combo("Debug Mode", &debugMode, kRasterLightingDebugModeNames);
 }
 
 void RasterDirectLightingPass::init()
@@ -362,7 +386,7 @@ void RasterDirectLightingPass::render(RenderGraph& rg)
 
 void RasterDirectLightingPass::updateGui()
 {
-    ImGui::Combo("Debug Mode", &debugMode, "Composite\0Direct\0GI\0CSM Cascades\0");
+    ImGui::Combo("Debug Mode", &debugMode, kRasterLightingDebugModeNames);
 }
 
 void RasterGIPass::init()

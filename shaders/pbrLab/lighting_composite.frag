@@ -14,17 +14,21 @@ layout(push_constant) uniform Params
     int padding[3];
 };
 
+const int DEBUG_MODE_DIRECT = 1;
+const int DEBUG_MODE_GI = 2;
+const int DEBUG_MODE_CSM_CASCADES = 3;
+
 void main()
 {
     vec3 directColor = subpassLoad(direct_lighting).rgb;
     vec3 giColor = subpassLoad(gi_lighting).rgb;
 
-    if (debugMode == 1 || debugMode == 3)
+    if (debugMode == DEBUG_MODE_DIRECT || debugMode == DEBUG_MODE_CSM_CASCADES)
     {
         out_color = vec4(directColor, 1.0);
         return;
     }
-    if (debugMode == 2)
+    if (debugMode == DEBUG_MODE_GI)
     {
         out_color = vec4(giColor, 1.0);
         return;

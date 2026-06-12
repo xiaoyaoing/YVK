@@ -452,25 +452,33 @@ Frustum Camera::getFrustum(float nearZ, float farZ) const
 {
     Frustum frustum;
 
-    float thHFOV = tanf(math::toRadians(getHorizontalFOV() * 0.5f));
-    float thVFOV = tanf(math::toRadians(m_fovY * 0.5f));
+    float nz = useInverseDepth ? farZ : nearZ;
+    float fz = useInverseDepth ? nearZ : farZ;
 
-    // Compute the frustum in view space
-    float xNear = nearZ * thHFOV;
-    float yNear = nearZ * thVFOV;
-    float xFar  = farZ * thHFOV;
-    float yFar  = farZ * thVFOV;
+    glm::mat4 splitProj = m_perspective
+                            ? glm::perspective(glm::radians(m_fovY), m_aspect, nz, fz)
+                            : glm::ortho(0.0f, 1.0f, 0.0f, 1.0f, nz, fz);
+    if (flipY)
+    {
+        splitProj[1][1] *= -1.0f;
+    }
 
-    // Transform to world space
-    frustum.data.nearBottomLeft  = glm::vec3(m_viewInv * glm::vec4(-xNear, -yNear, nearZ, 1.0f));
-    frustum.data.nearBottomRight = glm::vec3(m_viewInv * glm::vec4(xNear, -yNear, nearZ, 1.0f));
-    frustum.data.nearTopLeft     = glm::vec3(m_viewInv * glm::vec4(-xNear, yNear, nearZ, 1.0f));
-    frustum.data.nearTopRight    = glm::vec3(m_viewInv * glm::vec4(xNear, yNear, nearZ, 1.0f));
+    glm::mat4 splitViewProjInv = glm::inverse(splitProj * m_view);
 
-    frustum.data.farBottomLeft  = glm::vec3(m_viewInv * glm::vec4(-xFar, -yFar, farZ, 1.0f));
-    frustum.data.farBottomRight = glm::vec3(m_viewInv * glm::vec4(xFar, -yFar, farZ, 1.0f));
-    frustum.data.farTopLeft     = glm::vec3(m_viewInv * glm::vec4(-xFar, yFar, farZ, 1.0f));
-    frustum.data.farTopRight    = glm::vec3(m_viewInv * glm::vec4(xFar, yFar, farZ, 1.0f));
+    auto unproject = [&splitViewProjInv](float x, float y, float z) {
+        glm::vec4 point = splitViewProjInv * glm::vec4(x, y, z, 1.0f);
+        return glm::vec3(point / point.w);
+    };
+
+    frustum.data.nearBottomLeft  = unproject(-1.0f, -1.0f, 0.0f);
+    frustum.data.nearBottomRight = unproject(1.0f, -1.0f, 0.0f);
+    frustum.data.nearTopLeft     = unproject(-1.0f, 1.0f, 0.0f);
+    frustum.data.nearTopRight    = unproject(1.0f, 1.0f, 0.0f);
+
+    frustum.data.farBottomLeft  = unproject(-1.0f, -1.0f, 1.0f);
+    frustum.data.farBottomRight = unproject(1.0f, -1.0f, 1.0f);
+    frustum.data.farTopLeft     = unproject(-1.0f, 1.0f, 1.0f);
+    frustum.data.farTopRight    = unproject(1.0f, 1.0f, 1.0f);
 
     /*
     glm::vec4 nearBottomLeft  = m_viewProjInv * glm::vec4(-1.0f, -1.0f, -1.0f, 1.0f);
@@ -519,25 +527,23 @@ void Camera::setRotation(glm::vec3 rotation)
 }
 void Camera::rotateView(float yaw, float pitch) noexcept
 {
-    if (!mViewAnglesInitialized)
-    {
-        syncViewAnglesFromTransform();
-    }
+    const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+    const float     pitchDelta = flipY ? -pitch : pitch;
 
-    mYaw += yaw;
-    mPitch += flipY ? -pitch : pitch;
-    const float maxPitch = glm::radians(89.5f);
-    mPitch = glm::clamp(mPitch, -maxPitch, maxPitch);
+    glm::vec3 forward = glm::normalize(getForward());
+    glm::vec3 up      = glm::normalize(getUp());
+    glm::vec3 right   = glm::normalize(getRight());
 
-    glm::vec3 forward;
-    forward.x = std::cos(mPitch) * std::sin(mYaw);
-    forward.y = std::sin(mPitch);
-    forward.z = std::cos(mPitch) * std::cos(mYaw);
-    forward   = glm::normalize(forward);
+    glm::quat yawRotation   = glm::angleAxis(yaw, worldUp);
+    forward                 = glm::normalize(yawRotation * forward);
+    up                      = glm::normalize(yawRotation * up);
+    right                   = glm::normalize(yawRotation * right);
 
-    glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
-    glm::vec3 right = glm::normalize(glm::cross(worldUp, forward));
-    glm::vec3 up    = glm::normalize(glm::cross(forward, right));
+    glm::quat pitchRotation = glm::angleAxis(pitchDelta, right);
+    forward                 = glm::normalize(pitchRotation * forward);
+    up                      = glm::normalize(pitchRotation * up);
+    right                   = glm::normalize(glm::cross(up, forward));
+    up                      = glm::normalize(glm::cross(forward, right));
 
     glm::mat3 rotation;
     rotation[0] = right;
@@ -545,6 +551,7 @@ void Camera::rotateView(float yaw, float pitch) noexcept
     rotation[2] = forward;
 
     m_transform->setRotation(glm::normalize(glm::toQuat(rotation)));
+    syncViewAnglesFromTransform();
     updateViewMatrix();
 }
 void Camera::setRotation(glm::quat rotation)
