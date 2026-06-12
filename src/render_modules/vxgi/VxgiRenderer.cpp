@@ -12,26 +12,33 @@
 #include "VoxelizationPass.h"
 #include "imgui.h"
 
-BBox VxgiRenderer::getBBox(EditorApplication& editor, uint32_t clipmapLevel) {
+BBox VxgiRenderer::getBBox(EditorApplication& editor, uint32_t clipmapLevel)
+{
     float halfSize = 0.5f * mClipRegionBBoxExtentL0 * std::exp2f(float(clipmapLevel));
     return {editor.getCamera().getPosition() - halfSize, editor.getCamera().getPosition() + halfSize};
 }
 
-void VxgiRenderer::updateClipRegions(EditorApplication& editor) {
-    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
+void VxgiRenderer::updateClipRegions(EditorApplication& editor)
+{
+    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+    {
         VxgiContext::getBBoxes()[i] = getBBox(editor, i);
     }
 }
 
-void VxgiRenderer::initialize(EditorApplication& editor) {
-    if (mInitialized) {
+void VxgiRenderer::initialize(EditorApplication& editor)
+{
+    if (mInitialized)
+    {
         return;
     }
 
     GlslCompiler::setForceRecompile(false);
 
-    if (VxgiContext::getBBoxes().empty()) {
-        for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
+    if (VxgiContext::getBBoxes().empty())
+    {
+        for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+        {
             VxgiContext::getBBoxes().push_back(BBox{});
         }
     }
@@ -43,59 +50,74 @@ void VxgiRenderer::initialize(EditorApplication& editor) {
     passes.emplace_back(std::make_unique<CopyAlphaPass>());
     passes.emplace_back(std::make_unique<FinalLightingPass>());
 
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->setView(editor.getView());
     }
     mVisualizeVoxelPass.setView(editor.getView());
 
     ClipMapCleaner::init();
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->init();
     }
     mVisualizeVoxelPass.init();
     mInitialized = true;
 }
 
-void VxgiRenderer::onActivated(EditorApplication& editor) {
+void VxgiRenderer::onActivated(EditorApplication& editor)
+{
     g_context->setFlipViewport(false);
     (void)editor;
 }
 
-void VxgiRenderer::onSceneLoaded(EditorApplication& editor) {
-    editor.finalizeSceneLoaded();
-    for (auto& pass : passes) {
+void VxgiRenderer::onSceneLoaded(EditorApplication& editor)
+{
+    if (!editor.isSceneFinalized())
+    {
+        editor.finalizeSceneLoaded();
+    }
+    for (auto& pass : passes)
+    {
         pass->setView(editor.getView());
     }
     mVisualizeVoxelPass.setView(editor.getView());
     updateClipRegions(editor);
 }
 
-void VxgiRenderer::drawVoxelVisualization(RenderGraph& renderGraph) {
+void VxgiRenderer::drawVoxelVisualization(RenderGraph& renderGraph)
+{
     auto& regions = VxgiContext::getClipmapRegions();
-    bool clear = true;
-    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
-        if (mVisualizeClipRegion[i]) {
-            std::string name = mVisualizeRadiance ? "radiance" : "opacity";
-            bool hasMultipleFaces = mVisualizeRadiance;
-            int numColorComponents = mVisualizeRadiance ? 3 : 1;
+    bool  clear   = true;
+    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+    {
+        if (mVisualizeClipRegion[i])
+        {
+            std::string name               = mVisualizeRadiance ? "radiance" : "opacity";
+            bool        hasMultipleFaces   = mVisualizeRadiance;
+            int         numColorComponents = mVisualizeRadiance ? 3 : 1;
             mVisualizeVoxelPass.visualize3DClipmapGS(renderGraph, renderGraph.getBlackBoard().getHandle(name), regions[i], i, i > 0 ? &regions[i - 1] : nullptr, hasMultipleFaces, numColorComponents, clear);
             clear = false;
         }
     }
 }
 
-void VxgiRenderer::render(EditorApplication& editor, RenderGraph& rg) {
+void VxgiRenderer::render(EditorApplication& editor, RenderGraph& rg)
+{
     VxgiContext::OnFrameBegin();
     updateClipRegions(editor);
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->render(rg);
     }
     drawVoxelVisualization(rg);
     rg.setCutUnUsedResources(false);
 }
 
-void VxgiRenderer::updateGui(EditorApplication&) {
-    for (auto& pass : passes) {
+void VxgiRenderer::updateGui(EditorApplication&)
+{
+    for (auto& pass : passes)
+    {
         pass->updateGui();
     }
     ImGui::Checkbox("C1", &mVisualizeClipRegion[0]);

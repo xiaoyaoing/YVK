@@ -7,7 +7,8 @@
 
 #include <app/App/Application.h>
 
-class PBRLab : public Application {
+class PBRLab : public Application
+{
 public:
     void drawFrame(RenderGraph& rg) override;
     PBRLab();

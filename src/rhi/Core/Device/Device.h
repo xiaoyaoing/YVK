@@ -9,7 +9,8 @@
 
 class ResourceCache;
 
-class Device {
+class Device
+{
 public:
     Device(VkPhysicalDevice                      physicalDevice,
            VkSurfaceKHR                          surface,
@@ -26,7 +27,8 @@ public:
     CommandPool& getCommandPool(VkQueueFlags queueFlags = VK_QUEUE_GRAPHICS_BIT) { return commandPools.at(queueFlags); }
 
     inline VmaAllocator  getMemoryAllocator() const { return allocator; }
-    inline CommandBuffer createCommandBuffer(VkCommandBufferLevel level, bool begin = false, VkQueueFlags queueFlags = VK_QUEUE_GRAPHICS_BIT) {
+    inline CommandBuffer createCommandBuffer(VkCommandBufferLevel level, bool begin = false, VkQueueFlags queueFlags = VK_QUEUE_GRAPHICS_BIT)
+    {
         return getCommandPool(queueFlags).allocateCommandBuffer(level, begin, queueFlags);
     }
     inline ResourceCache&                                   getResourceCache() { return *cache; }

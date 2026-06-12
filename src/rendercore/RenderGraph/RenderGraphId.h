@@ -3,13 +3,11 @@
 #include <cstdint>
 #include <limits>
 
-
 class RenderGraphHandle
 {
 public:
-    using Index = uint16_t;
+    using Index   = uint16_t;
     using Version = uint16_t;
-
 
     struct Hash
     {
@@ -22,14 +20,14 @@ public:
     // std::size_t getHash() const;
 
     // private:
-    explicit RenderGraphHandle(Index index) noexcept: index(index)
+    explicit RenderGraphHandle(Index index) noexcept : index(index)
     {
     }
 
     // index to the resource handle
     static constexpr uint16_t UNINITIALIZED = std::numeric_limits<Index>::max();
 
-    Index index = UNINITIALIZED; // index to a ResourceSlot
+    Index   index   = UNINITIALIZED;// index to a ResourceSlot
     Version version = 0;
 
     // protected:
@@ -49,11 +47,10 @@ public:
 
     RenderGraphHandle& operator=(const RenderGraphHandle& rhs)
     {
-        index = rhs.index;
+        index   = rhs.index;
         version = rhs.version;
         return *this;
     }
-
 
     bool isInitialized() const noexcept { return index != UNINITIALIZED; }
 
@@ -61,7 +58,7 @@ public:
 
     void clear() noexcept
     {
-        index = UNINITIALIZED;
+        index   = UNINITIALIZED;
         version = 0;
     }
 
@@ -93,7 +90,6 @@ public:
 //         }
 //     };
 // }
-
 
 // /** A typed handle on a resource */
 // template <typename RESOURCE>

@@ -6,10 +6,10 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_debug_printf : enable
 
-#include "uvsphere.glsl"
 #include "ddgi_commons.h"
 
-//layout (location = 0) in vec3 aPos;
+layout(location = 0) in vec3 in_position;
+layout(location = 1) in vec3 in_normal;
 
 layout(location = 0) out vec3 normal;
 layout(location = 1) out flat int probe_index;
@@ -24,11 +24,11 @@ layout(set = 0, binding = 2) uniform _SceneUboBuffer { SceneUbo scene_ubo; };
 void main() {
     probe_index = int(gl_InstanceIndex);
 
-    vec3  position       = UVSPHERE[gl_VertexIndex].xyz;
+    vec3  position       = in_position;
     ivec3 probe_grid     = get_probe_coord_by_index(probe_index);
     vec3  probe_position = get_position_by_grid(probe_grid);
 
-    normal = position;
+    normal = normalize(in_normal);
 
     position *= 0.05f;
     position += probe_position;

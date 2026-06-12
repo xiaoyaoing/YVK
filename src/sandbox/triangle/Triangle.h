@@ -7,7 +7,8 @@
 
 #include <app/App/Application.h>
 
-class Example : public Application {
+class Example : public Application
+{
 public:
     void drawFrame(RenderGraph& rg) override;
     Example();

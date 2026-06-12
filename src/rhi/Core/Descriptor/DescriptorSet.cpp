@@ -6,8 +6,10 @@
 #include "Core/ResourceCachingHelper.h"
 #include "Core/Device/Device.h"
 
-DescriptorSet::~DescriptorSet() {
-    if (_descriptorSet != VK_NULL_HANDLE) {
+DescriptorSet::~DescriptorSet()
+{
+    if (_descriptorSet != VK_NULL_HANDLE)
+    {
         //  vkFreeDescriptorSets(_device.getHandle(), , 1, &_descriptorSet);
     }
 }
@@ -16,22 +18,34 @@ DescriptorSet::~DescriptorSet() {
 // std::vector<T>
 
 DescriptorSet::DescriptorSet(Device& device, const DescriptorLayout& descriptorSetLayout, DescriptorPool& descriptorPool, const BindingMap<VkDescriptorBufferInfo>& bufferInfos_, const BindingMap<VkDescriptorImageInfo>& imageInfos_, const BindingMap<VkWriteDescriptorSetAccelerationStructureKHR>& accelInfos_)
-    : _device(device), _descriptorSet(descriptorPool.allocate()), bufferInfos(bufferInfos_), imageInfos(imageInfos_), accelerations(accelInfos_), descriptorSetLayout(&descriptorSetLayout), descriptorPool(&descriptorPool) {
+    : _device(device), _descriptorSet(descriptorPool.allocate()), bufferInfos(bufferInfos_), imageInfos(imageInfos_), accelerations(accelInfos_), descriptorSetLayout(&descriptorSetLayout), descriptorPool(&descriptorPool)
+{
+    rebuildWriteSets();
+}
+
+void DescriptorSet::rebuildWriteSets()
+{
+    writeSets.clear();
+
     std::string buffer_info;
-    for (auto& bufferIt : bufferInfos) {
+    for (auto& bufferIt : bufferInfos)
+    {
         buffer_info += "Binding: " + std::to_string(bufferIt.first) + " ";
-        for (auto& elementIt : bufferIt.second) {
+        for (auto& elementIt : bufferIt.second)
+        {
             buffer_info += "Element: " + std::to_string(elementIt.first) + " " + std::to_string(reinterpret_cast<unsigned long long>(elementIt.second.buffer)) + " " + std::to_string(elementIt.second.offset) + " " + std::to_string(elementIt.second.range) + " ";
         }
     }
 
-    for (auto& bufferIt : bufferInfos) {
+    for (auto& bufferIt : bufferInfos)
+    {
         auto  bindingIndex   = bufferIt.first;
         auto& bufferBindings = bufferIt.second;
 
-        auto& bindingInfo = descriptorSetLayout.getLayoutBindingInfo(bindingIndex);
+        auto& bindingInfo = descriptorSetLayout->getLayoutBindingInfo(bindingIndex);
 
-        for (auto& elementIt : bufferBindings) {
+        for (auto& elementIt : bufferBindings)
+        {
             auto& bufferInfo = elementIt.second;
 
             VkWriteDescriptorSet writeSet{
@@ -48,14 +62,16 @@ DescriptorSet::DescriptorSet(Device& device, const DescriptorLayout& descriptorS
         }
     }
 
-    for (auto& imageIt : imageInfos) {
+    for (auto& imageIt : imageInfos)
+    {
         auto  bindingIndex  = imageIt.first;
         auto& imageBindings = imageIt.second;
 
-        auto& bindingInfo = descriptorSetLayout.getLayoutBindingInfo(bindingIndex);
+        auto& bindingInfo = descriptorSetLayout->getLayoutBindingInfo(bindingIndex);
 
         // std::unordered_map<VkDescriptorType,>
-        for (auto& elementIt : imageBindings) {
+        for (auto& elementIt : imageBindings)
+        {
             auto& imageInfo = elementIt.second;
 
             VkWriteDescriptorSet writeSet{
@@ -72,13 +88,15 @@ DescriptorSet::DescriptorSet(Device& device, const DescriptorLayout& descriptorS
         }
     }
 
-    for (auto& accelIt : accelerations) {
+    for (auto& accelIt : accelerations)
+    {
         auto  bindingIndex  = accelIt.first;
         auto& accelBindings = accelIt.second;
 
-        auto& bindingInfo = descriptorSetLayout.getLayoutBindingInfo(bindingIndex);
+        auto& bindingInfo = descriptorSetLayout->getLayoutBindingInfo(bindingIndex);
 
-        for (auto& elementIt : accelBindings) {
+        for (auto& elementIt : accelBindings)
+        {
             auto& accelInfo = elementIt.second;
 
             VkWriteDescriptorSet writeSet{
@@ -96,57 +114,108 @@ DescriptorSet::DescriptorSet(Device& device, const DescriptorLayout& descriptorS
     }
 }
 
-
-DescriptorSet::DescriptorSet(DescriptorSet&& descriptorSet) : _device(descriptorSet._device), _descriptorSet(descriptorSet._descriptorSet), writeSets(std::move(descriptorSet.writeSets)), mUpdatedBindings(std::move(descriptorSet.mUpdatedBindings)),
-                                                              bufferInfos(std::move(descriptorSet.bufferInfos)), imageInfos(std::move(descriptorSet.imageInfos)), accelerations(std::move(descriptorSet.accelerations)), descriptorSetLayout(descriptorSet.descriptorSetLayout), descriptorPool(descriptorSet.descriptorPool) {
+DescriptorSet::DescriptorSet(DescriptorSet&& descriptorSet) : _device(descriptorSet._device), _descriptorSet(descriptorSet._descriptorSet), mUpdatedBindings(std::move(descriptorSet.mUpdatedBindings)),
+                                                              bufferInfos(std::move(descriptorSet.bufferInfos)), imageInfos(std::move(descriptorSet.imageInfos)), accelerations(std::move(descriptorSet.accelerations)), descriptorSetLayout(descriptorSet.descriptorSetLayout), descriptorPool(descriptorSet.descriptorPool)
+{
     descriptorSet._descriptorSet = VK_NULL_HANDLE;
+    rebuildWriteSets();
 }
-bool DescriptorSet::operator==(const DescriptorSet& desc) const {
-    if (imageInfos.size() != desc.imageInfos.size() || bufferInfos.size() != desc.bufferInfos.size() || accelerations.size() != desc.accelerations.size()) {
+bool DescriptorSet::operator==(const DescriptorSet& desc) const
+{
+    if (imageInfos.size() != desc.imageInfos.size() || bufferInfos.size() != desc.bufferInfos.size() || accelerations.size() != desc.accelerations.size())
+    {
         return false;
     }
 
-    for (auto& bufferIt : bufferInfos) {
+    for (auto& bufferIt : bufferInfos)
+    {
         auto descBufferIt = desc.bufferInfos.find(bufferIt.first);
-        if (descBufferIt == desc.bufferInfos.end()) {
+        if (descBufferIt == desc.bufferInfos.end())
+        {
             return false;
         }
-        if (bufferIt.second.size() != descBufferIt->second.size()) {
+        if (bufferIt.second.size() != descBufferIt->second.size())
+        {
             return false;
         }
-        for (auto& elementIt : bufferIt.second) {
+        for (auto& elementIt : bufferIt.second)
+        {
             auto descElementIt = descBufferIt->second.find(elementIt.first);
-            if (descElementIt == descBufferIt->second.end()) {
+            if (descElementIt == descBufferIt->second.end())
+            {
                 return false;
             }
-            if (elementIt.second.buffer != descElementIt->second.buffer || elementIt.second.offset != descElementIt->second.offset || elementIt.second.range != descElementIt->second.range) {
+            if (elementIt.second.buffer != descElementIt->second.buffer || elementIt.second.offset != descElementIt->second.offset || elementIt.second.range != descElementIt->second.range)
+            {
                 return false;
             }
         }
     }
 
-    for (auto& imageIt : imageInfos) {
+    for (auto& imageIt : imageInfos)
+    {
         auto descImageIt = desc.imageInfos.find(imageIt.first);
-        if (descImageIt == desc.imageInfos.end()) {
+        if (descImageIt == desc.imageInfos.end())
+        {
             return false;
         }
-        if (imageIt.second.size() != descImageIt->second.size()) {
+        if (imageIt.second.size() != descImageIt->second.size())
+        {
             return false;
         }
-        for (auto& elementIt : imageIt.second) {
+        for (auto& elementIt : imageIt.second)
+        {
             auto descElementIt = descImageIt->second.find(elementIt.first);
-            if (descElementIt == descImageIt->second.end()) {
+            if (descElementIt == descImageIt->second.end())
+            {
                 return false;
             }
-            if (elementIt.second.imageView != descElementIt->second.imageView || elementIt.second.imageLayout != descElementIt->second.imageLayout || elementIt.second.sampler != descElementIt->second.sampler) {
+            if (elementIt.second.imageView != descElementIt->second.imageView || elementIt.second.imageLayout != descElementIt->second.imageLayout || elementIt.second.sampler != descElementIt->second.sampler)
+            {
                 return false;
+            }
+        }
+    }
+
+    for (auto& accelIt : accelerations)
+    {
+        auto descAccelIt = desc.accelerations.find(accelIt.first);
+        if (descAccelIt == desc.accelerations.end())
+        {
+            return false;
+        }
+        if (accelIt.second.size() != descAccelIt->second.size())
+        {
+            return false;
+        }
+        for (auto& elementIt : accelIt.second)
+        {
+            auto descElementIt = descAccelIt->second.find(elementIt.first);
+            if (descElementIt == descAccelIt->second.end())
+            {
+                return false;
+            }
+
+            const auto& accelInfo     = elementIt.second;
+            const auto& descAccelInfo = descElementIt->second;
+            if (accelInfo.accelerationStructureCount != descAccelInfo.accelerationStructureCount)
+            {
+                return false;
+            }
+            for (uint32_t i = 0; i < accelInfo.accelerationStructureCount; ++i)
+            {
+                if (accelInfo.pAccelerationStructures[i] != descAccelInfo.pAccelerationStructures[i])
+                {
+                    return false;
+                }
             }
         }
     }
     return true;
 }
 
-void DescriptorSet::update(const std::vector<uint32_t>& bindings_to_update) {
+void DescriptorSet::update(const std::vector<uint32_t>& bindings_to_update)
+{
     // vkUpdateDescriptorSets(_device.getHandle(), 1, &writeSet, 0, nullptr);
     std::vector<VkWriteDescriptorSet> write_operations;
     std::vector<size_t>               write_operation_hashes;
@@ -154,8 +223,10 @@ void DescriptorSet::update(const std::vector<uint32_t>& bindings_to_update) {
     // LOGI("mUpdatedBindings 1 {}", mUpdatedBindings.size())
     // If the 'bindings_to_update' vector is empty, we want to write to all the bindings
     // (but skipping all to-update bindings that haven't been written yet)
-    if (bindings_to_update.empty()) {
-        for (size_t i = 0; i < writeSets.size(); i++) {
+    if (bindings_to_update.empty())
+    {
+        for (size_t i = 0; i < writeSets.size(); i++)
+        {
             const auto& write_operation = writeSets[i];
 
             size_t write_operation_hash = 0;
@@ -165,24 +236,30 @@ void DescriptorSet::update(const std::vector<uint32_t>& bindings_to_update) {
             hash_param(write_pos_hash, write_operation.dstBinding, write_operation.dstArrayElement);
 
             auto update_pair_it = mUpdatedBindings.find(write_pos_hash);
-            if (update_pair_it == mUpdatedBindings.end() || update_pair_it->second != write_operation_hash) {
+            if (update_pair_it == mUpdatedBindings.end() || update_pair_it->second != write_operation_hash)
+            {
                 write_operations.push_back(write_operation);
                 write_operation_hashes.push_back(write_operation_hash);
                 write_pos_hashes.push_back(write_pos_hash);
             }
         }
-    } else {
+    }
+    else
+    {
         // Otherwise we want to update the binding indices present in the 'bindings_to_update' vector.
         // (again, skipping those to update but not updated yet)
-        for (size_t i = 0; i < writeSets.size(); i++) {
+        for (size_t i = 0; i < writeSets.size(); i++)
+        {
             const auto& write_operation = writeSets[i];
 
-            if (std::find(bindings_to_update.begin(), bindings_to_update.end(), write_operation.dstBinding) != bindings_to_update.end()) {
+            if (std::find(bindings_to_update.begin(), bindings_to_update.end(), write_operation.dstBinding) != bindings_to_update.end())
+            {
                 size_t write_operation_hash = 0;
                 hash_param(write_operation_hash, write_operation);
 
                 auto update_pair_it = mUpdatedBindings.find(write_operation.dstBinding);
-                if (update_pair_it == mUpdatedBindings.end() || update_pair_it->second != write_operation_hash) {
+                if (update_pair_it == mUpdatedBindings.end() || update_pair_it->second != write_operation_hash)
+                {
                     write_operations.push_back(write_operation);
                     write_operation_hashes.push_back(write_operation_hash);
                 }
@@ -193,7 +270,8 @@ void DescriptorSet::update(const std::vector<uint32_t>& bindings_to_update) {
     // LOGI("DescriptorSet::update {}", reinterpret_cast<size_t>(this->_descriptorSet));
 
     // Perform the Vulkan call to update the DescriptorSet by executing the write operations
-    if (!write_operations.empty()) {
+    if (!write_operations.empty())
+    {
         vkUpdateDescriptorSets(_device.getHandle(),
                                toUint32(write_operations.size()),
                                write_operations.data(),
@@ -203,7 +281,8 @@ void DescriptorSet::update(const std::vector<uint32_t>& bindings_to_update) {
 
     // Store the bindings from the write operations that were executed by vkUpdateDescriptorSets (and their hash)
     // to prevent overwriting by future calls to "update()"
-    for (size_t i = 0; i < write_operations.size(); i++) {
+    for (size_t i = 0; i < write_operations.size(); i++)
+    {
         mUpdatedBindings[write_pos_hashes[i]] = write_operation_hashes[i];
     }
     // LOGI("mUpdatedBindings 2 {}", mUpdatedBindings.size())

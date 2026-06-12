@@ -24,11 +24,13 @@ class CommandBuffer;
 
 class RenderGraph;
 
-namespace ImGui {
+namespace ImGui
+{
     class FileBrowser;
 }
 
-class Gui {
+class Gui
+{
 public:
     static ImTextureID getFontTextureId();
     static ImTextureID getViewportTextureId();
@@ -73,7 +75,8 @@ protected:
 
     Device& device;
 
-    struct PushConstBlock {
+    struct PushConstBlock
+    {
         glm::vec2 scale;
         glm::vec2 translate;
         int       flipViewPort;

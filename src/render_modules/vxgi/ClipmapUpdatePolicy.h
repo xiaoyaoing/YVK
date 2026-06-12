@@ -1,9 +1,11 @@
 #pragma once
 #include <vector>
 
-class ClipmapUpdatePolicy {
+class ClipmapUpdatePolicy
+{
 public:
-    enum class Type {
+    enum class Type
+    {
         ALL_PER_FRAME,
         ONE_PER_FRAME_PRIORITY// Update Level 0 every 2 frames, level 1 every 4 frames, level 2 every 8 frames...
     };

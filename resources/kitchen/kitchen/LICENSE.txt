@@ -7,6 +7,6 @@ It may be copied, modified and used commercially without permission, as long as:
 
   * Appropriate credit is given to the original author
   * A link to the license is provided
-  
+
 For more information about the license, please see
 https://creativecommons.org/licenses/by/3.0/

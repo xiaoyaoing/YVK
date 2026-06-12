@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 //from https://github.com/AirGuanZ/imgui-filebrowser/blob/master/imfilebrowser.h
 
 #include <algorithm>
@@ -18,7 +18,8 @@
 
 using ImGuiFileBrowserFlags = int;
 
-enum ImGuiFileBrowserFlags_ {
+enum ImGuiFileBrowserFlags_
+{
     ImGuiFileBrowserFlags_SelectDirectory   = 1 << 0,// select directory instead of regular file
     ImGuiFileBrowserFlags_EnterNewFilename  = 1 << 1,// allow user to enter new filename when selecting regular file
     ImGuiFileBrowserFlags_NoModal           = 1 << 2,// file browsing window is modal by default. specify this to use a popup window
@@ -31,8 +32,10 @@ enum ImGuiFileBrowserFlags_ {
     ImGuiFileBrowserFlags_ConfirmOnEnter    = 1 << 9,// confirm selection when pressnig 'ENTER'
 };
 
-namespace ImGui {
-    class FileBrowser {
+namespace ImGui
+{
+    class FileBrowser
+    {
     public:
         // pwd is set to current working directory by default
         explicit FileBrowser(ImGuiFileBrowserFlags flags = 0);
@@ -101,7 +104,8 @@ namespace ImGui {
 
     private:
         template<class Functor>
-        struct ScopeGuard {
+        struct ScopeGuard
+        {
             ScopeGuard(Functor&& t) : func(std::move(t)) {}
 
             ~ScopeGuard() { func(); }
@@ -110,7 +114,8 @@ namespace ImGui {
             Functor func;
         };
 
-        struct FileRecord {
+        struct FileRecord
+        {
             bool                  isDir = false;
             std::filesystem::path name;
             std::string           showName;
@@ -181,8 +186,10 @@ namespace ImGui {
 inline ImGui::FileBrowser::FileBrowser(ImGuiFileBrowserFlags flags)
     : width_(700), height_(450), posX_(0), posY_(0), flags_(flags),
       openFlag_(false), closeFlag_(false), isOpened_(false), ok_(false), posIsSet_(false),
-      rangeSelectionStart_(0), inputNameBuf_(std::make_unique<std::array<char, INPUT_NAME_BUF_SIZE>>()) {
-    if (flags_ & ImGuiFileBrowserFlags_CreateNewDir) {
+      rangeSelectionStart_(0), inputNameBuf_(std::make_unique<std::array<char, INPUT_NAME_BUF_SIZE>>())
+{
+    if (flags_ & ImGuiFileBrowserFlags_CreateNewDir)
+    {
         newDirNameBuf_ =
             std::make_unique<std::array<char, INPUT_NAME_BUF_SIZE>>();
     }
@@ -202,12 +209,14 @@ inline ImGui::FileBrowser::FileBrowser(ImGuiFileBrowserFlags flags)
 }
 
 inline ImGui::FileBrowser::FileBrowser(const FileBrowser& copyFrom)
-    : FileBrowser() {
+    : FileBrowser()
+{
     *this = copyFrom;
 }
 
 inline ImGui::FileBrowser& ImGui::FileBrowser::operator=(
-    const FileBrowser& copyFrom) {
+    const FileBrowser& copyFrom)
+{
     width_  = copyFrom.width_;
     height_ = copyFrom.height_;
 
@@ -238,7 +247,8 @@ inline ImGui::FileBrowser& ImGui::FileBrowser::operator=(
     *inputNameBuf_ = *copyFrom.inputNameBuf_;
 
     openNewDirLabel_ = copyFrom.openNewDirLabel_;
-    if (flags_ & ImGuiFileBrowserFlags_CreateNewDir) {
+    if (flags_ & ImGuiFileBrowserFlags_CreateNewDir)
+    {
         newDirNameBuf_ = std::make_unique<
             std::array<char, INPUT_NAME_BUF_SIZE>>();
         *newDirNameBuf_ = *copyFrom.newDirNameBuf_;
@@ -251,19 +261,22 @@ inline ImGui::FileBrowser& ImGui::FileBrowser::operator=(
     return *this;
 }
 
-inline void ImGui::FileBrowser::SetWindowPos(int posx, int posy) noexcept {
+inline void ImGui::FileBrowser::SetWindowPos(int posx, int posy) noexcept
+{
     posX_     = posx;
     posY_     = posy;
     posIsSet_ = true;
 }
 
-inline void ImGui::FileBrowser::SetWindowSize(int width, int height) noexcept {
+inline void ImGui::FileBrowser::SetWindowSize(int width, int height) noexcept
+{
     assert(width > 0 && height > 0);
     width_  = width;
     height_ = height;
 }
 
-inline void ImGui::FileBrowser::SetTitle(std::string title) {
+inline void ImGui::FileBrowser::SetTitle(std::string title)
+{
     title_     = std::move(title);
     openLabel_ = title_ + "##filebrowser_" +
                  std::to_string(reinterpret_cast<size_t>(this));
@@ -271,7 +284,8 @@ inline void ImGui::FileBrowser::SetTitle(std::string title) {
                        std::to_string(reinterpret_cast<size_t>(this));
 }
 
-inline void ImGui::FileBrowser::Open() {
+inline void ImGui::FileBrowser::Open()
+{
     UpdateFileRecords();
     ClearSelected();
     statusStr_ = std::string();
@@ -279,41 +293,50 @@ inline void ImGui::FileBrowser::Open() {
     closeFlag_ = false;
 }
 
-inline void ImGui::FileBrowser::Close() {
+inline void ImGui::FileBrowser::Close()
+{
     ClearSelected();
     statusStr_ = std::string();
     closeFlag_ = true;
     openFlag_  = false;
 }
 
-inline bool ImGui::FileBrowser::IsOpened() const noexcept {
+inline bool ImGui::FileBrowser::IsOpened() const noexcept
+{
     return isOpened_;
 }
 
-inline void ImGui::FileBrowser::Display() {
+inline void ImGui::FileBrowser::Display()
+{
     PushID(this);
-    ScopeGuard exitThis([this] {
+    ScopeGuard exitThis([this]
+                        {
         openFlag_  = false;
         closeFlag_ = false;
-        PopID();
-    });
+        PopID(); });
 
-    if (openFlag_) {
+    if (openFlag_)
+    {
         OpenPopup(openLabel_.c_str());
     }
     isOpened_ = false;
 
     // open the popup window
 
-    if (openFlag_ && (flags_ & ImGuiFileBrowserFlags_NoModal)) {
-        if (posIsSet_) {
+    if (openFlag_ && (flags_ & ImGuiFileBrowserFlags_NoModal))
+    {
+        if (posIsSet_)
+        {
             SetNextWindowPos(
                 ImVec2(static_cast<float>(posX_), static_cast<float>(posY_)));
         }
         SetNextWindowSize(
             ImVec2(static_cast<float>(width_), static_cast<float>(height_)));
-    } else {
-        if (posIsSet_) {
+    }
+    else
+    {
+        if (posIsSet_)
+        {
             SetNextWindowPos(
                 ImVec2(static_cast<float>(posX_), static_cast<float>(posY_)),
                 ImGuiCond_FirstUseEver);
@@ -322,16 +345,21 @@ inline void ImGui::FileBrowser::Display() {
             ImVec2(static_cast<float>(width_), static_cast<float>(height_)),
             ImGuiCond_FirstUseEver);
     }
-    if (flags_ & ImGuiFileBrowserFlags_NoModal) {
-        if (!BeginPopup(openLabel_.c_str())) {
+    if (flags_ & ImGuiFileBrowserFlags_NoModal)
+    {
+        if (!BeginPopup(openLabel_.c_str()))
+        {
             return;
         }
-    } else if (!BeginPopupModal(openLabel_.c_str(), nullptr, flags_ & ImGuiFileBrowserFlags_NoTitleBar ? ImGuiWindowFlags_NoTitleBar : 0)) {
+    }
+    else if (!BeginPopupModal(openLabel_.c_str(), nullptr, flags_ & ImGuiFileBrowserFlags_NoTitleBar ? ImGuiWindowFlags_NoTitleBar : 0))
+    {
         return;
     }
 
     isOpened_ = true;
-    ScopeGuard endPopup([] { EndPopup(); });
+    ScopeGuard endPopup([]
+                        { EndPopup(); });
 
     // display elements in pwd
 
@@ -340,11 +368,15 @@ inline void ImGui::FileBrowser::Display() {
     char driveStr[]   = {currentDrive, ':', '\0'};
 
     PushItemWidth(4 * GetFontSize());
-    if (BeginCombo("##select_drive", driveStr)) {
-        ScopeGuard guard([&] { EndCombo(); });
+    if (BeginCombo("##select_drive", driveStr))
+    {
+        ScopeGuard guard([&]
+                         { EndCombo(); });
 
-        for (int i = 0; i < 26; ++i) {
-            if (!(drives_ & (1 << i))) {
+        for (int i = 0; i < 26; ++i)
+        {
+            if (!(drives_ & (1 << i)))
+            {
                 continue;
             }
 
@@ -352,7 +384,8 @@ inline void ImGui::FileBrowser::Display() {
             char selectableStr[] = {driveCh, ':', '\0'};
             bool selected        = currentDrive == driveCh;
 
-            if (Selectable(selectableStr, selected) && !selected) {
+            if (Selectable(selectableStr, selected) && !selected)
+            {
                 char newPwd[] = {driveCh, ':', '\\', '\0'};
                 SetPwd(newPwd);
             }
@@ -364,19 +397,23 @@ inline void ImGui::FileBrowser::Display() {
 #endif
 
     int secIdx = 0, newPwdLastSecIdx = -1;
-    for (const auto& sec : pwd_) {
+    for (const auto& sec : pwd_)
+    {
 #ifdef _WIN32
-        if (secIdx == 1) {
+        if (secIdx == 1)
+        {
             ++secIdx;
             continue;
         }
 #endif
 
         PushID(secIdx);
-        if (secIdx > 0) {
+        if (secIdx > 0)
+        {
             SameLine();
         }
-        if (SmallButton(u8StrToStr(sec.u8string()).c_str())) {
+        if (SmallButton(u8StrToStr(sec.u8string()).c_str()))
+        {
             newPwdLastSecIdx = secIdx;
         }
         PopID();
@@ -384,18 +421,22 @@ inline void ImGui::FileBrowser::Display() {
         ++secIdx;
     }
 
-    if (newPwdLastSecIdx >= 0) {
+    if (newPwdLastSecIdx >= 0)
+    {
         int                   i = 0;
         std::filesystem::path newPwd;
-        for (const auto& sec : pwd_) {
-            if (i++ > newPwdLastSecIdx) {
+        for (const auto& sec : pwd_)
+        {
+            if (i++ > newPwdLastSecIdx)
+            {
                 break;
             }
             newPwd /= sec;
         }
 
 #ifdef _WIN32
-        if (newPwdLastSecIdx == 0) {
+        if (newPwdLastSecIdx == 0)
+        {
             newPwd /= "\\";
         }
 #endif
@@ -405,45 +446,57 @@ inline void ImGui::FileBrowser::Display() {
 
     SameLine();
 
-    if (SmallButton("*")) {
+    if (SmallButton("*"))
+    {
         UpdateFileRecords();
 
         std::set<std::filesystem::path> newSelectedFilenames;
-        for (auto& name : selectedFilenames_) {
+        for (auto& name : selectedFilenames_)
+        {
             auto it = std::find_if(
-                fileRecords_.begin(), fileRecords_.end(), [&](const FileRecord& record) {
-                    return name == record.name;
-                });
-            if (it != fileRecords_.end()) {
+                fileRecords_.begin(), fileRecords_.end(), [&](const FileRecord& record)
+                { return name == record.name; });
+            if (it != fileRecords_.end())
+            {
                 newSelectedFilenames.insert(name);
             }
         }
 
-        if (inputNameBuf_ && (*inputNameBuf_)[0]) {
+        if (inputNameBuf_ && (*inputNameBuf_)[0])
+        {
             newSelectedFilenames.insert(inputNameBuf_->data());
         }
     }
 
     bool focusOnInputText = false;
-    if (newDirNameBuf_) {
+    if (newDirNameBuf_)
+    {
         SameLine();
-        if (SmallButton("+")) {
+        if (SmallButton("+"))
+        {
             OpenPopup(openNewDirLabel_.c_str());
             (*newDirNameBuf_)[0] = '\0';
         }
 
-        if (BeginPopup(openNewDirLabel_.c_str())) {
-            ScopeGuard endNewDirPopup([] { EndPopup(); });
+        if (BeginPopup(openNewDirLabel_.c_str()))
+        {
+            ScopeGuard endNewDirPopup([]
+                                      { EndPopup(); });
 
             InputText("name", newDirNameBuf_->data(), newDirNameBuf_->size());
             focusOnInputText |= IsItemFocused();
             SameLine();
 
-            if (Button("ok") && (*newDirNameBuf_)[0] != '\0') {
-                ScopeGuard closeNewDirPopup([] { CloseCurrentPopup(); });
-                if (create_directory(pwd_ / newDirNameBuf_->data())) {
+            if (Button("ok") && (*newDirNameBuf_)[0] != '\0')
+            {
+                ScopeGuard closeNewDirPopup([]
+                                            { CloseCurrentPopup(); });
+                if (create_directory(pwd_ / newDirNameBuf_->data()))
+                {
                     UpdateFileRecords();
-                } else {
+                }
+                else
+                {
                     statusStr_ = "failed to create " +
                                  std::string(newDirNameBuf_->data());
                 }
@@ -462,26 +515,32 @@ inline void ImGui::FileBrowser::Display() {
 
     {
         BeginChild("ch", ImVec2(0, -reserveHeight), true, (flags_ & ImGuiFileBrowserFlags_NoModal) ? ImGuiWindowFlags_AlwaysHorizontalScrollbar : 0);
-        ScopeGuard endChild([] { EndChild(); });
+        ScopeGuard endChild([]
+                            { EndChild(); });
 
         const bool shouldHideRegularFiles =
             (flags_ & ImGuiFileBrowserFlags_HideRegularFiles) &&
             (flags_ & ImGuiFileBrowserFlags_SelectDirectory);
 
-        for (unsigned int rscIndex = 0; rscIndex < fileRecords_.size(); ++rscIndex) {
+        for (unsigned int rscIndex = 0; rscIndex < fileRecords_.size(); ++rscIndex)
+        {
             auto& rsc = fileRecords_[rscIndex];
-            if (!rsc.isDir && shouldHideRegularFiles) {
+            if (!rsc.isDir && shouldHideRegularFiles)
+            {
                 continue;
             }
-            if (!rsc.isDir && !IsExtensionMatched(rsc.extension)) {
+            if (!rsc.isDir && !IsExtensionMatched(rsc.extension))
+            {
                 continue;
             }
-            if (!rsc.name.empty() && rsc.name.c_str()[0] == '$') {
+            if (!rsc.name.empty() && rsc.name.c_str()[0] == '$')
+            {
                 continue;
             }
 
             const bool selected = selectedFilenames_.find(rsc.name) != selectedFilenames_.end();
-            if (Selectable(rsc.showName.c_str(), selected, ImGuiSelectableFlags_DontClosePopups)) {
+            if (Selectable(rsc.showName.c_str(), selected, ImGuiSelectableFlags_DontClosePopups))
+            {
                 const bool wantDir   = flags_ & ImGuiFileBrowserFlags_SelectDirectory;
                 const bool canSelect = rsc.name != ".." && rsc.isDir == wantDir;
                 const bool rangeSelect =
@@ -494,34 +553,49 @@ inline void ImGui::FileBrowser::Display() {
                     (flags_ & ImGuiFileBrowserFlags_MultipleSelection) &&
                     IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
-                if (rangeSelect) {
+                if (rangeSelect)
+                {
                     const unsigned int first = std::min(rangeSelectionStart_, rscIndex);
                     const unsigned int last  = std::max(rangeSelectionStart_, rscIndex);
                     selectedFilenames_.clear();
-                    for (unsigned int i = first; i <= last; ++i) {
-                        if (fileRecords_[i].isDir != wantDir) {
+                    for (unsigned int i = first; i <= last; ++i)
+                    {
+                        if (fileRecords_[i].isDir != wantDir)
+                        {
                             continue;
                         }
-                        if (!wantDir && !IsExtensionMatched(fileRecords_[i].extension)) {
+                        if (!wantDir && !IsExtensionMatched(fileRecords_[i].extension))
+                        {
                             continue;
                         }
                         selectedFilenames_.insert(fileRecords_[i].name);
                     }
-                } else if (selected) {
-                    if (!multiSelect) {
+                }
+                else if (selected)
+                {
+                    if (!multiSelect)
+                    {
                         selectedFilenames_   = {rsc.name};
                         rangeSelectionStart_ = rscIndex;
-                    } else {
+                    }
+                    else
+                    {
                         selectedFilenames_.erase(rsc.name);
                     }
                     (*inputNameBuf_)[0] = '\0';
-                } else if (canSelect) {
-                    if (multiSelect) {
+                }
+                else if (canSelect)
+                {
+                    if (multiSelect)
+                    {
                         selectedFilenames_.insert(rsc.name);
-                    } else {
+                    }
+                    else
+                    {
                         selectedFilenames_ = {rsc.name};
                     }
-                    if (!(flags_ & ImGuiFileBrowserFlags_SelectDirectory)) {
+                    if (!(flags_ & ImGuiFileBrowserFlags_SelectDirectory))
+                    {
 #ifdef _MSC_VER
                         strcpy_s(
                             inputNameBuf_->data(), inputNameBuf_->size(), u8StrToStr(rsc.name.u8string()).c_str());
@@ -532,19 +606,26 @@ inline void ImGui::FileBrowser::Display() {
 #endif
                     }
                     rangeSelectionStart_ = rscIndex;
-                } else {
-                    if (!multiSelect) {
+                }
+                else
+                {
+                    if (!multiSelect)
+                    {
                         selectedFilenames_.clear();
                     }
                 }
             }
 
-            if (IsItemClicked(0) && IsMouseDoubleClicked(0)) {
-                if (rsc.isDir) {
+            if (IsItemClicked(0) && IsMouseDoubleClicked(0))
+            {
+                if (rsc.isDir)
+                {
                     setNewPwd = true;
                     newPwd    = (rsc.name != "..") ? (pwd_ / rsc.name) :
                                                      pwd_.parent_path();
-                } else if (!(flags_ & ImGuiFileBrowserFlags_SelectDirectory)) {
+                }
+                else if (!(flags_ & ImGuiFileBrowserFlags_SelectDirectory))
+                {
                     selectedFilenames_ = {rsc.name};
                     ok_                = true;
                     CloseCurrentPopup();
@@ -553,34 +634,42 @@ inline void ImGui::FileBrowser::Display() {
         }
     }
 
-    if (setNewPwd) {
+    if (setNewPwd)
+    {
         SetPwd(newPwd);
     }
 
     if (!(flags_ & ImGuiFileBrowserFlags_SelectDirectory) &&
-        (flags_ & ImGuiFileBrowserFlags_EnterNewFilename)) {
+        (flags_ & ImGuiFileBrowserFlags_EnterNewFilename))
+    {
         PushID(this);
-        ScopeGuard popTextID([] { PopID(); });
+        ScopeGuard popTextID([]
+                             { PopID(); });
 
         PushItemWidth(-1);
         if (InputText("", inputNameBuf_->data(), inputNameBuf_->size()) &&
-            inputNameBuf_->at(0) != '\0') {
+            inputNameBuf_->at(0) != '\0')
+        {
             selectedFilenames_ = {inputNameBuf_->data()};
         }
         focusOnInputText |= IsItemFocused();
         PopItemWidth();
     }
 
-    if (!focusOnInputText) {
+    if (!focusOnInputText)
+    {
         const bool selectAll = (flags_ & ImGuiFileBrowserFlags_MultipleSelection) &&
                                IsKeyPressed(ImGuiKey_A) && (IsKeyDown(ImGuiKey_LeftCtrl) || IsKeyDown(ImGuiKey_RightCtrl));
-        if (selectAll) {
+        if (selectAll)
+        {
             const bool needDir = flags_ & ImGuiFileBrowserFlags_SelectDirectory;
             selectedFilenames_.clear();
-            for (size_t i = 1; i < fileRecords_.size(); ++i) {
+            for (size_t i = 1; i < fileRecords_.size(); ++i)
+            {
                 auto& record = fileRecords_[i];
                 if (record.isDir == needDir &&
-                    (needDir || IsExtensionMatched(record.extension))) {
+                    (needDir || IsExtensionMatched(record.extension)))
+                {
                     selectedFilenames_.insert(record.name);
                 }
             }
@@ -591,13 +680,18 @@ inline void ImGui::FileBrowser::Display() {
         (flags_ & ImGuiFileBrowserFlags_ConfirmOnEnter) &&
         IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
         IsKeyPressed(ImGuiKey_Enter);
-    if (!(flags_ & ImGuiFileBrowserFlags_SelectDirectory)) {
-        if ((Button(" ok ") || enter) && !selectedFilenames_.empty()) {
+    if (!(flags_ & ImGuiFileBrowserFlags_SelectDirectory))
+    {
+        if ((Button(" ok ") || enter) && !selectedFilenames_.empty())
+        {
             ok_ = true;
             CloseCurrentPopup();
         }
-    } else {
-        if (Button(" ok ") || enter) {
+    }
+    else
+    {
+        if (Button(" ok ") || enter)
+        {
             ok_ = true;
             CloseCurrentPopup();
         }
@@ -610,25 +704,32 @@ inline void ImGui::FileBrowser::Display() {
         ((flags_ & ImGuiFileBrowserFlags_CloseOnEsc) &&
          IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
          IsKeyPressed(ImGuiKey_Escape));
-    if (shouldExit) {
+    if (shouldExit)
+    {
         CloseCurrentPopup();
     }
 
-    if (!statusStr_.empty() && !(flags_ & ImGuiFileBrowserFlags_NoStatusBar)) {
+    if (!statusStr_.empty() && !(flags_ & ImGuiFileBrowserFlags_NoStatusBar))
+    {
         SameLine();
         Text("%s", statusStr_.c_str());
     }
 
-    if (!typeFilters_.empty()) {
+    if (!typeFilters_.empty())
+    {
         SameLine();
         PushItemWidth(8 * GetFontSize());
         if (BeginCombo(
-                "##type_filters", typeFilters_[typeFilterIndex_].c_str())) {
-            ScopeGuard guard([&] { EndCombo(); });
+                "##type_filters", typeFilters_[typeFilterIndex_].c_str()))
+        {
+            ScopeGuard guard([&]
+                             { EndCombo(); });
 
-            for (size_t i = 0; i < typeFilters_.size(); ++i) {
+            for (size_t i = 0; i < typeFilters_.size(); ++i)
+            {
                 bool selected = i == typeFilterIndex_;
-                if (Selectable(typeFilters_[i].c_str(), selected) && !selected) {
+                if (Selectable(typeFilters_[i].c_str(), selected) && !selected)
+                {
                     typeFilterIndex_ = static_cast<unsigned int>(i);
                 }
             }
@@ -637,17 +738,24 @@ inline void ImGui::FileBrowser::Display() {
     }
 }
 
-inline bool ImGui::FileBrowser::HasSelected() const noexcept {
+inline bool ImGui::FileBrowser::HasSelected() const noexcept
+{
     return ok_;
 }
 
-inline bool ImGui::FileBrowser::SetPwd(const std::filesystem::path& pwd) {
-    try {
+inline bool ImGui::FileBrowser::SetPwd(const std::filesystem::path& pwd)
+{
+    try
+    {
         SetPwdUncatched(pwd);
         return true;
-    } catch (const std::exception& err) {
+    }
+    catch (const std::exception& err)
+    {
         statusStr_ = std::string("last error: ") + err.what();
-    } catch (...) {
+    }
+    catch (...)
+    {
         statusStr_ = "last error: unknown";
     }
 
@@ -655,42 +763,50 @@ inline bool ImGui::FileBrowser::SetPwd(const std::filesystem::path& pwd) {
     return false;
 }
 
-inline const class std::filesystem::path& ImGui::FileBrowser::GetPwd() const noexcept {
+inline const class std::filesystem::path& ImGui::FileBrowser::GetPwd() const noexcept
+{
     return pwd_;
 }
 
-inline std::filesystem::path ImGui::FileBrowser::GetSelected() const {
+inline std::filesystem::path ImGui::FileBrowser::GetSelected() const
+{
     // when ok_ is true, selectedFilenames_ may be empty if SelectDirectory
     // is enabled. return pwd in that case.
-    if (selectedFilenames_.empty()) {
+    if (selectedFilenames_.empty())
+    {
         return pwd_;
     }
     return pwd_ / *selectedFilenames_.begin();
 }
 
 inline std::vector<std::filesystem::path>
-ImGui::FileBrowser::GetMultiSelected() const {
-    if (selectedFilenames_.empty()) {
+ImGui::FileBrowser::GetMultiSelected() const
+{
+    if (selectedFilenames_.empty())
+    {
         return {pwd_};
     }
 
     std::vector<std::filesystem::path> ret;
     ret.reserve(selectedFilenames_.size());
-    for (auto& s : selectedFilenames_) {
+    for (auto& s : selectedFilenames_)
+    {
         ret.push_back(pwd_ / s);
     }
 
     return ret;
 }
 
-inline void ImGui::FileBrowser::ClearSelected() {
+inline void ImGui::FileBrowser::ClearSelected()
+{
     selectedFilenames_.clear();
     (*inputNameBuf_)[0] = '\0';
     ok_                 = false;
 }
 
 inline void ImGui::FileBrowser::SetTypeFilters(
-    const std::vector<std::string>& _typeFilters) {
+    const std::vector<std::string>& _typeFilters)
+{
     typeFilters_.clear();
 
     // remove duplicate filter names due to case unsensitivity on windows
@@ -698,10 +814,12 @@ inline void ImGui::FileBrowser::SetTypeFilters(
 #ifdef _WIN32
 
     std::vector<std::string> typeFilters;
-    for (auto& rawFilter : _typeFilters) {
+    for (auto& rawFilter : _typeFilters)
+    {
         std::string lowerFilter = ToLower(rawFilter);
         auto        it          = std::find(typeFilters.begin(), typeFilters.end(), lowerFilter);
-        if (it == typeFilters.end()) {
+        if (it == typeFilters.end())
+        {
             typeFilters.push_back(std::move(lowerFilter));
         }
     }
@@ -714,22 +832,27 @@ inline void ImGui::FileBrowser::SetTypeFilters(
 
     // insert auto-generated filter
     hasAllFilter_ = false;
-    if (typeFilters.size() > 1) {
+    if (typeFilters.size() > 1)
+    {
         hasAllFilter_              = true;
         std::string allFiltersName = std::string();
-        for (size_t i = 0; i < typeFilters.size(); ++i) {
-            if (typeFilters[i] == std::string_view(".*")) {
+        for (size_t i = 0; i < typeFilters.size(); ++i)
+        {
+            if (typeFilters[i] == std::string_view(".*"))
+            {
                 hasAllFilter_ = false;
                 break;
             }
 
-            if (i > 0) {
+            if (i > 0)
+            {
                 allFiltersName += ",";
             }
             allFiltersName += typeFilters[i];
         }
 
-        if (hasAllFilter_) {
+        if (hasAllFilter_)
+        {
             typeFilters_.push_back(std::move(allFiltersName));
         }
     }
@@ -740,13 +863,17 @@ inline void ImGui::FileBrowser::SetTypeFilters(
     typeFilterIndex_ = 0;
 }
 
-inline void ImGui::FileBrowser::SetCurrentTypeFilterIndex(int index) {
+inline void ImGui::FileBrowser::SetCurrentTypeFilterIndex(int index)
+{
     typeFilterIndex_ = static_cast<unsigned int>(index);
 }
 
-inline void ImGui::FileBrowser::SetInputName(std::string_view input) {
-    if (flags_ & ImGuiFileBrowserFlags_EnterNewFilename) {
-        if (input.size() >= static_cast<size_t>(INPUT_NAME_BUF_SIZE)) {
+inline void ImGui::FileBrowser::SetInputName(std::string_view input)
+{
+    if (flags_ & ImGuiFileBrowserFlags_EnterNewFilename)
+    {
+        if (input.size() >= static_cast<size_t>(INPUT_NAME_BUF_SIZE))
+        {
             // If input doesn't fit trim off characters
             input = input.substr(0, INPUT_NAME_BUF_SIZE - 1);
         }
@@ -756,30 +883,40 @@ inline void ImGui::FileBrowser::SetInputName(std::string_view input) {
     }
 }
 
-inline std::string ImGui::FileBrowser::ToLower(const std::string& s) {
+inline std::string ImGui::FileBrowser::ToLower(const std::string& s)
+{
     std::string ret = s;
-    for (char& c : ret) {
+    for (char& c : ret)
+    {
         c = static_cast<char>(std::tolower(c));
     }
     return ret;
 }
 
-inline void ImGui::FileBrowser::UpdateFileRecords() {
+inline void ImGui::FileBrowser::UpdateFileRecords()
+{
     fileRecords_ = {FileRecord{true, "..", "[D] ..", ""}};
 
-    for (auto& p : std::filesystem::directory_iterator(pwd_)) {
+    for (auto& p : std::filesystem::directory_iterator(pwd_))
+    {
         FileRecord rcd;
 
-        if (p.is_regular_file()) {
+        if (p.is_regular_file())
+        {
             rcd.isDir = false;
-        } else if (p.is_directory()) {
+        }
+        else if (p.is_directory())
+        {
             rcd.isDir = true;
-        } else {
+        }
+        else
+        {
             continue;
         }
 
         rcd.name = p.path().filename();
-        if (rcd.name.empty()) {
+        if (rcd.name.empty())
+        {
             continue;
         }
 
@@ -790,14 +927,14 @@ inline void ImGui::FileBrowser::UpdateFileRecords() {
         fileRecords_.push_back(rcd);
     }
 
-    std::sort(fileRecords_.begin(), fileRecords_.end(), [](const FileRecord& L, const FileRecord& R) {
-        return (L.isDir ^ R.isDir) ? L.isDir : (L.name < R.name);
-    });
+    std::sort(fileRecords_.begin(), fileRecords_.end(), [](const FileRecord& L, const FileRecord& R)
+              { return (L.isDir ^ R.isDir) ? L.isDir : (L.name < R.name); });
 
     ClearRangeSelectionState();
 }
 
-inline void ImGui::FileBrowser::SetPwdUncatched(const std::filesystem::path& pwd) {
+inline void ImGui::FileBrowser::SetPwdUncatched(const std::filesystem::path& pwd)
+{
     pwd_ = absolute(pwd);
     UpdateFileRecords();
     selectedFilenames_.clear();
@@ -805,7 +942,8 @@ inline void ImGui::FileBrowser::SetPwdUncatched(const std::filesystem::path& pwd
 }
 
 inline bool ImGui::FileBrowser::IsExtensionMatched(
-    const std::filesystem::path& _extension) const {
+    const std::filesystem::path& _extension) const
+{
 #ifdef _WIN32
     std::filesystem::path extension = ToLower(u8StrToStr(_extension.u8string()));
 #else
@@ -813,19 +951,24 @@ inline bool ImGui::FileBrowser::IsExtensionMatched(
 #endif
 
     // no type filters
-    if (typeFilters_.empty()) {
+    if (typeFilters_.empty())
+    {
         return true;
     }
 
     // invalid type filter index
-    if (static_cast<size_t>(typeFilterIndex_) >= typeFilters_.size()) {
+    if (static_cast<size_t>(typeFilterIndex_) >= typeFilters_.size())
+    {
         return true;
     }
 
     // all type filters
-    if (hasAllFilter_ && typeFilterIndex_ == 0) {
-        for (size_t i = 1; i < typeFilters_.size(); ++i) {
-            if (extension == typeFilters_[i]) {
+    if (hasAllFilter_ && typeFilterIndex_ == 0)
+    {
+        for (size_t i = 1; i < typeFilters_.size(); ++i)
+        {
+            if (extension == typeFilters_[i])
+            {
                 return true;
             }
         }
@@ -833,7 +976,8 @@ inline bool ImGui::FileBrowser::IsExtensionMatched(
     }
 
     // universal filter
-    if (typeFilters_[typeFilterIndex_] == std::string_view(".*")) {
+    if (typeFilters_[typeFilterIndex_] == std::string_view(".*"))
+    {
         return true;
     }
 
@@ -841,12 +985,16 @@ inline bool ImGui::FileBrowser::IsExtensionMatched(
     return extension == typeFilters_[typeFilterIndex_];
 }
 
-inline void ImGui::FileBrowser::ClearRangeSelectionState() {
+inline void ImGui::FileBrowser::ClearRangeSelectionState()
+{
     rangeSelectionStart_ = 9999999;
     const bool dir       = flags_ & ImGuiFileBrowserFlags_SelectDirectory;
-    for (unsigned int i = 1; i < fileRecords_.size(); ++i) {
-        if (fileRecords_[i].isDir == dir) {
-            if (!dir && !IsExtensionMatched(fileRecords_[i].extension)) {
+    for (unsigned int i = 1; i < fileRecords_.size(); ++i)
+    {
+        if (fileRecords_[i].isDir == dir)
+        {
+            if (!dir && !IsExtensionMatched(fileRecords_[i].extension))
+            {
                 continue;
             }
             rangeSelectionStart_ = i;
@@ -856,12 +1004,14 @@ inline void ImGui::FileBrowser::ClearRangeSelectionState() {
 }
 
 #if defined(__cpp_lib_char8_t)
-inline std::string ImGui::FileBrowser::u8StrToStr(std::u8string s) {
+inline std::string ImGui::FileBrowser::u8StrToStr(std::u8string s)
+{
     return std::string(s.begin(), s.end());
 }
 #endif
 
-inline std::string ImGui::FileBrowser::u8StrToStr(std::string s) {
+inline std::string ImGui::FileBrowser::u8StrToStr(std::string s)
+{
     return s;
 }
 
@@ -885,16 +1035,20 @@ inline std::string ImGui::FileBrowser::u8StrToStr(std::string s) {
 
 #endif// #ifdef _INC_WINDOWS
 
-inline std::uint32_t ImGui::FileBrowser::GetDrivesBitMask() {
+inline std::uint32_t ImGui::FileBrowser::GetDrivesBitMask()
+{
     DWORD    mask = GetLogicalDrives();
     uint32_t ret  = 0;
-    for (int i = 0; i < 26; ++i) {
-        if (!(mask & (1 << i))) {
+    for (int i = 0; i < 26; ++i)
+    {
+        if (!(mask & (1 << i)))
+        {
             continue;
         }
         char rootName[4] = {static_cast<char>('A' + i), ':', '\\', '\0'};
         UINT type        = GetDriveTypeA(rootName);
-        if (type == DRIVE_REMOVABLE || type == DRIVE_FIXED || type == DRIVE_REMOTE) {
+        if (type == DRIVE_REMOVABLE || type == DRIVE_FIXED || type == DRIVE_REMOTE)
+        {
             ret |= (1 << i);
         }
     }

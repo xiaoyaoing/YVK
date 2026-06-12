@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Y-VK Shadow 当前实现与 CPU Profile 报告</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --fg: #171717;
+      --muted: #5c6470;
+      --line: #d7dbe1;
+      --panel: #f6f7f9;
+      --accent: #1f5f99;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      color: var(--fg);
+      line-height: 1.58;
+      background: white;
+    }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 36px 44px 56px;
+    }
+    h1 {
+      font-size: 30px;
+      margin: 0 0 12px;
+      letter-spacing: 0;
+    }
+    h2 {
+      font-size: 21px;
+      margin: 28px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    h3 {
+      font-size: 17px;
+      margin: 20px 0 8px;
+    }
+    p { margin: 8px 0; }
+    ul, ol { padding-left: 22px; }
+    li { margin: 5px 0; }
+    code {
+      font-family: Consolas, "Cascadia Mono", monospace;
+      background: #eef1f4;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    pre {
+      background: #f3f5f7;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px 14px;
+      overflow: hidden;
+      white-space: pre-wrap;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      vertical-align: top;
+    }
+    th {
+      background: var(--panel);
+      text-align: left;
+    }
+    .meta {
+      color: var(--muted);
+      margin-bottom: 22px;
+    }
+    .note {
+      border-left: 4px solid var(--accent);
+      background: #f4f8fb;
+      padding: 10px 14px;
+      margin: 14px 0;
+    }
+    .bad {
+      border-left: 4px solid #a33a2b;
+      background: #fff6f4;
+      padding: 10px 14px;
+      margin: 14px 0;
+    }
+    @page { margin: 16mm 14mm; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Y-VK Shadow 当前实现与 CPU Profile 报告</h1>
+  <div class="meta">日期：2026-06-03；代码依据：<code>ShadowMapPass.cpp</code>、<code>shadow.glsl</code>、<code>SgLight.h</code>、<code>View.cpp</code></div>
+
+  <h2>结论</h2>
+  <div class="bad">
+    当前 CPU 慢的最主要原因是 shadow pass 数量过多且每帧重建/绑定：每个方向光固定 4 个 CSM pass，每个点光固定 6 个 face pass，每个 spot 光 1 个 pass，且每个 pass 都创建独立 2048x2048 depth texture、加入 RenderGraph、绑定成 scene texture，并完整遍历绘制场景。
+  </div>
+  <p>以当前 PBR 测试场景自动加的 1 个方向光、1 个点光、1 个 spot 光为例，单帧 shadow 预通道就是 <code>4 + 6 + 1 = 11</code> 个 shadow render pass。若场景是 Sponza 这类 primitive 数较多的场景，CPU 侧会出现大量 pass 构建、lambda 捕获、descriptor 更新、draw 提交和 scene texture binding 增长。</p>
+
+  <h2>点光阴影怎么做的</h2>
+  <h3>数据结构</h3>
+  <p>点光使用 <code>PointShadowDesc</code>，存 6 个 face 的矩阵和 6 个 depth texture index：</p>
+  <pre>struct PointShadowDesc {
+    mat4 face_matrices[6];
+    vec4 face_shadow_indices0; // face 0..3
+    vec4 face_shadow_indices1; // face 4..5
+    vec4 params;               // zNear, zFar, faceCount, padding
+};</pre>
+
+  <h3>Shadow map 生成</h3>
+  <p>当前没有使用 cubemap depth，而是给点光的 6 个方向分别生成 6 张 2D depth texture。代码路径在 <code>ShadowMapPass::render()</code> 的 <code>LIGHT_TYPE::Point</code> 分支。</p>
+  <ol>
+    <li>每个点光遍历 <code>POINT_SHADOW_FACE_COUNT = 6</code>。</li>
+    <li>每个 face 创建一个 RenderGraph graphic pass，名字类似 <code>ShadowMapPointLight{i}_Face{faceIndex}</code>。</li>
+    <li>每个 pass 创建一张 <code>2048x2048</code> depth texture，最终 layout 是 <code>DEPTH_SAMPLER</code>。</li>
+    <li><code>getPointLightFaceMVP()</code> 用 90 度透视投影构造 face view-projection。</li>
+    <li>通过 push constant 上传当前 face 的 <code>mvp</code>，然后 <code>view.bindViewGeom(recorder).drawPrimitives(recorder)</code> 绘制所有可见 primitive。</li>
+    <li>把每个 face 的 texture index 写进 <code>point_shadow_desc.face_shadow_indices0/1</code>，后续 lighting shader 用这些 index 采样。</li>
+  </ol>
+
+  <h3>Face 朝向</h3>
+  <p>当前 6 个 face 方向是：</p>
+  <pre>+X, -X, +Y, -Y, +Z, -Z</pre>
+  <p>对应 up 向量在 <code>getPointLightFaceMVP()</code> 里手动给定。投影是：</p>
+  <pre>proj = perspectiveLH_ZO(90 degrees, aspect = 1, zNear = 0.05, zFar = light.range or 32)</pre>
+
+  <h3>Lighting 采样</h3>
+  <p><code>shadow.glsl</code> 里通过世界坐标与点光位置计算 <code>lightToPixel</code>，选择绝对值最大的轴作为 face：</p>
+  <pre>face = major axis of abs(worldPos - light.position)</pre>
+  <p>然后取该 face 的 shadow matrix，把世界坐标变换到 shadow texture 坐标，用 PCSS 过滤：</p>
+  <pre>shadowCoord = worldToShadowCoord(faceMatrix, worldPos)
+visibility  = filterPCSS(shadowCoord, faceShadowTextureIndex, 3.5 * distanceScale)</pre>
+  <p>所以当前点光 shadow 的本质是“6 张 2D shadow map + shader 里手动 cubemap face selection”。它能跑，但 CPU 和 GPU pass 数都比真正的 layered cubemap 渲染重。</p>
+
+  <h2>CSM 怎么做的</h2>
+  <h3>分段</h3>
+  <p>方向光使用固定 <code>MAX_SHADOW_CASCADES = 4</code>。分段函数是 <code>getCascadeSplits()</code>，用 practical split：uniform 和 logarithmic 混合，混合系数 <code>kCascadeSplitLambda = 0.65</code>。</p>
+  <pre>p = i / 4
+logSplit     = near * pow(far / near, p)
+uniformSplit = near + (far - near) * p
+split[i]     = mix(uniformSplit, logSplit, 0.65)</pre>
+  <p>最远 shadow 距离不是直接用 camera far，而是取：</p>
+  <pre>sceneShadowDistance = max(length(sceneBBox.extent()) * 1.5, near + 32)
+farPlane = min(cameraFar, sceneShadowDistance)</pre>
+
+  <h3>每个 cascade 的矩阵</h3>
+  <p><code>getCascadeLightMVP()</code> 对每个 split 段做：</p>
+  <ol>
+    <li>从 camera 取该 split 的 frustum 8 个角点。</li>
+    <li>求 frustum center 和包围半径 radius。</li>
+    <li>用 light direction 构造 light view。</li>
+    <li>在 light space 中把 center.xy snap 到 shadow texel，减少 shimmering。</li>
+    <li>用半径构造正交投影范围 <code>[-radius, +radius]</code>。</li>
+    <li>用 scene bbox 在 light space 的 z 范围决定 <code>zNear/zFar</code>。</li>
+  </ol>
+
+  <h3>Shadow map 生成与写回</h3>
+  <p>每个方向光固定创建 4 个 RenderGraph pass，每个 pass 一张 <code>2048x2048</code> depth texture。每个 cascade pass 中：</p>
+  <pre>mvp = desc.proj * desc.view
+light.csm_desc.cascade_matrices[cascadeIndex] = mvp
+light.csm_desc.cascade_splits[cascadeIndex] = splitFar
+light.csm_desc.cascade_shadow_indices[cascadeIndex] = textureIndex</pre>
+  <p>后续 <code>View::updateLight()</code> 把 <code>csm_desc</code> 上传到 light uniform buffer。</p>
+
+  <h3>Lighting 采样</h3>
+  <p><code>shadow.glsl</code> 中根据 view space depth 选择 cascade：</p>
+  <pre>viewDepth = abs((ubo.view * vec4(worldPos, 1)).z)
+for each cascade:
+    if viewDepth <= cascade_splits[i]: use i</pre>
+  <p>选中 cascade 后，用对应矩阵和 texture index 做 PCSS：</p>
+  <pre>shadowCoord = worldToShadowCoord(cascadeMatrix, worldPos)
+visibility  = filterPCSS(shadowCoord, cascadeTextureIndex, 3.0 * cascadeScale)</pre>
+
+  <h2>为什么 CPU Profile 会慢</h2>
+  <table>
+    <tr><th>问题</th><th>当前行为</th><th>CPU 影响</th></tr>
+    <tr><td>pass 数量爆炸</td><td>方向光 4 pass，点光 6 pass，spot 1 pass</td><td>每帧 RenderGraph node、descriptor、pipeline state、command recording 增多</td></tr>
+    <tr><td>每 pass 完整 draw scene</td><td>所有 shadow pass 都调用 <code>drawPrimitives()</code></td><td>Sponza primitive 多时 CPU draw submission 成倍增长</td></tr>
+    <tr><td>每帧创建 RenderGraph texture</td><td>每个 shadow pass 都 <code>rg.createTexture()</code></td><td>资源声明、黑板查找、layout tracking 开销增加</td></tr>
+    <tr><td>每帧 bindTexture 增长</td><td>shadow pass 中调用 <code>view.bindTexture()</code> 把 shadow map 加进 external texture bindings</td><td>如果没有清理，每帧 descriptor 数量可能增长，后续 <code>bindViewShading()</code> 遍历更多 texture</td></tr>
+    <tr><td>光照 UBO 多次 dirty</td><td>每个 cascade/face 都 <code>view.setLightDirty(true)</code></td><td>同一帧多次标脏，下一次 shading 更新整块 light buffer</td></tr>
+    <tr><td>2048 固定分辨率</td><td>所有 cascade/face 都 2048</td><td>GPU 压力大，CPU 也要管理更多重资源</td></tr>
+    <tr><td>点光用 6 张 2D texture</td><td>没有 layered cubemap 或 atlas</td><td>pass、texture、descriptor 数量都比 layered 渲染高</td></tr>
+  </table>
+
+  <h2>最优先要改的点</h2>
+  <ol>
+    <li><strong>修 external texture 生命周期。</strong> Shadow map 不应该每帧通过 <code>View::bindTexture()</code> 无限追加。应该每帧开始清掉上一帧 shadow external bindings，或者让 ShadowMapPass 维护稳定 shadow texture handles/index table。</li>
+    <li><strong>做 shadow atlas / texture array。</strong> CSM 4 cascade 可以进一个 2D array 或 atlas；点光 6 face 可以进 cubemap array/layered 2D array。这样 descriptor 数从 N 张 texture 降到少数几个 array texture。</li>
+    <li><strong>点光用 layered rendering。</strong> 6 face 可以用 geometry shader / multiview / 6 pass 但同一 image array。至少先把 6 张 texture 合成一个 array，减少 descriptor 和 render graph texture 数。</li>
+    <li><strong>按需更新 shadow。</strong> 静态光和静态场景不必每帧重画 shadow map。只有 camera 影响 CSM，因此 CSM 可以每帧，点光/spot 静态时可缓存。</li>
+    <li><strong>减少默认 shadow pass。</strong> 测试场景默认同时开方向光、spot、point shadow，单帧 11 pass 很重。默认可以只开 sun CSM，点光/spot 需要时再打开。</li>
+    <li><strong>做 caster culling。</strong> 每个 light/cascade/face 只绘制落在该 shadow frustum 里的 primitive，而不是全场景。</li>
+    <li><strong>CSM cascade 降级。</strong> 默认 4 cascade 可降到 3 或 2，远 cascade 降分辨率。现在所有 cascade 都是 2048。</li>
+  </ol>
+
+  <h2>建议的具体改造顺序</h2>
+  <ol>
+    <li>先修 <code>View::bindTexture()</code> 对 shadow map 的每帧累积问题。这个会直接影响 CPU descriptor 绑定和内存增长。</li>
+    <li>把 <code>ShadowMapPass</code> 的输出改成稳定资源：<code>ShadowAtlas</code> 或 <code>ShadowTextureArray</code>，light 里保存 atlas rect/layer，而不是每帧追加 scene texture index。</li>
+    <li>点光从 6 张 2048 2D 改成 1 个 6-layer depth texture；shader 采样改为 texture array index。</li>
+    <li>CSM 从 4 张 2048 2D 改成 1 个 4-layer depth texture；cascade index 对应 layer。</li>
+    <li>加入 shadow update policy：static point/spot shadow cache；CSM 只在 camera/light/scene bounds 变化时更新矩阵和贴图。</li>
+    <li>最后再做 PCSS/VSM/inline RT 的质量和性能调参。</li>
+  </ol>
+
+  <h2>关于当前 inline RT shader 问题</h2>
+  <p>我刚才运行 editor 时看到过一个 validation：普通 shader include <code>shadow.glsl</code> 后无条件声明 <code>layout(set=3) accelerationStructureEXT tlas</code>，导致即使不是 inline RT shadow，也静态依赖 set 3。正确做法是用 <code>ENABLE_INLINE_RT_SHADOW</code> 编译期开关保护 TLAS 和 rayQuery 代码，只有 inline RT variant 使用 set 3。这个属于 shader variant 问题，和本报告的 CPU shadow pass 慢是两个问题。</p>
+
+  <h2>一句话总结</h2>
+  <p>当前点光阴影是 6 face 2D shadow map，CSM 是 4 cascade 2D shadow map；质量路径能解释，但 CPU 慢很正常，因为默认一帧要跑 11 个 2048 shadow pass 并重复全场景绘制，还可能每帧追加 shadow texture binding。优先把 shadow texture/index 管理稳定化，再做 atlas/array/layered rendering。</p>
+</main>
+</body>
+</html>

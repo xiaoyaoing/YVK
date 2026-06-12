@@ -8,9 +8,11 @@
 
 #define VK_KHR_get_physical_device_properties2 1
 
-namespace vkCommon {
+namespace vkCommon
+{
 
-    VkViewport initializers::viewport(float width, float height, float minDepth, float maxDepth, bool flipViewPort) {
+    VkViewport initializers::viewport(float width, float height, float minDepth, float maxDepth, bool flipViewPort)
+    {
         VkViewport viewport{};
         viewport.width    = width;
         viewport.height   = flipViewPort ? -height : height;
@@ -28,7 +30,8 @@ namespace vkCommon {
         VkImageLayout           new_layout,
         VkImageSubresourceRange subresource_range,
         VkPipelineStageFlags    src_mask,
-        VkPipelineStageFlags    dst_mask) {
+        VkPipelineStageFlags    dst_mask)
+    {
         // Create an image barrier object
         VkImageMemoryBarrier barrier{};
         barrier.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -42,7 +45,8 @@ namespace vkCommon {
         // Source layouts (old)
         // Source access mask controls actions that have to be finished on the old layout
         // before it will be transitioned to the new layout
-        switch (old_layout) {
+        switch (old_layout)
+        {
             case VK_IMAGE_LAYOUT_UNDEFINED:
                 // Image layout is undefined (or does not matter)
                 // Only valid as initial layout
@@ -93,7 +97,8 @@ namespace vkCommon {
 
         // Target layouts (new)
         // Destination access mask controls the dependency for the new image layout
-        switch (new_layout) {
+        switch (new_layout)
+        {
             case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
                 // Image will be used as a transfer destination
                 // Make sure any writes to the image have been finished
@@ -121,7 +126,8 @@ namespace vkCommon {
             case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
                 // Image will be read in a shader (sampler, input attachment)
                 // Make sure any writes to the image have been finished
-                if (barrier.srcAccessMask == 0) {
+                if (barrier.srcAccessMask == 0)
+                {
                     barrier.srcAccessMask = VK_ACCESS_HOST_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
                 }
                 barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
@@ -145,7 +151,8 @@ namespace vkCommon {
             &barrier);
     }
 
-    VkPipelineRasterizationConservativeStateCreateInfoEXT rasterizationConservativeStateCreateInfo(float extraPrimitiveOverestimationSize, VkConservativeRasterizationModeEXT mode) {
+    VkPipelineRasterizationConservativeStateCreateInfoEXT rasterizationConservativeStateCreateInfo(float extraPrimitiveOverestimationSize, VkConservativeRasterizationModeEXT mode)
+    {
         VkPipelineRasterizationConservativeStateCreateInfoEXT rasterization_conservative_state_create_info{};
         rasterization_conservative_state_create_info.sType                            = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_CONSERVATIVE_STATE_CREATE_INFO_EXT;
         rasterization_conservative_state_create_info.flags                            = 0;
@@ -155,7 +162,8 @@ namespace vkCommon {
         return rasterization_conservative_state_create_info;
     }
 
-    VkPhysicalDeviceConservativeRasterizationPropertiesEXT conservativeRasterizationProperties(VkPhysicalDevice physicalDevice) {
+    VkPhysicalDeviceConservativeRasterizationPropertiesEXT conservativeRasterizationProperties(VkPhysicalDevice physicalDevice)
+    {
         // PFN_vkGetPhysicalDeviceProperties2KHR vkGetPhysicalDeviceProperties2KHR = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2KHR>(vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceProperties2KHR"));
         //    assert(vkGetPhysicalDeviceProperties2KHR);
 
@@ -167,4 +175,4 @@ namespace vkCommon {
         vkGetPhysicalDeviceProperties2KHR(physicalDevice, &deviceProps2);
         return conservativeRasterProps;
     }
-}
+}// namespace vkCommon

@@ -13,13 +13,15 @@ IBL* g_ibl = nullptr;
 static constexpr uint32_t IrradianceCubeDim    = 64;
 static constexpr uint32_t PrefilteredEnvMapDim = 512;
 
-struct PrefilteredEnvMapPushConstant {
+struct PrefilteredEnvMapPushConstant
+{
     float roughness;
     uint  numSamples = 32;
     ivec2 size;
 };
 
-struct PrefilteredCubeMapPushConstant {
+struct PrefilteredCubeMapPushConstant
+{
     float deltaPhi   = (2.0f * float(math::PI)) / 180.0f;
     float deltaTheta = (0.5f * float(math::PI)) / 64.0f;
     uint  mip_level;
@@ -27,25 +29,30 @@ struct PrefilteredCubeMapPushConstant {
     ivec2 size;
 };
 
-struct BrdfLUTPushConstant {
+struct BrdfLUTPushConstant
+{
     float deltaCos;
     float deltaTheta;
     ivec2 size;
 };
 
-void IBL::generatePrefilteredCubeMap(RenderGraph& rg) {
+void IBL::generatePrefilteredCubeMap(RenderGraph& rg)
+{
     rg.addComputePass(
         "Generate IrradianceCube Map",
-        [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
+        [&](RenderGraph::Builder& builder, ComputePassSettings& settings)
+        {
             builder.writeTexture(rg.getBlackBoard().getHandle("irradianceCube"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = cubeMapLayout.get();
         },
-        [&](RenderPassContext& context) {
-            auto& recorder = context.recorder;
+        [&](RenderPassContext& context)
+        {
+            auto&                          recorder = context.recorder;
             PrefilteredCubeMapPushConstant constant;
             uint                           mipCount = toUint32(ceil(log2(IrradianceCubeDim)));
             recorder.bindImageSampler(0, environmentCube->getImage().getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE), environmentCube->getSampler());
-            for (uint32_t mip = 0; mip < mipCount; ++mip) {
+            for (uint32_t mip = 0; mip < mipCount; ++mip)
+            {
                 recorder.bindImage(0, irradianceCube->getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE, irradianceCube->getFormat(), mip, 0, 1, 6));
                 ivec2 size         = ivec2(IrradianceCubeDim >> mip, IrradianceCubeDim >> mip);
                 constant.size      = size;
@@ -56,21 +63,25 @@ void IBL::generatePrefilteredCubeMap(RenderGraph& rg) {
             }
         });
 }
-void IBL::generatePrefilertedEnvMap(RenderGraph& rg) {
+void IBL::generatePrefilertedEnvMap(RenderGraph& rg)
+{
     rg.addComputePass(
         "Generate PrefilertedEnvMap",
-        [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
+        [&](RenderGraph::Builder& builder, ComputePassSettings& settings)
+        {
             builder.writeTexture(rg.getBlackBoard().getHandle("prefilterCube"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = envMapLayout.get();
         },
-        [&](RenderPassContext& context) {
-            auto& recorder = context.recorder;
+        [&](RenderPassContext& context)
+        {
+            auto&                         recorder = context.recorder;
             PrefilteredEnvMapPushConstant constant;
             uint                          mipCount = toUint32(ceil(log2(PrefilteredEnvMapDim)));
 
             recorder.bindImageSampler(0, environmentCube->getImage().getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE), environmentCube->getSampler());
 
-            for (int mip = 0; mip < mipCount; mip++) {
+            for (int mip = 0; mip < mipCount; mip++)
+            {
                 constant.roughness = (float)mip / (float)(mipCount - 1);
                 constant.size      = ivec2(PrefilteredEnvMapDim >> mip, PrefilteredEnvMapDim >> mip);
                 recorder.bindImage(0, prefilterCube->getVkImageView(VK_IMAGE_VIEW_TYPE_CUBE, prefilterCube->getFormat(), mip, 0, 1, 6));
@@ -80,16 +91,19 @@ void IBL::generatePrefilertedEnvMap(RenderGraph& rg) {
             }
         });
 }
-void IBL::generateBRDFLUT(RenderGraph& rg) {
+void IBL::generateBRDFLUT(RenderGraph& rg)
+{
     rg.addComputePass(
         "Generate BRDFLUT",
-        [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
+        [&](RenderGraph::Builder& builder, ComputePassSettings& settings)
+        {
             builder.writeTexture(rg.getBlackBoard().getHandle("brdfLUT"), RenderGraphTexture::Usage::STORAGE);
             settings.pipelineLayout = brdfLUTLayout.get();
         },
-        [&](RenderPassContext& context) {
-            auto& recorder = context.recorder;
-            VkExtent2D          extent = brdfLUT->getExtent2D();
+        [&](RenderPassContext& context)
+        {
+            auto&               recorder = context.recorder;
+            VkExtent2D          extent   = brdfLUT->getExtent2D();
             BrdfLUTPushConstant constant;
             constant.size       = ivec2(extent.width, extent.height);
             constant.deltaCos   = 1.0f / extent.width;
@@ -99,26 +113,29 @@ void IBL::generateBRDFLUT(RenderGraph& rg) {
         });
 }
 
-void IBL::importTexturesToRenderGraph(RenderGraph& rg) {
+void IBL::importTexturesToRenderGraph(RenderGraph& rg)
+{
     rg.setOutput(rg.importTexture("irradianceCube", irradianceCube.get()));
     rg.setOutput(rg.importTexture("prefilterCube", prefilterCube.get()));
     rg.setOutput(rg.importTexture("brdfLUT", brdfLUT.get()));
 
     //  rg.importTexture("environmentCube", environmentCube->image.get());
 }
-IBL::IBL(Device& device, const Texture* texture) : device(g_context->getDevice()), environmentCube(texture) {
+IBL::IBL(Device& device, const Texture* texture) : device(g_context->getDevice()), environmentCube(texture)
+{
     this->brdfLUTLayout = std::make_unique<PipelineLayout>(g_context->getDevice(), ShaderPipelineKey{"pbrLab/brdf_lut.comp"});
     this->cubeMapLayout = std::make_unique<PipelineLayout>(g_context->getDevice(), ShaderPipelineKey{"pbrLab/irradiance_cube.comp"});
     this->envMapLayout  = std::make_unique<PipelineLayout>(g_context->getDevice(), ShaderPipelineKey{"pbrLab/prefiliter_env_map.comp"});
 
     irradianceCube = std::make_unique<SgImage>(device, "irradianceCube", VkExtent3D{IrradianceCubeDim, IrradianceCubeDim, 1}, VK_FORMAT_R32G32B32A32_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT, VMA_MEMORY_USAGE_GPU_ONLY, VK_IMAGE_VIEW_TYPE_CUBE, VK_SAMPLE_COUNT_1_BIT, toUint32(ceil(log2(IrradianceCubeDim))), 6, VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT);
     prefilterCube  = std::make_unique<SgImage>(device, "prefilterCube", VkExtent3D{PrefilteredEnvMapDim, PrefilteredEnvMapDim, 1}, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT, VMA_MEMORY_USAGE_GPU_ONLY, VK_IMAGE_VIEW_TYPE_CUBE, VK_SAMPLE_COUNT_1_BIT, toUint32(ceil(log2(PrefilteredEnvMapDim))), 6, VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT);
-    brdfLUT       = std::make_unique<SgImage>(device, "brdfLUT", VkExtent3D{512, 512, 1}, VK_FORMAT_R16G16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT, VMA_MEMORY_USAGE_GPU_ONLY, VK_IMAGE_VIEW_TYPE_2D, VK_SAMPLE_COUNT_1_BIT, 1, 1, 0);    
-
+    brdfLUT        = std::make_unique<SgImage>(device, "brdfLUT", VkExtent3D{512, 512, 1}, VK_FORMAT_R16G16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT, VMA_MEMORY_USAGE_GPU_ONLY, VK_IMAGE_VIEW_TYPE_2D, VK_SAMPLE_COUNT_1_BIT, 1, 1, 0);
 }
-IBL::~IBL() {
+IBL::~IBL()
+{
 }
-void IBL::generate(RenderGraph& rg) {
+void IBL::generate(RenderGraph& rg)
+{
     if (generated) return;
     RenderGraph rdg(rg.getDevice());
     importTexturesToRenderGraph(rdg);
@@ -132,8 +149,8 @@ void IBL::generate(RenderGraph& rg) {
     //importTexturesToRenderGraph(rg);
     generated = true;
 }
-void IBL::setEnvironmentCube(const Texture* texture) {
+void IBL::setEnvironmentCube(const Texture* texture)
+{
     environmentCube = texture;
     generated       = false;
 }
-

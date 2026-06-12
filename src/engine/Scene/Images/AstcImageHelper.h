@@ -12,7 +12,6 @@ struct BlockDim
     uint8_t z;
 };
 
-
 class AstcImageHelper
 {
 public:

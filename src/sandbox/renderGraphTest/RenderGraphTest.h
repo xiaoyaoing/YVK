@@ -6,7 +6,8 @@
 #include "app/App/Application.h"
 #include "RenderPasses/RenderPassBase.h"
 
-class RenderGraphTest : public Application {
+class RenderGraphTest : public Application
+{
 public:
     void prepare() override;
 
@@ -20,8 +21,7 @@ protected:
         std::unique_ptr<PipelineLayout> gBuffer, lighting;
     } pipelineLayouts;
 
-    void                     onUpdateGUI() override;
-    void                     drawFrame(RenderGraph& renderGraph) override;
+    void                                   onUpdateGUI() override;
+    void                                   drawFrame(RenderGraph& renderGraph) override;
     std::vector<std::unique_ptr<PassBase>> passes;
-    
 };

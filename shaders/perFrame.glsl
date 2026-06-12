@@ -45,7 +45,3 @@ vec3  worldPosFromDepth    (vec2 uv, float depth){
     vec3 pos     = world_w.xyz / world_w.w;
     return pos;
 }
-
-
-
-

@@ -1,22 +1,27 @@
 #include "JsonUtil.h"
 #include <fstream>
 #include <detail/type_quat.hpp>
-Json JsonUtil::fromFile(const std::string& path) {
-    Json json;
+Json JsonUtil::fromFile(const std::string& path)
+{
+    Json          json;
     std::ifstream file(path);
     file >> json;
     return json;
 }
 
-void JsonUtil::toFile(const std::string& path, const Json& json) {
+void JsonUtil::toFile(const std::string& path, const Json& json)
+{
     std::ofstream file(path);
     file << json;
     file.close();
 }
 
-namespace glm {
-    void from_json(const Json& j, vec3& v) {
-        if (!j.is_array()) {
+namespace glm
+{
+    void from_json(const Json& j, vec3& v)
+    {
+        if (!j.is_array())
+        {
             v = vec3(j.get<float>());
             return;
         }
@@ -25,8 +30,10 @@ namespace glm {
         v.z = j.at(2).get<float>();
     }
 
-    void from_json(const Json& j, vec2& v) {
-        if (!j.is_array()) {
+    void from_json(const Json& j, vec2& v)
+    {
+        if (!j.is_array())
+        {
             v = vec2(j.get<float>());
             return;
         }

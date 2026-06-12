@@ -44,7 +44,7 @@ float aces(float x) {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
-//From 
+//From
 vec3 Tonemap(vec3 color, float exposure, uint tonemapper)
 {
     color  *= exposure;

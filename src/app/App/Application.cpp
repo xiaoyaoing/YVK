@@ -839,7 +839,8 @@ void Application::inputEvent(const InputEvent& inputEvent)
     if (source == EventSource::Mouse)
     {
         const auto& mouseEvent = static_cast<const MouseButtonInputEvent&>(inputEvent);
-        if (!mViewportHovered)
+        const bool cameraDragging = camera->mouseButtons.left || camera->mouseButtons.right;
+        if (!mViewportHovered && !cameraDragging)
         {
             if (mouseEvent.getAction() == MouseAction::Up)
             {

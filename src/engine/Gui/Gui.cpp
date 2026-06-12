@@ -14,89 +14,94 @@
 #include "imfilebrowser.h"
 #include <GLFW/glfw3.h>
 
-namespace {
-constexpr uint64_t kGuiFontTextureHandle = 1;
-constexpr uint64_t kGuiViewportTextureHandle = 2;
+namespace
+{
+    constexpr uint64_t kGuiFontTextureHandle     = 1;
+    constexpr uint64_t kGuiViewportTextureHandle = 2;
 
-void applyEditorStyle() {
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowPadding = ImVec2(14.0f, 12.0f);
-    style.FramePadding = ImVec2(10.0f, 6.0f);
-    style.ItemSpacing = ImVec2(10.0f, 8.0f);
-    style.ItemInnerSpacing = ImVec2(8.0f, 6.0f);
-    style.WindowRounding = 10.0f;
-    style.ChildRounding = 8.0f;
-    style.FrameRounding = 7.0f;
-    style.GrabRounding = 6.0f;
-    style.PopupRounding = 8.0f;
-    style.ScrollbarRounding = 10.0f;
-    style.TabRounding = 8.0f;
-    style.WindowBorderSize = 1.0f;
-    style.FrameBorderSize = 1.0f;
-    style.PopupBorderSize = 1.0f;
-    style.IndentSpacing = 18.0f;
+    void applyEditorStyle()
+    {
+        ImGuiStyle& style       = ImGui::GetStyle();
+        style.WindowPadding     = ImVec2(14.0f, 12.0f);
+        style.FramePadding      = ImVec2(10.0f, 6.0f);
+        style.ItemSpacing       = ImVec2(10.0f, 8.0f);
+        style.ItemInnerSpacing  = ImVec2(8.0f, 6.0f);
+        style.WindowRounding    = 10.0f;
+        style.ChildRounding     = 8.0f;
+        style.FrameRounding     = 7.0f;
+        style.GrabRounding      = 6.0f;
+        style.PopupRounding     = 8.0f;
+        style.ScrollbarRounding = 10.0f;
+        style.TabRounding       = 8.0f;
+        style.WindowBorderSize  = 1.0f;
+        style.FrameBorderSize   = 1.0f;
+        style.PopupBorderSize   = 1.0f;
+        style.IndentSpacing     = 18.0f;
 
-    auto& colors = style.Colors;
-    colors[ImGuiCol_Text] = ImVec4(0.92f, 0.93f, 0.91f, 1.00f);
-    colors[ImGuiCol_TextDisabled] = ImVec4(0.51f, 0.56f, 0.58f, 1.00f);
-    colors[ImGuiCol_WindowBg] = ImVec4(0.08f, 0.10f, 0.12f, 1.00f);
-    colors[ImGuiCol_ChildBg] = ImVec4(0.10f, 0.12f, 0.14f, 0.92f);
-    colors[ImGuiCol_PopupBg] = ImVec4(0.11f, 0.13f, 0.16f, 0.98f);
-    colors[ImGuiCol_Border] = ImVec4(0.20f, 0.24f, 0.27f, 0.85f);
-    colors[ImGuiCol_BorderShadow] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
-    colors[ImGuiCol_FrameBg] = ImVec4(0.13f, 0.16f, 0.18f, 1.00f);
-    colors[ImGuiCol_FrameBgHovered] = ImVec4(0.17f, 0.22f, 0.24f, 1.00f);
-    colors[ImGuiCol_FrameBgActive] = ImVec4(0.21f, 0.27f, 0.29f, 1.00f);
-    colors[ImGuiCol_TitleBg] = ImVec4(0.09f, 0.11f, 0.13f, 1.00f);
-    colors[ImGuiCol_TitleBgActive] = ImVec4(0.11f, 0.14f, 0.17f, 1.00f);
-    colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.09f, 0.11f, 0.13f, 0.85f);
-    colors[ImGuiCol_MenuBarBg] = ImVec4(0.10f, 0.12f, 0.14f, 1.00f);
-    colors[ImGuiCol_ScrollbarBg] = ImVec4(0.09f, 0.11f, 0.13f, 1.00f);
-    colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.25f, 0.32f, 0.35f, 1.00f);
-    colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.31f, 0.40f, 0.44f, 1.00f);
-    colors[ImGuiCol_ScrollbarGrabActive] = ImVec4(0.36f, 0.47f, 0.51f, 1.00f);
-    colors[ImGuiCol_CheckMark] = ImVec4(0.41f, 0.77f, 0.68f, 1.00f);
-    colors[ImGuiCol_SliderGrab] = ImVec4(0.37f, 0.70f, 0.80f, 1.00f);
-    colors[ImGuiCol_SliderGrabActive] = ImVec4(0.48f, 0.81f, 0.90f, 1.00f);
-    colors[ImGuiCol_Button] = ImVec4(0.18f, 0.34f, 0.39f, 1.00f);
-    colors[ImGuiCol_ButtonHovered] = ImVec4(0.23f, 0.43f, 0.48f, 1.00f);
-    colors[ImGuiCol_ButtonActive] = ImVec4(0.28f, 0.53f, 0.58f, 1.00f);
-    colors[ImGuiCol_Header] = ImVec4(0.15f, 0.21f, 0.24f, 1.00f);
-    colors[ImGuiCol_HeaderHovered] = ImVec4(0.19f, 0.29f, 0.32f, 1.00f);
-    colors[ImGuiCol_HeaderActive] = ImVec4(0.23f, 0.36f, 0.39f, 1.00f);
-    colors[ImGuiCol_Separator] = ImVec4(0.21f, 0.24f, 0.28f, 1.00f);
-    colors[ImGuiCol_SeparatorHovered] = ImVec4(0.33f, 0.49f, 0.55f, 1.00f);
-    colors[ImGuiCol_SeparatorActive] = ImVec4(0.41f, 0.61f, 0.67f, 1.00f);
-    colors[ImGuiCol_ResizeGrip] = ImVec4(0.29f, 0.42f, 0.46f, 0.40f);
-    colors[ImGuiCol_ResizeGripHovered] = ImVec4(0.37f, 0.57f, 0.63f, 0.80f);
-    colors[ImGuiCol_ResizeGripActive] = ImVec4(0.45f, 0.69f, 0.76f, 0.95f);
-    colors[ImGuiCol_Tab] = ImVec4(0.12f, 0.15f, 0.18f, 1.00f);
-    colors[ImGuiCol_TabHovered] = ImVec4(0.18f, 0.28f, 0.32f, 1.00f);
-    colors[ImGuiCol_TabActive] = ImVec4(0.20f, 0.34f, 0.38f, 1.00f);
-    colors[ImGuiCol_TabUnfocused] = ImVec4(0.10f, 0.12f, 0.14f, 1.00f);
-    colors[ImGuiCol_TabUnfocusedActive] = ImVec4(0.15f, 0.22f, 0.25f, 1.00f);
-    colors[ImGuiCol_DockingPreview] = ImVec4(0.31f, 0.63f, 0.71f, 0.70f);
-    colors[ImGuiCol_DockingEmptyBg] = ImVec4(0.07f, 0.08f, 0.10f, 1.00f);
-    colors[ImGuiCol_TableHeaderBg] = ImVec4(0.13f, 0.17f, 0.19f, 1.00f);
-    colors[ImGuiCol_TableBorderStrong] = ImVec4(0.24f, 0.28f, 0.31f, 1.00f);
-    colors[ImGuiCol_TableBorderLight] = ImVec4(0.16f, 0.20f, 0.22f, 1.00f);
-    colors[ImGuiCol_TableRowBg] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
-    colors[ImGuiCol_TableRowBgAlt] = ImVec4(0.12f, 0.14f, 0.16f, 0.55f);
-    colors[ImGuiCol_TextSelectedBg] = ImVec4(0.22f, 0.50f, 0.58f, 0.45f);
-    colors[ImGuiCol_NavHighlight] = ImVec4(0.43f, 0.79f, 0.88f, 1.00f);
-    colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.04f, 0.05f, 0.06f, 0.72f);
-}
-} // namespace
+        auto& colors                          = style.Colors;
+        colors[ImGuiCol_Text]                 = ImVec4(0.92f, 0.93f, 0.91f, 1.00f);
+        colors[ImGuiCol_TextDisabled]         = ImVec4(0.51f, 0.56f, 0.58f, 1.00f);
+        colors[ImGuiCol_WindowBg]             = ImVec4(0.08f, 0.10f, 0.12f, 1.00f);
+        colors[ImGuiCol_ChildBg]              = ImVec4(0.10f, 0.12f, 0.14f, 0.92f);
+        colors[ImGuiCol_PopupBg]              = ImVec4(0.11f, 0.13f, 0.16f, 0.98f);
+        colors[ImGuiCol_Border]               = ImVec4(0.20f, 0.24f, 0.27f, 0.85f);
+        colors[ImGuiCol_BorderShadow]         = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+        colors[ImGuiCol_FrameBg]              = ImVec4(0.13f, 0.16f, 0.18f, 1.00f);
+        colors[ImGuiCol_FrameBgHovered]       = ImVec4(0.17f, 0.22f, 0.24f, 1.00f);
+        colors[ImGuiCol_FrameBgActive]        = ImVec4(0.21f, 0.27f, 0.29f, 1.00f);
+        colors[ImGuiCol_TitleBg]              = ImVec4(0.09f, 0.11f, 0.13f, 1.00f);
+        colors[ImGuiCol_TitleBgActive]        = ImVec4(0.11f, 0.14f, 0.17f, 1.00f);
+        colors[ImGuiCol_TitleBgCollapsed]     = ImVec4(0.09f, 0.11f, 0.13f, 0.85f);
+        colors[ImGuiCol_MenuBarBg]            = ImVec4(0.10f, 0.12f, 0.14f, 1.00f);
+        colors[ImGuiCol_ScrollbarBg]          = ImVec4(0.09f, 0.11f, 0.13f, 1.00f);
+        colors[ImGuiCol_ScrollbarGrab]        = ImVec4(0.25f, 0.32f, 0.35f, 1.00f);
+        colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.31f, 0.40f, 0.44f, 1.00f);
+        colors[ImGuiCol_ScrollbarGrabActive]  = ImVec4(0.36f, 0.47f, 0.51f, 1.00f);
+        colors[ImGuiCol_CheckMark]            = ImVec4(0.41f, 0.77f, 0.68f, 1.00f);
+        colors[ImGuiCol_SliderGrab]           = ImVec4(0.37f, 0.70f, 0.80f, 1.00f);
+        colors[ImGuiCol_SliderGrabActive]     = ImVec4(0.48f, 0.81f, 0.90f, 1.00f);
+        colors[ImGuiCol_Button]               = ImVec4(0.18f, 0.34f, 0.39f, 1.00f);
+        colors[ImGuiCol_ButtonHovered]        = ImVec4(0.23f, 0.43f, 0.48f, 1.00f);
+        colors[ImGuiCol_ButtonActive]         = ImVec4(0.28f, 0.53f, 0.58f, 1.00f);
+        colors[ImGuiCol_Header]               = ImVec4(0.15f, 0.21f, 0.24f, 1.00f);
+        colors[ImGuiCol_HeaderHovered]        = ImVec4(0.19f, 0.29f, 0.32f, 1.00f);
+        colors[ImGuiCol_HeaderActive]         = ImVec4(0.23f, 0.36f, 0.39f, 1.00f);
+        colors[ImGuiCol_Separator]            = ImVec4(0.21f, 0.24f, 0.28f, 1.00f);
+        colors[ImGuiCol_SeparatorHovered]     = ImVec4(0.33f, 0.49f, 0.55f, 1.00f);
+        colors[ImGuiCol_SeparatorActive]      = ImVec4(0.41f, 0.61f, 0.67f, 1.00f);
+        colors[ImGuiCol_ResizeGrip]           = ImVec4(0.29f, 0.42f, 0.46f, 0.40f);
+        colors[ImGuiCol_ResizeGripHovered]    = ImVec4(0.37f, 0.57f, 0.63f, 0.80f);
+        colors[ImGuiCol_ResizeGripActive]     = ImVec4(0.45f, 0.69f, 0.76f, 0.95f);
+        colors[ImGuiCol_Tab]                  = ImVec4(0.12f, 0.15f, 0.18f, 1.00f);
+        colors[ImGuiCol_TabHovered]           = ImVec4(0.18f, 0.28f, 0.32f, 1.00f);
+        colors[ImGuiCol_TabActive]            = ImVec4(0.20f, 0.34f, 0.38f, 1.00f);
+        colors[ImGuiCol_TabUnfocused]         = ImVec4(0.10f, 0.12f, 0.14f, 1.00f);
+        colors[ImGuiCol_TabUnfocusedActive]   = ImVec4(0.15f, 0.22f, 0.25f, 1.00f);
+        colors[ImGuiCol_DockingPreview]       = ImVec4(0.31f, 0.63f, 0.71f, 0.70f);
+        colors[ImGuiCol_DockingEmptyBg]       = ImVec4(0.07f, 0.08f, 0.10f, 1.00f);
+        colors[ImGuiCol_TableHeaderBg]        = ImVec4(0.13f, 0.17f, 0.19f, 1.00f);
+        colors[ImGuiCol_TableBorderStrong]    = ImVec4(0.24f, 0.28f, 0.31f, 1.00f);
+        colors[ImGuiCol_TableBorderLight]     = ImVec4(0.16f, 0.20f, 0.22f, 1.00f);
+        colors[ImGuiCol_TableRowBg]           = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+        colors[ImGuiCol_TableRowBgAlt]        = ImVec4(0.12f, 0.14f, 0.16f, 0.55f);
+        colors[ImGuiCol_TextSelectedBg]       = ImVec4(0.22f, 0.50f, 0.58f, 0.45f);
+        colors[ImGuiCol_NavHighlight]         = ImVec4(0.43f, 0.79f, 0.88f, 1.00f);
+        colors[ImGuiCol_ModalWindowDimBg]     = ImVec4(0.04f, 0.05f, 0.06f, 0.72f);
+    }
+}// namespace
 
-ImTextureID Gui::getFontTextureId() {
+ImTextureID Gui::getFontTextureId()
+{
     return reinterpret_cast<ImTextureID>(kGuiFontTextureHandle);
 }
 
-ImTextureID Gui::getViewportTextureId() {
+ImTextureID Gui::getViewportTextureId()
+{
     return reinterpret_cast<ImTextureID>(kGuiViewportTextureHandle);
 }
 
-Gui::Gui(Device& device) : device(device) {
+Gui::Gui(Device& device) : device(device)
+{
     // ImGui::CreateContext();
     // // Color scheme
     // ImGuiStyle& style                       = ImGui::GetStyle();
@@ -132,7 +137,7 @@ Gui::Gui(Device& device) : device(device) {
 
     applyEditorStyle();
 
-    ImGuiStyle& style = ImGui::GetStyle();
+    ImGuiStyle& style                 = ImGui::GetStyle();
     style.Colors[ImGuiCol_WindowBg].w = 1.0f;
 
     // // Setup Platform/Renderer backends
@@ -169,15 +174,18 @@ Gui::Gui(Device& device) : device(device) {
 
     iniFileName = FileUtils::getResourcePath() + "imgui.ini";
 }
-Gui::~Gui() {
+Gui::~Gui()
+{
     vkDestroyPipeline(device.getHandle(), pipeline, nullptr);
 }
 
-bool Gui::inputEvent(const InputEvent& input_event) {
+bool Gui::inputEvent(const InputEvent& input_event)
+{
     auto& io                 = ImGui::GetIO();
     auto  capture_move_event = false;
 
-    if (input_event.getSource() == EventSource::KeyBoard) {
+    if (input_event.getSource() == EventSource::KeyBoard)
+    {
         //not support yet
         // const auto& key_event = static_cast<const KeyInputEvent&>(input_event);
         //
@@ -186,7 +194,9 @@ bool Gui::inputEvent(const InputEvent& input_event) {
         // } else if (key_event.getAction() == KeyAction::Up) {
         //     io.KeysDown[static_cast<int>(key_event.getCode())] = false;
         // }
-    } else if (input_event.getSource() == EventSource::Mouse) {
+    }
+    else if (input_event.getSource() == EventSource::Mouse)
+    {
         const auto& mouse_button = static_cast<const MouseButtonInputEvent&>(input_event);
 
         io.MousePos = ImVec2{mouse_button.getPosX() * contentScaleFactor,
@@ -194,25 +204,36 @@ bool Gui::inputEvent(const InputEvent& input_event) {
 
         auto button_id = static_cast<int>(mouse_button.getButton());
 
-        if (mouse_button.getAction() == MouseAction::Down) {
+        if (mouse_button.getAction() == MouseAction::Down)
+        {
             io.MouseDown[button_id] = true;
-        } else if (mouse_button.getAction() == MouseAction::Up) {
+        }
+        else if (mouse_button.getAction() == MouseAction::Up)
+        {
             io.MouseDown[button_id] = false;
-        } else if (mouse_button.getAction() == MouseAction::Move) {
+        }
+        else if (mouse_button.getAction() == MouseAction::Move)
+        {
             capture_move_event = io.WantCaptureMouse;
         }
         capture_move_event = io.WantCaptureMouse;
-
-    } else if (input_event.getSource() == EventSource::TouchScreen) {
+    }
+    else if (input_event.getSource() == EventSource::TouchScreen)
+    {
         const auto& touch_event = static_cast<const TouchInputEvent&>(input_event);
 
         io.MousePos = ImVec2{touch_event.getPosX(), touch_event.getPosY()};
 
-        if (touch_event.getAction() == TouchAction::Down) {
+        if (touch_event.getAction() == TouchAction::Down)
+        {
             io.MouseDown[touch_event.getPointerId()] = true;
-        } else if (touch_event.getAction() == TouchAction::Up) {
+        }
+        else if (touch_event.getAction() == TouchAction::Up)
+        {
             io.MouseDown[touch_event.getPointerId()] = false;
-        } else if (touch_event.getAction() == TouchAction::Move) {
+        }
+        else if (touch_event.getAction() == TouchAction::Move)
+        {
             capture_move_event = io.WantCaptureMouse;
         }
     }
@@ -266,10 +287,12 @@ bool Gui::inputEvent(const InputEvent& input_event) {
 
     return capture_move_event;
 }
-std::string Gui::showFileDialog(std::string title, std::vector<std::string> fileTypes) {
+std::string Gui::showFileDialog(std::string title, std::vector<std::string> fileTypes)
+{
     // if (ImGui::Begin("dummy window")) {
     // open file dialog when user clicks this button
-    if (ImGui::Button(title.c_str())) {
+    if (ImGui::Button(title.c_str()))
+    {
         fileDialog->Open();
         fileDialog->SetTitle(title);
         fileDialog->SetTypeFilters(fileTypes);
@@ -277,7 +300,8 @@ std::string Gui::showFileDialog(std::string title, std::vector<std::string> file
     // }
     fileDialog->Display();
 
-    if (fileDialog->HasSelected()) {
+    if (fileDialog->HasSelected())
+    {
         std::string file = fileDialog->GetSelected().string();
         fileDialog->ClearSelected();
         return file;
@@ -285,11 +309,12 @@ std::string Gui::showFileDialog(std::string title, std::vector<std::string> file
     return "no file selected";
 }
 
-
-void Gui::prepareResoucrces(Application* app) {
-    ImGuiIO& io = ImGui::GetIO();
+void Gui::prepareResoucrces(Application* app)
+{
+    ImGuiIO&          io       = ImGui::GetIO();
     const std::string fontPath = FileUtils::getResourcePath() + "Roboto-Medium.ttf";
-    if (FileUtils::fileExists(fontPath)) {
+    if (FileUtils::fileExists(fontPath))
+    {
         io.Fonts->Clear();
         io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 18.0f);
     }
@@ -331,15 +356,18 @@ void Gui::prepareResoucrces(Application* app) {
 
     // Enable persistent ImGui layout/settings to ini file.
     io.IniFilename = iniFileName.c_str();
-    if (io.IniFilename != nullptr && FileUtils::fileExists(io.IniFilename)) {
+    if (io.IniFilename != nullptr && FileUtils::fileExists(io.IniFilename))
+    {
         ImGui::LoadIniSettingsFromDisk(io.IniFilename);
     }
 }
 
-bool Gui::update() {
+bool Gui::update()
+{
     ImDrawData* imDrawData = ImGui::GetDrawData();
 
-    if (!imDrawData) {
+    if (!imDrawData)
+    {
         return false;
     };
 
@@ -347,19 +375,22 @@ bool Gui::update() {
     VkDeviceSize vertexBufferSize = imDrawData->TotalVtxCount * sizeof(ImDrawVert);
     VkDeviceSize indexBufferSize  = imDrawData->TotalIdxCount * sizeof(ImDrawIdx);
 
-    if ((vertexBufferSize == 0) || (indexBufferSize == 0)) {
+    if ((vertexBufferSize == 0) || (indexBufferSize == 0))
+    {
         return false;
     }
 
     // if (mvertexBuffer.size != vertexBufferSize ||
     //     mIndexBuffer.size != indexBufferSize) {
-    if (mvertexBuffer.size != vertexBufferSize) {
+    if (mvertexBuffer.size != vertexBufferSize)
+    {
         mvertexBuffer = g_context->allocateBuffer(vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     }
     if (mIndexBuffer.size != indexBufferSize)
         mIndexBuffer = g_context->allocateBuffer(indexBufferSize, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
     uint64_t vtxOffset = mvertexBuffer.offset, idxOffset = mIndexBuffer.offset;
-    for (int n = 0; n < imDrawData->CmdListsCount; n++) {
+    for (int n = 0; n < imDrawData->CmdListsCount; n++)
+    {
         const ImDrawList* cmd_list = imDrawData->CmdLists[n];
         mvertexBuffer.buffer->uploadData(cmd_list->VtxBuffer.Data, cmd_list->VtxBuffer.Size * sizeof(ImDrawVert), vtxOffset);
         mIndexBuffer.buffer->uploadData(cmd_list->IdxBuffer.Data, cmd_list->IdxBuffer.Size * sizeof(ImDrawIdx), idxOffset);
@@ -371,7 +402,8 @@ bool Gui::update() {
     return false;
 }
 
-void Gui::setColorsDark() {
+void Gui::setColorsDark()
+{
     auto& colors = ImGui::GetStyle().Colors;
 
     colors[ImGuiCol_Text]                  = ImVec4(0.90f, 0.90f, 0.90f, 1.00f);
@@ -440,19 +472,22 @@ void Gui::setColorsDark() {
     style.ChildRounding     = 4;
 }
 
-bool Gui::checkBox(const char* caption, bool* value) {
+bool Gui::checkBox(const char* caption, bool* value)
+{
     bool res = ImGui::Checkbox(caption, value);
     if (res) { updated = true; };
     return res;
 }
 
-void Gui::text(const char* formatstr, ...) {
+void Gui::text(const char* formatstr, ...)
+{
     va_list args;
     va_start(args, formatstr);
     ImGui::TextV(formatstr, args);
     va_end(args);
 }
-void Gui::newFrame() {
+void Gui::newFrame()
+{
     ImGuiIO& io = ImGui::GetIO();
 
     // Setup display size (every frame to accommodate for window resizing)

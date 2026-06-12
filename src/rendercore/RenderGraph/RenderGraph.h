@@ -21,40 +21,47 @@
 // class RenderGraphPassBase;
 // class RenderGraph;
 
-class ResourceStateTracker {
+class ResourceStateTracker
+{
 public:
-    void setResourceState(RenderGraphHandle resource, PassNode* pass, uint16_t usage) {
+    void setResourceState(RenderGraphHandle resource, PassNode* pass, uint16_t usage)
+    {
         mResourceState[resource] = {pass, usage};
     }
     using LastResourceState = std::tuple<PassNode*, uint16_t>;
 
-    LastResourceState getResourceState(RenderGraphHandle resource) const {
+    LastResourceState getResourceState(RenderGraphHandle resource) const
+    {
         auto it = mResourceState.find(resource);
         if (it == mResourceState.end())
             return {nullptr, 0};
         return it->second;
     }
 
-    void clear() {
+    void clear()
+    {
         mResourceState.clear();
     }
 
 protected:
-    std::unordered_map<RenderGraphHandle, LastResourceState,RenderGraphHandle::Hash> mResourceState;
+    std::unordered_map<RenderGraphHandle, LastResourceState, RenderGraphHandle::Hash> mResourceState;
 };
 
 class CommandBuffer;
 class FrameGraphExecutor;
 
-class RenderGraph {
+class RenderGraph
+{
 public:
-    struct PassProfileSample {
-        std::string   name;
+    struct PassProfileSample
+    {
+        std::string    name;
         RenderPassType type{RenderPassType::UNDEFINED};
-        double        cpuMs{0.0};
+        double         cpuMs{0.0};
     };
 
-    struct FrameProfile {
+    struct FrameProfile
+    {
         std::vector<PassProfileSample> samples;
         double                         totalCpuMs{0.0};
         uint32_t                       activePassCount{0};
@@ -66,7 +73,8 @@ public:
 
     RenderGraph(RenderGraph&& rhs) = delete;
 
-    class Builder {
+    class Builder
+    {
     public:
         Builder& readTexture(RenderGraphHandle         input,
                              RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
@@ -74,11 +82,11 @@ public:
         Builder& writeTexture(RenderGraphHandle         output,
                               RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
 
-        Builder& writeTexture(const std::string & name,
+        Builder& writeTexture(const std::string&        name,
                               RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
 
-        Builder & readTexture(const std::string & name,
-                              RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
+        Builder& readTexture(const std::string&        name,
+                             RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
 
         Builder& readAndWriteTexture(RenderGraphHandle         input,
                                      RenderGraphTexture::Usage usage = RenderGraphTexture::Usage::NONE);
@@ -101,7 +109,8 @@ public:
 
         Builder(PassNode* node, RenderGraph& renderGraph)
             : node(node),
-              renderGraph(renderGraph) {
+              renderGraph(renderGraph)
+        {
         }
 
     protected:
@@ -176,22 +185,25 @@ public:
 
     bool needToCutResource(ResourceNode* resourceNode) const;
 
-    ~RenderGraph() {
+    ~RenderGraph()
+    {
         for (const auto& passNode : mPassNodes)
             delete passNode;
         for (const auto& resource : mResources)
             delete resource;
     }
 
-    bool getCutUnUsedResources() const;
-    void setCutUnUsedResources(const bool cut_un_used_resources);
-    void setProfilingEnabled(bool enabled);
-    bool isProfilingEnabled() const;
+    bool                getCutUnUsedResources() const;
+    void                setCutUnUsedResources(const bool cut_un_used_resources);
+    void                setProfilingEnabled(bool enabled);
+    bool                isProfilingEnabled() const;
     const FrameProfile& getFrameProfile() const;
     friend class FrameGraphExecutor;
-    ResourceStateTracker& getResourceStateTracker(){
+    ResourceStateTracker& getResourceStateTracker()
+    {
         return resourceStateTracker;
     }
+
 private:
     RenderGraphHandle addTexture(RenderGraphTexture* texture);
     RenderGraphHandle addBuffer(RenderGraphBuffer* buffer);
@@ -199,7 +211,8 @@ private:
     std::vector<RenderGraphNode*> getInComingNodes(RenderGraphNode* node) const;
     std::vector<RenderGraphNode*> getOutComingNodes(RenderGraphNode* node) const;
 
-    PassNode* addPassImpl(const std::string& name, RenderGraphPassBase* base) {
+    PassNode* addPassImpl(const std::string& name, RenderGraphPassBase* base)
+    {
         auto node = new GraphicsPassNode(*this, name, base);
         mPassNodes.emplace_back(node);
         return node;
@@ -229,7 +242,8 @@ private:
     //     bool read{true};
     // };
 
-    struct Edge {
+    struct Edge
+    {
         PassNode*     pass{nullptr};
         ResourceNode* resource{nullptr};
         uint16_t      usage{};
@@ -255,12 +269,9 @@ private:
     std::vector<Edge> edges;
 
     //when an algothrim is not completed,some resource may be cutted,which is not desired for debug process
-    bool cutUnUsedResources{true};
-    bool mProfilingEnabled{false};
+    bool         cutUnUsedResources{true};
+    bool         mProfilingEnabled{false};
     FrameProfile mFrameProfile{};
 
     // std::vector<std::unique_ptr<Vi>>
 };
-
-
-

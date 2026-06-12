@@ -23,46 +23,53 @@ class FrameBuffer;
 class Pipeline;
 class CommandPoool;
 
-class CommandBuffer {
+class CommandBuffer
+{
 public:
-    enum class ResetMode {
+    enum class ResetMode
+    {
         ResetPool,
         ResetIndividually,
         AlwaysAllocate,
     };
     CommandBuffer operator=(const CommandBuffer&) = delete;
-    CommandBuffer(const CommandBuffer&) = delete;
+    CommandBuffer(const CommandBuffer&)           = delete;
     CommandBuffer(CommandBuffer&& other) noexcept
         : mQueueFlag(other.mQueueFlag),
           mCommandBuffer(other.mCommandBuffer),
           mDevice(other.mDevice),
           mCommandPool(other.mCommandPool),
-          mLevel(other.mLevel) {
+          mLevel(other.mLevel)
+    {
         other.mCommandBuffer = VK_NULL_HANDLE;
     }
-    CommandBuffer& operator=(CommandBuffer&& other) noexcept {
-        if (this == &other) {
+    CommandBuffer& operator=(CommandBuffer&& other) noexcept
+    {
+        if (this == &other)
+        {
             return *this;
         }
-        if (mCommandBuffer != VK_NULL_HANDLE) {
+        if (mCommandBuffer != VK_NULL_HANDLE)
+        {
             vkFreeCommandBuffers(mDevice, mCommandPool, 1, &mCommandBuffer);
         }
-        mQueueFlag            = other.mQueueFlag;
-        mCommandBuffer        = other.mCommandBuffer;
-        mDevice               = other.mDevice;
-        mCommandPool          = other.mCommandPool;
-        mLevel                = other.mLevel;
-        other.mCommandBuffer  = VK_NULL_HANDLE;
+        mQueueFlag           = other.mQueueFlag;
+        mCommandBuffer       = other.mCommandBuffer;
+        mDevice              = other.mDevice;
+        mCommandPool         = other.mCommandPool;
+        mLevel               = other.mLevel;
+        other.mCommandBuffer = VK_NULL_HANDLE;
         return *this;
     }
-    
+
     VkCommandBuffer getHandle() const { return mCommandBuffer; }
 
     //Avoid right value can't be located.
     const VkCommandBuffer* getHandlePointer() const { return &mCommandBuffer; }
 
-    explicit CommandBuffer(VkDevice device,VkCommandPool commandPool,VkCommandBuffer buffer, VkQueueFlags flag, VkCommandBufferLevel level)
-        : mDevice(device), mCommandPool(commandPool), mCommandBuffer(buffer), mQueueFlag(flag), mLevel(level) {
+    explicit CommandBuffer(VkDevice device, VkCommandPool commandPool, VkCommandBuffer buffer, VkQueueFlags flag, VkCommandBufferLevel level)
+        : mDevice(device), mCommandPool(commandPool), mCommandBuffer(buffer), mQueueFlag(flag), mLevel(level)
+    {
     }
 
     void beginRecord(VkCommandBufferUsageFlags usage);
@@ -88,17 +95,20 @@ public:
     void resetQueryPool(VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount) const;
     void writeTimestamp(VkPipelineStageFlagBits pipelineStage, VkQueryPool queryPool, uint32_t queryIndex) const;
 
-    inline void bindPipeline(const VkPipeline& pipeline) const {
+    inline void bindPipeline(const VkPipeline& pipeline) const
+    {
         vkCmdBindPipeline(mCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     }
 
     void bindPipeline(const Pipeline& pipeline, VkPipelineBindPoint bindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS) const;
 
-    inline void draw(uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance) {
+    inline void draw(uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance)
+    {
         vkCmdDraw(mCommandBuffer, vertexCount, instanceCount, firstVertex, firstInstance);
     }
 
-    inline void drawIndexed(uint32_t index_count, uint32_t instance_count, uint32_t first_index, int32_t vertex_offset, uint32_t first_instance) {
+    inline void drawIndexed(uint32_t index_count, uint32_t instance_count, uint32_t first_index, int32_t vertex_offset, uint32_t first_instance)
+    {
         vkCmdDrawIndexed(mCommandBuffer, index_count, instance_count, first_index, vertex_offset, first_instance);
     }
 
@@ -106,11 +116,13 @@ public:
 
     void setScissor(uint32_t firstScissor, const std::vector<VkRect2D>& scissors);
 
-    inline void endRecord() {
+    inline void endRecord()
+    {
         VK_CHECK_RESULT(vkEndCommandBuffer(mCommandBuffer))
     }
 
-    inline void endPass() {
+    inline void endPass()
+    {
         vkCmdEndRenderPass(mCommandBuffer);
     }
 
@@ -121,9 +133,9 @@ public:
     VkQueueFlags getQueueFlag() const { return mQueueFlag; }
 
 protected:
-    VkQueueFlags    mQueueFlag{VK_QUEUE_GRAPHICS_BIT};
-    VkCommandBuffer mCommandBuffer;
-    VkDevice         mDevice;
-    VkCommandPool   mCommandPool;
+    VkQueueFlags         mQueueFlag{VK_QUEUE_GRAPHICS_BIT};
+    VkCommandBuffer      mCommandBuffer;
+    VkDevice             mDevice;
+    VkCommandPool        mCommandPool;
     VkCommandBufferLevel mLevel{VK_COMMAND_BUFFER_LEVEL_PRIMARY};
 };

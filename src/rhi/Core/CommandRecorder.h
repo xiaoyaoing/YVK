@@ -13,13 +13,14 @@ class Scene;
 class Primitive;
 struct Accel;
 
-class CommandRecorder {
+class CommandRecorder
+{
 public:
     CommandRecorder(RenderContext& context, CommandBuffer& commandBuffer);
-    RenderContext::RecordingState& getRecordingState();
+    RenderContext::RecordingState&       getRecordingState();
     const RenderContext::RecordingState& getRecordingState() const;
-    CommandBuffer& getCommandBuffer();
-    const CommandBuffer& getCommandBuffer() const;
+    CommandBuffer&                       getCommandBuffer();
+    const CommandBuffer&                 getCommandBuffer() const;
 
     PipelineState& getPipelineState();
 
@@ -30,7 +31,8 @@ public:
     CommandRecorder& bindSampler(uint32_t binding, const Sampler& sampler, uint32_t setId = -1, uint32_t arrayElement = 0);
 
     template<typename T>
-    CommandRecorder& bindPushConstants(const T& pushConstants) {
+    CommandRecorder& bindPushConstants(const T& pushConstants)
+    {
         context.bindPushConstants(recordingState, toBytes(pushConstants));
         return *this;
     }
@@ -42,11 +44,11 @@ public:
     CommandRecorder& flushAndDrawIndexed(uint32_t indexCount, uint32_t instanceCount = 1, uint32_t firstIndex = 0, uint32_t vertexOffset = 0, uint32_t firstInstance = 0);
     CommandRecorder& flushAndDraw(uint32_t vertexCount, uint32_t instanceCount = 1, uint32_t firstVertex = 0, uint32_t firstInstance = 0);
     CommandRecorder& flushAndDrawMeshTasks(uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
-    void traceRay(VkExtent3D dims);
-    void dispatch(uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
+    void             traceRay(VkExtent3D dims);
+    void             dispatch(uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
 
 private:
     RenderContext::RecordingState recordingState{};
-    RenderContext& context;
-    CommandBuffer& commandBuffer;
+    RenderContext&                context;
+    CommandBuffer&                commandBuffer;
 };

@@ -13,8 +13,10 @@
 //when gpu not support astc,decode astc image on cpu
 //abount astc,  see https://chromium.googlesource.com/external/github.com/ARM-software/astc-encoder/+/HEAD/Docs/FormatOverview.md
 
-BlockDim toBlockDim(const VkFormat format) {
-    switch (format) {
+BlockDim toBlockDim(const VkFormat format)
+{
+    switch (format)
+    {
         case VK_FORMAT_ASTC_4x4_UNORM_BLOCK:
         case VK_FORMAT_ASTC_4x4_SRGB_BLOCK:
             return {4, 4, 1};
@@ -62,7 +64,8 @@ BlockDim toBlockDim(const VkFormat format) {
     }
 }
 
-struct AstcHeader {
+struct AstcHeader
+{
     uint8_t magic[4];
     uint8_t blockdim_x;
     uint8_t blockdim_y;
@@ -72,17 +75,20 @@ struct AstcHeader {
     uint8_t zsize[3];// block count is inferred
 };
 
-void AstcImageHelper::decodeAstcImage(SgImage& image) {
+void AstcImageHelper::decodeAstcImage(SgImage& image)
+{
     static bool                  initialized{false};
     static std::mutex            initialization;
     std::unique_lock<std::mutex> lock{initialization};
-    if (!initialized) {
+    if (!initialized)
+    {
         // Init stuff
         prepare_angular_tables();
         build_quantization_mode_table();
         initialized = true;
     }
-    auto mip_it = std::find_if(image.getMipMaps().begin(), image.getMipMaps().end(), [](auto& mip) { return mip.level == 0; });
+    auto mip_it = std::find_if(image.getMipMaps().begin(), image.getMipMaps().end(), [](auto& mip)
+                               { return mip.level == 0; });
     assert(mip_it != image.getMipMaps().end() && "Mip #0 not found");
     image.mCpu.mipMaps.resize(1);
     // When decoding ASTC on CPU (as it is the case in here), we don't decode all mips in the mip chain.
@@ -93,7 +99,8 @@ void AstcImageHelper::decodeAstcImage(SgImage& image) {
     decode(image, blockdim, image.mCpu.extent, data_ptr);
 }
 
-void AstcImageHelper::decode(SgImage& image, BlockDim blockdim, VkExtent3D extent, const uint8_t* data) {
+void AstcImageHelper::decode(SgImage& image, BlockDim blockdim, VkExtent3D extent, const uint8_t* data)
+{
     // Actual decoding
     astc_decode_mode decode_mode = DECODE_LDR_SRGB;
     uint32_t         bitness     = 8;
@@ -105,7 +112,8 @@ void AstcImageHelper::decode(SgImage& image, BlockDim blockdim, VkExtent3D exten
 
     if ((xdim < 3 || xdim > 6 || ydim < 3 || ydim > 6 || zdim < 3 || zdim > 6) &&
         (xdim < 4 || xdim == 7 || xdim == 9 || xdim == 11 || xdim > 12 ||
-         ydim < 4 || ydim == 7 || ydim == 9 || ydim == 11 || ydim > 12 || zdim != 1)) {
+         ydim < 4 || ydim == 7 || ydim == 9 || ydim == 11 || ydim > 12 || zdim != 1))
+    {
         throw std::runtime_error{"Error reading astc: invalid block"};
     }
 
@@ -113,7 +121,8 @@ void AstcImageHelper::decode(SgImage& image, BlockDim blockdim, VkExtent3D exten
     int ysize = extent.height;
     int zsize = extent.depth;
 
-    if (xsize == 0 || ysize == 0 || zsize == 0) {
+    if (xsize == 0 || ysize == 0 || zsize == 0)
+    {
         throw std::runtime_error{"Error reading astc: invalid size"};
     }
 
@@ -125,9 +134,12 @@ void AstcImageHelper::decode(SgImage& image, BlockDim blockdim, VkExtent3D exten
     initialize_image(astc_image);
 
     imageblock pb;
-    for (int z = 0; z < zblocks; z++) {
-        for (int y = 0; y < yblocks; y++) {
-            for (int x = 0; x < xblocks; x++) {
+    for (int z = 0; z < zblocks; z++)
+    {
+        for (int y = 0; y < yblocks; y++)
+        {
+            for (int x = 0; x < xblocks; x++)
+            {
                 int            offset = (((z * yblocks + y) * xblocks) + x) * 16;
                 const uint8_t* bp     = data + offset;
 

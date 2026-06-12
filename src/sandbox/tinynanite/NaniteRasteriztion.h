@@ -1,6 +1,6 @@
 #pragma once
 
-class NaniteRasteriztion {
+class NaniteRasteriztion
+{
 public:
-    
 };

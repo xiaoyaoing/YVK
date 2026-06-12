@@ -33,13 +33,13 @@ void Rect::unite(const Rect& b) noexcept
 bool Rect::overlaps(const Rect& b) const noexcept
 {
     return ((m_max.x >= b.m_min.x) && (m_min.x <= b.m_max.x) &&
-        (m_max.y >= b.m_min.y) && (m_min.y <= b.m_max.y));
+            (m_max.y >= b.m_min.y) && (m_min.y <= b.m_max.y));
 }
 
 bool Rect::inside(const glm::vec2& p) const noexcept
 {
     return (p.x >= m_min.x && p.x <= m_max.x &&
-        p.y >= m_min.y && p.y <= m_max.y);
+            p.y >= m_min.y && p.y <= m_max.y);
 }
 
 void Rect::expand(float delta) noexcept

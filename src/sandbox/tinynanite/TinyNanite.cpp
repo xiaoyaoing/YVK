@@ -1,7 +1,8 @@
 #include "TinyNanite.h"
 
 #include "NaniteBuilder.h"
-void TinyNanite::drawFrame(RenderGraph& rg) {
+void TinyNanite::drawFrame(RenderGraph& rg)
+{
     // rg.addGraphicPass(
     //     "clusterColorPass",
     //     [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
@@ -19,7 +20,8 @@ void TinyNanite::drawFrame(RenderGraph& rg) {
 
     // g_context->bindPrimitiveGeom(command*mPrimitive).flushAndDrawIndexed(F
 }
-void TinyNanite::prepare() {
+void TinyNanite::prepare()
+{
     Application::prepare();
     auto naniteMeshInput = NaniteBuilder::createNaniteExampleMeshInputData();
     // mPrimitive           = NaniteBuilder::createNaniteExamplePrimitive();
@@ -28,7 +30,8 @@ void TinyNanite::prepare() {
     scene->getLoadCompleteInfo().SetGeometryLoaded();
     scene->getLoadCompleteInfo().SetTextureLoaded();
 }
-void TinyNanite::onUpdateGUI() {
+void TinyNanite::onUpdateGUI()
+{
     Application::onUpdateGUI();
 }
 

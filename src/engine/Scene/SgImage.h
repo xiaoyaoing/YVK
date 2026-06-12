@@ -10,7 +10,8 @@
 #include "Core/Images/Image.h"
 #include "IO/ImageIO.h"
 
-class SgImage {
+class SgImage
+{
 public:
     /**
      * \brief load from hardware texture
@@ -24,7 +25,7 @@ public:
     SgImage(Device& device, std::vector<uint8_t>&& data, VkExtent3D extent, VkImageViewType viewType = VK_IMAGE_VIEW_TYPE_2D, VkFormat format = VK_FORMAT_R8G8B8A8_UNORM);
 
     /**
-     * \brief create from image attribute 
+     * \brief create from image attribute
      */
     SgImage(Device&               device,
             const std::string&    name,
@@ -99,7 +100,8 @@ public:
     bool needGenerateMipMapOnGpu() const;
 
 private:
-    struct ImageViewParams {
+    struct ImageViewParams
+    {
         VkImageViewType viewType{VK_IMAGE_VIEW_TYPE_MAX_ENUM};
         VkFormat        format{VK_FORMAT_UNDEFINED};
         uint32_t        mipLevel{0};
@@ -108,7 +110,8 @@ private:
         uint32_t        arrayLayerCount{0};
     };
 
-    struct CpuImageData {
+    struct CpuImageData
+    {
         std::vector<uint8_t>                   data{};
         VkFormat                               format{VK_FORMAT_UNDEFINED};
         VkExtent3D                             extent{0, 0, 1};
@@ -116,13 +119,15 @@ private:
         std::vector<std::vector<VkDeviceSize>> offsets{};
     };
 
-    struct GpuImageData {
+    struct GpuImageData
+    {
         std::unique_ptr<Image>                               image{nullptr};
         mutable std::map<size_t, std::unique_ptr<ImageView>> imageViews{};
         mutable size_t                                       firstImageViewHash{0};
     };
 
-    enum class ImageOrigin {
+    enum class ImageOrigin
+    {
         Unknown,
         FileBacked,
         MemoryBacked,
@@ -130,7 +135,8 @@ private:
         ImportedExternal
     };
 
-    enum class MipMode {
+    enum class MipMode
+    {
         AutoGenerate,
         Provided
     };
@@ -143,18 +149,18 @@ private:
     void loadTtf(const std::string& path);
     void postLoadFormatFixup();
 
-    uint32_t          resolveMipLevelCount() const;
+    uint32_t           resolveMipLevelCount() const;
     VkImageCreateFlags resolveImageFlags(VkImageCreateFlags flags, VkImageViewType imageViewType);
-    void              createDeviceImage(Device& device, uint32_t mipLevels, VkImageCreateFlags flags);
+    void               createDeviceImage(Device& device, uint32_t mipLevels, VkImageCreateFlags flags);
 
     ImageViewParams normalizeViewParams(VkImageViewType view_type,
-                                        VkFormat format,
-                                        uint32_t mip_level,
-                                        uint32_t base_array_layer,
-                                        uint32_t n_mip_levels,
-                                        uint32_t n_array_layers) const;
-    size_t           computeViewKey(const ImageViewParams& params) const;
-    ImageView&       getOrCreateImageViewInternal(const ImageViewParams& params) const;
+                                        VkFormat        format,
+                                        uint32_t        mip_level,
+                                        uint32_t        base_array_layer,
+                                        uint32_t        n_mip_levels,
+                                        uint32_t        n_array_layers) const;
+    size_t          computeViewKey(const ImageViewParams& params) const;
+    ImageView&      getOrCreateImageViewInternal(const ImageViewParams& params) const;
 
     static VkImageUsageFlags defaultGpuImageUsage();
     void                     ensureBaseMipMetadata();
@@ -167,9 +173,9 @@ protected:
     GpuImageData mGpu{};
     CpuImageData mCpu{};
 
-    bool                                   mIsCubeMap{false};
-    MipMode                                mMipMode{MipMode::AutoGenerate};
-    ImageOrigin                            mImageOrigin{ImageOrigin::Unknown};
+    bool        mIsCubeMap{false};
+    MipMode     mMipMode{MipMode::AutoGenerate};
+    ImageOrigin mImageOrigin{ImageOrigin::Unknown};
 
     std::string name;
 

@@ -26,7 +26,8 @@
 //A resource cache  system
 //Mainly from vulkan-samples
 
-struct ResourceCacheState {
+struct ResourceCacheState
+{
     std::unordered_map<std::size_t, Shader> shader_modules;
 
     std::unordered_map<std::size_t, PipelineLayout> pipeline_layouts;
@@ -51,11 +52,13 @@ struct ResourceCacheState {
 };
 
 template<class T, class... A>
-T& requestResource(Device& device, std::unordered_map<std::size_t, T>& resources, A&... args) {
+T& requestResource(Device& device, std::unordered_map<std::size_t, T>& resources, A&... args)
+{
     std::size_t hash{0U};
     hash_param(hash, args...);
     auto res = resources.find(hash);
-    if (res != resources.end()) {
+    if (res != resources.end())
+    {
         return res->second;
     }
 
@@ -74,12 +77,14 @@ T& requestResource(Device& device, std::unordered_map<std::size_t, T>& resources
 }
 
 template<class T, class... A>
-T& requestResource(Device& device, const std::string& name, std::unordered_map<std::size_t, T>& resources, A&... args) {
+T& requestResource(Device& device, const std::string& name, std::unordered_map<std::size_t, T>& resources, A&... args)
+{
     std::size_t hash{0U};
     hash_param(hash, name);
     hash_param(hash, args...);
     auto res = resources.find(hash);
-    if (res != resources.end()) {
+    if (res != resources.end())
+    {
         return res->second;
     }
 
@@ -92,20 +97,23 @@ T& requestResource(Device& device, const std::string& name, std::unordered_map<s
     // return resources[hash]->second;
 }
 
-class ResourceCache {
+class ResourceCache
+{
 public:
-    struct PooledSgImageDesc {
-        VkExtent3D extent{};
-        VkFormat format{VK_FORMAT_UNDEFINED};
-        VkImageUsageFlags imageUsage{0};
-        VmaMemoryUsage memoryUsage{VMA_MEMORY_USAGE_UNKNOWN};
-        VkImageViewType viewType{VK_IMAGE_VIEW_TYPE_MAX_ENUM};
+    struct PooledSgImageDesc
+    {
+        VkExtent3D            extent{};
+        VkFormat              format{VK_FORMAT_UNDEFINED};
+        VkImageUsageFlags     imageUsage{0};
+        VmaMemoryUsage        memoryUsage{VMA_MEMORY_USAGE_UNKNOWN};
+        VkImageViewType       viewType{VK_IMAGE_VIEW_TYPE_MAX_ENUM};
         VkSampleCountFlagBits sampleCount{VK_SAMPLE_COUNT_1_BIT};
-        uint32_t mipLevels{1};
-        uint32_t arrayLayers{1};
-        VkImageCreateFlags flags{0};
+        uint32_t              mipLevels{1};
+        uint32_t              arrayLayers{1};
+        VkImageCreateFlags    flags{0};
 
-        bool matches(const PooledSgImageDesc& other) const {
+        bool matches(const PooledSgImageDesc& other) const
+        {
             return extent.width == other.extent.width &&
                    extent.height == other.extent.height &&
                    extent.depth == other.extent.depth &&
@@ -120,17 +128,19 @@ public:
         }
     };
 
-    struct PooledSgImageEntry {
+    struct PooledSgImageEntry
+    {
         std::unique_ptr<SgImage> image{};
-        PooledSgImageDesc desc{};
-        std::size_t descHash{0};
-        std::string debugName{};
-        uint32_t activeLeaseCount{0};
-        uint64_t lastUsedFrame{0};
-        uint64_t retireSubmitValue{0};
-        bool pendingRetire{false};
+        PooledSgImageDesc        desc{};
+        std::size_t              descHash{0};
+        std::string              debugName{};
+        uint32_t                 activeLeaseCount{0};
+        uint64_t                 lastUsedFrame{0};
+        uint64_t                 retireSubmitValue{0};
+        bool                     pendingRetire{false};
 
-        bool isFree() const {
+        bool isFree() const
+        {
             return activeLeaseCount == 0;
         }
     };
@@ -177,7 +187,7 @@ public:
     DescriptorLayout& requestDescriptorLayout(std::vector<Shader>& shaders);
     DescriptorLayout& requestDescriptorLayout(uint32_t setIdx, const std::vector<ShaderResource>& shaderResources);
 
-    FrameBuffer& requestFrameBuffer(RenderTarget& renderTarget, RenderPass& renderPass,VkExtent2D extent);
+    FrameBuffer& requestFrameBuffer(RenderTarget& renderTarget, RenderPass& renderPass, VkExtent2D extent);
 
     DescriptorSet& requestDescriptorSet(const DescriptorLayout&                                         descriptorSetLayout,
                                         DescriptorPool&                                                 descriptorPool,
@@ -199,44 +209,54 @@ public:
 
     Pipeline& requestPipeline(const PipelineState& state);
 
-    void clearFrameBuffers() {
+    void clearFrameBuffers()
+    {
         state.frameBuffers.clear();
     }
 
-    void clearShaderModules() {
+    void clearShaderModules()
+    {
         state.shader_modules.clear();
     }
 
-    void clearPipelineLayouts() {
+    void clearPipelineLayouts()
+    {
         state.pipeline_layouts.clear();
     }
 
-    void clearPipelines() {
+    void clearPipelines()
+    {
         state.pipelines.clear();
     }
 
-    void clearDescriptorSetLayouts() {
+    void clearDescriptorSetLayouts()
+    {
         state.descriptor_set_layouts.clear();
     }
 
-    void clearDescriptorPools() {
+    void clearDescriptorPools()
+    {
         state.descriptor_pools.clear();
     }
 
-    void clearDescriptorSets() {
+    void clearDescriptorSets()
+    {
         state.descriptorSets.clear();
     }
 
-    void clearRenderPasses() {
+    void clearRenderPasses()
+    {
         state.render_passes.clear();
     }
 
-    void clearSgImages() {
+    void clearSgImages()
+    {
         state.sgImages.clear();
         pooledSgImages.clear();
     }
 
-    ResourceCacheState& getState() {
+    ResourceCacheState& getState()
+    {
         return state;
     }
 

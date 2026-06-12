@@ -26,12 +26,14 @@
 #include <algorithm>
 #include <cmath>
 
-struct CallbackData final {
+struct CallbackData final
+{
     ktxTexture*          texture;
     std::vector<Mipmap>* mipmaps;
 };
 
-bool isAstc(const VkFormat format) {
+bool isAstc(const VkFormat format)
+{
     return (format == VK_FORMAT_ASTC_4x4_UNORM_BLOCK ||
             format == VK_FORMAT_ASTC_4x4_SRGB_BLOCK ||
             format == VK_FORMAT_ASTC_5x4_UNORM_BLOCK ||
@@ -62,13 +64,15 @@ bool isAstc(const VkFormat format) {
             format == VK_FORMAT_ASTC_12x12_SRGB_BLOCK);
 }
 
-static KTX_error_code KTXAPIENTRY callBack(int mipLevel, int face, int width, int height, int depth, ktx_uint32_t faceLodSize, void* pixels, void* userdata) {
+static KTX_error_code KTXAPIENTRY callBack(int mipLevel, int face, int width, int height, int depth, ktx_uint32_t faceLodSize, void* pixels, void* userdata)
+{
     auto* callback_data = reinterpret_cast<CallbackData*>(userdata);
     assert(static_cast<size_t>(mipLevel) < callback_data->mipmaps->size() && "Not enough space in the mipmap vector");
 
     ktx_size_t mipmap_offset = 0;
     auto       result        = ktxTexture_GetImageOffset(callback_data->texture, mipLevel, 0, face, &mipmap_offset);
-    if (result != KTX_SUCCESS) {
+    if (result != KTX_SUCCESS)
+    {
         return result;
     }
 
@@ -82,8 +86,9 @@ static KTX_error_code KTXAPIENTRY callBack(int mipLevel, int face, int width, in
     return KTX_SUCCESS;
 }
 
-static size_t ImageViewHash(const VkImageViewType& view_type, const VkFormat& format, const uint32_t& mip_level, const uint32_t& base_array_layer, const uint32_t& n_mip_levels, const uint32_t& n_array_layers) {
-    size_t hashValue = 0;
+static size_t ImageViewHash(const VkImageViewType& view_type, const VkFormat& format, const uint32_t& mip_level, const uint32_t& base_array_layer, const uint32_t& n_mip_levels, const uint32_t& n_array_layers)
+{
+    size_t                                                 hashValue = 0;
     std::hash<std::underlying_type<VkImageViewType>::type> hasher;
 
     glm::detail::hash_combine(hashValue, hasher(view_type));
@@ -95,8 +100,10 @@ static size_t ImageViewHash(const VkImageViewType& view_type, const VkFormat& fo
     return hashValue;
 }
 
-VkImageType GetImageType(VkImageViewType viewType) {
-    switch (viewType) {
+VkImageType GetImageType(VkImageViewType viewType)
+{
+    switch (viewType)
+    {
         case VK_IMAGE_VIEW_TYPE_1D:
             return VK_IMAGE_TYPE_1D;
         case VK_IMAGE_VIEW_TYPE_2D:
@@ -113,8 +120,10 @@ VkImageType GetImageType(VkImageViewType viewType) {
     }
 }
 
-VkImageViewType GetViewType(VkImageType type, uint32_t layerCount) {
-    switch (type) {
+VkImageViewType GetViewType(VkImageType type, uint32_t layerCount)
+{
+    switch (type)
+    {
         case VK_IMAGE_TYPE_1D:
             return VK_IMAGE_VIEW_TYPE_1D;
         case VK_IMAGE_TYPE_2D:
@@ -130,16 +139,20 @@ VkImageViewType GetViewType(VkImageType type, uint32_t layerCount) {
     }
 }
 
-void SgImage::freeImageCpuData() {
+void SgImage::freeImageCpuData()
+{
     mCpu.data.clear();
 }
 
-VkImageUsageFlags SgImage::defaultGpuImageUsage() {
+VkImageUsageFlags SgImage::defaultGpuImageUsage()
+{
     return VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 }
 
-void SgImage::ensureBaseMipMetadata() {
-    if (mCpu.mipMaps.empty()) {
+void SgImage::ensureBaseMipMetadata()
+{
+    if (mCpu.mipMaps.empty())
+    {
         mCpu.mipMaps.emplace_back();
     }
     mCpu.mipMaps[0].level  = 0;
@@ -147,17 +160,21 @@ void SgImage::ensureBaseMipMetadata() {
     mCpu.mipMaps[0].extent = mCpu.extent;
 }
 
-uint32_t SgImage::resolveMipLevelCount() const {
-    if (mMipMode == MipMode::AutoGenerate) {
+uint32_t SgImage::resolveMipLevelCount() const
+{
+    if (mMipMode == MipMode::AutoGenerate)
+    {
         const uint32_t maxDim = std::max(mCpu.extent.width, mCpu.extent.height);
         return maxDim > 0 ? static_cast<uint32_t>(std::floor(std::log2(maxDim))) + 1 : 1;
     }
 
-    if (mGpu.image) {
+    if (mGpu.image)
+    {
         return mGpu.image->getMipLevelCount();
     }
 
-    if (!mCpu.mipMaps.empty() && layers > 0) {
+    if (!mCpu.mipMaps.empty() && layers > 0)
+    {
         const uint32_t levels = static_cast<uint32_t>(mCpu.mipMaps.size() / layers);
         return std::max(1u, levels);
     }
@@ -165,32 +182,38 @@ uint32_t SgImage::resolveMipLevelCount() const {
     return 1;
 }
 
-VkImageCreateFlags SgImage::resolveImageFlags(VkImageCreateFlags flags, VkImageViewType imageViewType) {
+VkImageCreateFlags SgImage::resolveImageFlags(VkImageCreateFlags flags, VkImageViewType imageViewType)
+{
     setIsCubeMap((imageViewType == VK_IMAGE_VIEW_TYPE_CUBE || imageViewType == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY) || isCubeMap());
-    if (isCubeMap()) {
+    if (isCubeMap())
+    {
         flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     }
     return flags;
 }
 
-void SgImage::createDeviceImage(Device& device, uint32_t mipLevels, VkImageCreateFlags flags) {
+void SgImage::createDeviceImage(Device& device, uint32_t mipLevels, VkImageCreateFlags flags)
+{
     mGpu.image = std::make_unique<Image>(device, mCpu.extent, mCpu.format, defaultGpuImageUsage(), VMA_MEMORY_USAGE_GPU_ONLY, VK_SAMPLE_COUNT_1_BIT, mipLevels, layers, flags);
 }
 
-void SgImage::createVkImage(Device& device, uint32_t mipLevels, VkImageViewType imageViewType, VkImageCreateFlags flags) {
+void SgImage::createVkImage(Device& device, uint32_t mipLevels, VkImageViewType imageViewType, VkImageCreateFlags flags)
+{
     assert(mGpu.image == nullptr && "Image has been created");
-    const auto resolvedFlags = resolveImageFlags(flags, imageViewType);
+    const auto     resolvedFlags     = resolveImageFlags(flags, imageViewType);
     const uint32_t resolvedMipLevels = (mipLevels != 0) ? mipLevels : resolveMipLevelCount();
     createDeviceImage(device, resolvedMipLevels, resolvedFlags);
     createImageView();
 }
 
-SgImage::SgImage(Device& device, const std::string& path) : device(device), filePath(path) {
+SgImage::SgImage(Device& device, const std::string& path) : device(device), filePath(path)
+{
     mImageOrigin = ImageOrigin::FileBacked;
     loadResources(path);
 }
 
-SgImage::SgImage(Device& device, const std::vector<uint8_t>& data, VkExtent3D extent, VkImageViewType viewType, VkFormat format) : device(device) {
+SgImage::SgImage(Device& device, const std::vector<uint8_t>& data, VkExtent3D extent, VkImageViewType viewType, VkFormat format) : device(device)
+{
     mImageOrigin = ImageOrigin::MemoryBacked;
     mCpu.data    = data;
     mCpu.format  = format;
@@ -198,7 +221,8 @@ SgImage::SgImage(Device& device, const std::vector<uint8_t>& data, VkExtent3D ex
     setExtent(extent);
 }
 
-SgImage::SgImage(Device& device, std::vector<uint8_t>&& data, VkExtent3D extent, VkImageViewType viewType, VkFormat format) : device(device) {
+SgImage::SgImage(Device& device, std::vector<uint8_t>&& data, VkExtent3D extent, VkImageViewType viewType, VkFormat format) : device(device)
+{
     mImageOrigin = ImageOrigin::MemoryBacked;
     mCpu.data    = std::move(data);
     mCpu.format  = format;
@@ -206,7 +230,8 @@ SgImage::SgImage(Device& device, std::vector<uint8_t>&& data, VkExtent3D extent,
     setExtent(extent);
 }
 
-SgImage::~SgImage() {
+SgImage::~SgImage()
+{
 }
 
 SgImage::SgImage(SgImage&& other) : mGpu(std::move(other.mGpu)),
@@ -217,18 +242,21 @@ SgImage::SgImage(SgImage&& other) : mGpu(std::move(other.mGpu)),
                                     name(std::move(other.name)),
                                     device(other.device),
                                     filePath(std::move(other.filePath)),
-                                    layers(other.layers) {
+                                    layers(other.layers)
+{
     other.mGpu.image = nullptr;
     other.mGpu.imageViews.clear();
 }
 
-SgImage::SgImage(Device& device, const std::string& name, const VkExtent3D& extent, VkFormat format, VkImageUsageFlags image_usage, VmaMemoryUsage memory_usage, VkImageViewType viewType, VkSampleCountFlagBits sample_count, uint32_t mipLevels, uint32_t array_layers, VkImageCreateFlags flags) : name(name), device(device), layers(array_layers) {
+SgImage::SgImage(Device& device, const std::string& name, const VkExtent3D& extent, VkFormat format, VkImageUsageFlags image_usage, VmaMemoryUsage memory_usage, VkImageViewType viewType, VkSampleCountFlagBits sample_count, uint32_t mipLevels, uint32_t array_layers, VkImageCreateFlags flags) : name(name), device(device), layers(array_layers)
+{
     mImageOrigin = ImageOrigin::Created;
     mCpu.format  = format;
     setExtent(extent);
 
     setIsCubeMap(viewType == VK_IMAGE_VIEW_TYPE_CUBE || viewType == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY);
-    if (isCubeMap()) {
+    if (isCubeMap())
+    {
         flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     }
 
@@ -246,127 +274,155 @@ SgImage::SgImage(Device& device, const std::string& name, const VkExtent3D& exte
     auto flags_string        = std::to_string(flags);
 }
 
-uint64_t SgImage::getBufferSize() const {
+uint64_t SgImage::getBufferSize() const
+{
     return mCpu.data.size();
 }
 
-std::vector<uint8_t>& SgImage::getData() {
+std::vector<uint8_t>& SgImage::getData()
+{
     return mCpu.data;
 }
 
-VkExtent3D SgImage::getExtent() const {
+VkExtent3D SgImage::getExtent() const
+{
     return mCpu.extent;
 }
 
-VkExtent2D SgImage::getExtent2D() const {
+VkExtent2D SgImage::getExtent2D() const
+{
     return {mCpu.extent.width, mCpu.extent.height};
 }
 
-Image& SgImage::getVkImage() const {
+Image& SgImage::getVkImage() const
+{
     return *mGpu.image;
 }
 
-SgImage::ImageViewParams SgImage::normalizeViewParams(VkImageViewType view_type, VkFormat format, uint32_t mip_level, uint32_t base_array_layer, uint32_t n_mip_levels, uint32_t n_array_layers) const {
+SgImage::ImageViewParams SgImage::normalizeViewParams(VkImageViewType view_type, VkFormat format, uint32_t mip_level, uint32_t base_array_layer, uint32_t n_mip_levels, uint32_t n_array_layers) const
+{
     ImageViewParams params{};
-    params.mipLevel       = mip_level;
-    params.baseArrayLayer = base_array_layer;
-    params.viewType       = view_type;
-    params.format         = format;
-    params.mipLevelCount  = n_mip_levels;
+    params.mipLevel        = mip_level;
+    params.baseArrayLayer  = base_array_layer;
+    params.viewType        = view_type;
+    params.format          = format;
+    params.mipLevelCount   = n_mip_levels;
     params.arrayLayerCount = n_array_layers;
 
-    if (params.viewType == VK_IMAGE_VIEW_TYPE_MAX_ENUM) {
+    if (params.viewType == VK_IMAGE_VIEW_TYPE_MAX_ENUM)
+    {
         params.viewType = GetViewType(mGpu.image->getImageType(), mGpu.image->getArrayLayerCount());
     }
-    if (params.format == VK_FORMAT_UNDEFINED) {
+    if (params.format == VK_FORMAT_UNDEFINED)
+    {
         params.format = mGpu.image->getFormat();
     }
-    if (params.mipLevelCount == 0) {
+    if (params.mipLevelCount == 0)
+    {
         params.mipLevelCount = mGpu.image->getMipLevelCount();
     }
-    if (params.arrayLayerCount == 0) {
+    if (params.arrayLayerCount == 0)
+    {
         params.arrayLayerCount = layers;
     }
 
     return params;
 }
 
-size_t SgImage::computeViewKey(const ImageViewParams& params) const {
+size_t SgImage::computeViewKey(const ImageViewParams& params) const
+{
     return ImageViewHash(params.viewType, params.format, params.mipLevel, params.baseArrayLayer, params.mipLevelCount, params.arrayLayerCount);
 }
 
-ImageView& SgImage::getOrCreateImageViewInternal(const ImageViewParams& params) const {
+ImageView& SgImage::getOrCreateImageViewInternal(const ImageViewParams& params) const
+{
     const size_t hashValue = computeViewKey(params);
-    if (!mGpu.imageViews.contains(hashValue)) {
+    if (!mGpu.imageViews.contains(hashValue))
+    {
         LOGI("No image view found for hash value: {} created", hashValue)
         mGpu.imageViews[hashValue] = std::make_unique<ImageView>(*mGpu.image, params.viewType, params.format, params.mipLevel, params.baseArrayLayer, params.mipLevelCount, params.arrayLayerCount);
-        if (!name.empty()) {
+        if (!name.empty())
+        {
             DebugUtils::SetObjectName(device.getHandle(), reinterpret_cast<uint64_t>(mGpu.imageViews[hashValue]->getHandle()), VK_OBJECT_TYPE_IMAGE_VIEW, name);
         }
     }
     return *mGpu.imageViews.at(hashValue);
 }
 
-ImageView& SgImage::getVkImageView(VkImageViewType view_type, VkFormat format, uint32_t mip_level, uint32_t base_array_layer, uint32_t n_mip_levels, uint32_t n_array_layers) const {
+ImageView& SgImage::getVkImageView(VkImageViewType view_type, VkFormat format, uint32_t mip_level, uint32_t base_array_layer, uint32_t n_mip_levels, uint32_t n_array_layers) const
+{
     const auto params = normalizeViewParams(view_type, format, mip_level, base_array_layer, n_mip_levels, n_array_layers);
     return getOrCreateImageViewInternal(params);
 }
 
-void SgImage::createImageView(VkImageViewType view_type, VkFormat format, uint32_t mip_level, uint32_t base_array_layer, uint32_t n_mip_levels, uint32_t n_array_layers) {
-    const auto params = normalizeViewParams(view_type, format, mip_level, base_array_layer, n_mip_levels, n_array_layers);
+void SgImage::createImageView(VkImageViewType view_type, VkFormat format, uint32_t mip_level, uint32_t base_array_layer, uint32_t n_mip_levels, uint32_t n_array_layers)
+{
+    const auto params    = normalizeViewParams(view_type, format, mip_level, base_array_layer, n_mip_levels, n_array_layers);
     const auto hashValue = computeViewKey(params);
-    if (mGpu.imageViews.contains(hashValue)) {
+    if (mGpu.imageViews.contains(hashValue))
+    {
         LOGW("Image view already created for hash value: {}", hashValue);
     }
     mGpu.imageViews[hashValue] = std::make_unique<ImageView>(*mGpu.image, params.viewType, params.format, params.mipLevel, params.baseArrayLayer, params.mipLevelCount, params.arrayLayerCount);
     DebugUtils::SetObjectName(device.getHandle(), reinterpret_cast<uint64_t>(mGpu.imageViews[hashValue]->getHandle()), VK_OBJECT_TYPE_IMAGE_VIEW, name);
 }
 
-VkFormat SgImage::getFormat() const {
+VkFormat SgImage::getFormat() const
+{
     return mCpu.format;
 }
 
-const std::vector<Mipmap>& SgImage::getMipMaps() const {
+const std::vector<Mipmap>& SgImage::getMipMaps() const
+{
     return mCpu.mipMaps;
 }
 
-const std::vector<std::vector<VkDeviceSize>>& SgImage::getOffsets() const {
+const std::vector<std::vector<VkDeviceSize>>& SgImage::getOffsets() const
+{
     return mCpu.offsets;
 }
 
-uint32_t SgImage::getArrayLayerCount() const {
+uint32_t SgImage::getArrayLayerCount() const
+{
     return layers;
 }
 
-uint32_t SgImage::getMipLevelCount() const {
+uint32_t SgImage::getMipLevelCount() const
+{
     return resolveMipLevelCount();
 }
 
-void SgImage::setArrayLevelCount(uint32_t layers) {
+void SgImage::setArrayLevelCount(uint32_t layers)
+{
     SgImage::layers = layers;
 }
 
-void SgImage::generateMipMapOnCpu() {
-    if (mCpu.mipMaps.size() > 1 && mCpu.mipMaps[0].isInitialized()) {
+void SgImage::generateMipMapOnCpu()
+{
+    if (mCpu.mipMaps.size() > 1 && mCpu.mipMaps[0].isInitialized())
+    {
         return;
     }
-    if (mMipMode != MipMode::AutoGenerate) {
+    if (mMipMode != MipMode::AutoGenerate)
+    {
         return;
     }
     assert(mCpu.mipMaps.size() == 1 && "Mipmaps already generated");
 
-    for (uint32_t i = 0; i < layers; i++) {
+    for (uint32_t i = 0; i < layers; i++)
+    {
         auto extent      = getExtent();
         auto next_width  = std::max<uint32_t>(1u, extent.width / 2);
         auto next_height = std::max<uint32_t>(1u, extent.height / 2);
         auto channels    = 4u;
         auto next_size   = next_width * next_height * channels;
         auto level       = 0u;
-        while (true) {
+        while (true)
+        {
             auto old_size = toUint32(mCpu.data.size());
             mCpu.data.resize(old_size + next_size);
 
-            auto& prev_mipmap = mCpu.mipMaps.back();
+            auto&  prev_mipmap = mCpu.mipMaps.back();
             Mipmap next_mipmap{};
             next_mipmap.level  = level++;
             next_mipmap.offset = old_size;
@@ -380,30 +436,35 @@ void SgImage::generateMipMapOnCpu() {
             next_height = std::max<uint32_t>(1u, next_height / 2);
             next_size   = next_width * next_height * channels;
 
-            if (next_width <= 1 && next_height <= 1) {
+            if (next_width <= 1 && next_height <= 1)
+            {
                 break;
             }
         }
     }
 }
 
-void SgImage::generateMipMapOnGpu() {
+void SgImage::generateMipMapOnGpu()
+{
 }
 
-void SgImage::setExtent(const VkExtent3D& extent3D) {
+void SgImage::setExtent(const VkExtent3D& extent3D)
+{
     mCpu.extent = extent3D;
     ensureBaseMipMetadata();
 }
 
-void SgImage::loadJpgPng(const std::string& path) {
-    int w = 0, h = 0, comp = 0;
+void SgImage::loadJpgPng(const std::string& path)
+{
+    int  w = 0, h = 0, comp = 0;
     auto rawData = stbi_load(path.c_str(), &w, &h, &comp, 4);
-    if (rawData == nullptr) {
+    if (rawData == nullptr)
+    {
         return;
     }
 
-    comp       = 4;
-    mCpu.data  = {rawData, rawData + w * h * comp};
+    comp        = 4;
+    mCpu.data   = {rawData, rawData + w * h * comp};
     mCpu.format = VK_FORMAT_R8G8B8A8_SRGB;
     stbi_image_free(rawData);
 
@@ -411,12 +472,13 @@ void SgImage::loadJpgPng(const std::string& path) {
     mMipMode = MipMode::AutoGenerate;
 }
 
-void SgImage::loadTtf(const std::string& path) {
+void SgImage::loadTtf(const std::string& path)
+{
     assert(FileUtils::getFileExt(path) == "ttf");
     ImGuiIO& io = ImGui::GetIO();
 
-    unsigned char* fontData = nullptr;
-    int            texWidth = 0;
+    unsigned char* fontData  = nullptr;
+    int            texWidth  = 0;
     int            texHeight = 0;
     io.Fonts->GetTexDataAsRGBA32(&fontData, &texWidth, &texHeight);
 
@@ -426,7 +488,8 @@ void SgImage::loadTtf(const std::string& path) {
     mMipMode = MipMode::AutoGenerate;
 }
 
-void SgImage::loadKtx(const std::string& path) {
+void SgImage::loadKtx(const std::string& path)
+{
     ktxTexture* ktxTexture = nullptr;
     ktxResult   result     = ktxTexture_CreateFromNamedFile(path.c_str(), KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktxTexture);
     assert(result == KTX_SUCCESS);
@@ -443,24 +506,31 @@ void SgImage::loadKtx(const std::string& path) {
 
     layers = ktxTexture->numLayers;
     setIsCubeMap(ktxTexture->isCubemap);
-    if (ktxTexture->isCubemap) {
+    if (ktxTexture->isCubemap)
+    {
         layers = 6;
     }
 
     ktx_uint8_t* ktxTextureData = ktxTexture_GetData(ktxTexture);
     ktx_size_t   ktxTextureSize = ktxTexture_GetSize(ktxTexture);
-    mCpu.data = {ktxTextureData, ktxTextureData + ktxTextureSize};
-    mCpu.format = GetFormatFromOpenGLInternalFormat(ktxTexture->glInternalformat);
+    mCpu.data                   = {ktxTextureData, ktxTextureData + ktxTextureSize};
+    mCpu.format                 = GetFormatFromOpenGLInternalFormat(ktxTexture->glInternalformat);
 
     mCpu.offsets.clear();
-    if (layers > 1) {
-        for (uint32_t layer = 0; layer < layers; layer++) {
+    if (layers > 1)
+    {
+        for (uint32_t layer = 0; layer < layers; layer++)
+        {
             std::vector<VkDeviceSize> layerOffsets{};
-            for (uint32_t level = 0; level < ktxTexture->numLevels; level++) {
+            for (uint32_t level = 0; level < ktxTexture->numLevels; level++)
+            {
                 ktx_size_t offset = 0;
-                if (ktxTexture->isCubemap) {
+                if (ktxTexture->isCubemap)
+                {
                     result = ktxTexture_GetImageOffset(ktxTexture, level, 0, layer, &offset);
-                } else {
+                }
+                else
+                {
                     result = ktxTexture_GetImageOffset(ktxTexture, level, layer, 0, &offset);
                 }
                 assert(result == KTX_SUCCESS);
@@ -474,12 +544,14 @@ void SgImage::loadKtx(const std::string& path) {
     ktxTexture_Destroy(ktxTexture);
 }
 
-void SgImage::loadHdr(const std::string& path) {
-    int width = 0;
-    int height = 0;
-    int component = 0;
-    float* pixels = stbi_loadf(path.c_str(), &width, &height, &component, STBI_rgb_alpha);
-    if (!pixels) {
+void SgImage::loadHdr(const std::string& path)
+{
+    int    width     = 0;
+    int    height    = 0;
+    int    component = 0;
+    float* pixels    = stbi_loadf(path.c_str(), &width, &height, &component, STBI_rgb_alpha);
+    if (!pixels)
+    {
         return;
     }
 
@@ -493,7 +565,8 @@ void SgImage::loadHdr(const std::string& path) {
     mMipMode    = MipMode::Provided;
 }
 
-void SgImage::loadDds(const std::string& path) {
+void SgImage::loadDds(const std::string& path)
+{
     auto desc    = ImageIO::loadImage(path);
     mCpu.data    = std::move(desc.data);
     mCpu.format  = desc.format;
@@ -502,8 +575,10 @@ void SgImage::loadDds(const std::string& path) {
     mMipMode = desc.needGenerateMipmaps ? MipMode::AutoGenerate : MipMode::Provided;
 }
 
-void SgImage::postLoadFormatFixup() {
-    if (isAstc(mCpu.format) && !device.isImageFormatSupported(mCpu.format)) {
+void SgImage::postLoadFormatFixup()
+{
+    if (isAstc(mCpu.format) && !device.isImageFormatSupported(mCpu.format))
+    {
         LOGW("ASTC not supported: decoding {}", name);
         AstcImageHelper::decodeAstcImage(*this);
         mMipMode = MipMode::AutoGenerate;
@@ -511,7 +586,8 @@ void SgImage::postLoadFormatFixup() {
     }
 }
 
-void SgImage::loadResources(const std::string& path) {
+void SgImage::loadResources(const std::string& path)
+{
     const auto ext = FileUtils::getFileExt(path);
 
     mCpu.data.clear();
@@ -520,17 +596,28 @@ void SgImage::loadResources(const std::string& path) {
     layers       = 1;
     setIsCubeMap(false);
 
-    if (ext == "jpg" || ext == "png") {
+    if (ext == "jpg" || ext == "png")
+    {
         loadJpgPng(path);
-    } else if (ext == "ttf") {
+    }
+    else if (ext == "ttf")
+    {
         loadTtf(path);
-    } else if (ext == "ktx") {
+    }
+    else if (ext == "ktx")
+    {
         loadKtx(path);
-    } else if (ext == "hdr") {
+    }
+    else if (ext == "hdr")
+    {
         loadHdr(path);
-    } else if (ext == "dds") {
+    }
+    else if (ext == "dds")
+    {
         loadDds(path);
-    } else {
+    }
+    else
+    {
         LOGE("Unsupported image format: {}", ext);
         return;
     }
@@ -539,19 +626,23 @@ void SgImage::loadResources(const std::string& path) {
     postLoadFormatFixup();
 }
 
-bool SgImage::isCubeMap() const {
+bool SgImage::isCubeMap() const
+{
     return mIsCubeMap;
 }
 
-bool SgImage::needGenerateMipMapOnGpu() const {
+bool SgImage::needGenerateMipMapOnGpu() const
+{
     return mMipMode == MipMode::AutoGenerate;
 }
 
-void SgImage::setIsCubeMap(bool _isCube) {
+void SgImage::setIsCubeMap(bool _isCube)
+{
     mIsCubeMap = _isCube;
 }
 
-SgImage::SgImage(Device& device, VkImage handle, const VkExtent3D& extent, VkFormat format, VkImageUsageFlags image_usage, VkSampleCountFlagBits sample_count, VkImageViewType viewType) : device(device) {
+SgImage::SgImage(Device& device, VkImage handle, const VkExtent3D& extent, VkFormat format, VkImageUsageFlags image_usage, VkSampleCountFlagBits sample_count, VkImageViewType viewType) : device(device)
+{
     mImageOrigin = ImageOrigin::ImportedExternal;
     mCpu.format  = format;
     setExtent(extent);

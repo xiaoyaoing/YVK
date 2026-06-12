@@ -4,7 +4,7 @@
 #include "ClipmapRegion.h"
 #include "ClipmapUpdatePolicy.h"
 
-#define VOXEL_RESOLUTION  128
+#define VOXEL_RESOLUTION     128
 #define CLIP_MAP_LEVEL_COUNT 6
 
 class CommandBuffer;
@@ -19,7 +19,8 @@ class Scene;
 //     static VxgiContext& getInstance();
 // };
 
-struct alignas(16) VoxelizationParamater {
+struct alignas(16) VoxelizationParamater
+{
     //using vec3 and float/int layout avoid alignment problem of vec3 in std140 glsl layout
     glm::vec3 prevRegionMaxWorld;
     int       clipmapLevel;
@@ -31,15 +32,14 @@ struct alignas(16) VoxelizationParamater {
     float     maxExtentWorld;
 
     glm::vec3 regionMin;
-    float    downsampleTransitionRegionSize;
+    float     downsampleTransitionRegionSize;
 
     glm::vec3 regionMax;
-    int padding1;
-    
+    int       padding1;
 };
 
-
-struct ClipmapRegion {
+struct ClipmapRegion
+{
     ClipmapRegion() {}
     ClipmapRegion(const glm::ivec3& minPos, const glm::ivec3& extent, float voxelSize)
         : minCoord(minPos), extent(extent), voxelSize(voxelSize) {}
@@ -73,7 +73,8 @@ struct ClipmapRegion {
 
     glm::ivec3 getMinCoord() const { return minCoord; }
 
-    BBox getBoundingBox() const {
+    BBox getBoundingBox() const
+    {
         return BBox(getMinPosWorld(), getMaxPosWorld());
     }
 
@@ -84,16 +85,19 @@ struct ClipmapRegion {
 
     glm::vec3 getCenterPosWorld() const { return getMinPosWorld() + getExtentWorld() * 0.5f; }
 
-    ClipmapRegion toPrevLevelRegion() const {
+    ClipmapRegion toPrevLevelRegion() const
+    {
         return ClipmapRegion(minCoord * 2, extent * 2, voxelSize / 2.0f);
     }
 
-    ClipmapRegion toNextLevelRegion() const {
+    ClipmapRegion toNextLevelRegion() const
+    {
         // extent + 1 is used to make sure that the upper bound is computed
         return ClipmapRegion(minCoord / 2, (extent + 1) / 2, voxelSize * 2.0f);
     }
 
-    VoxelizationParamater getVoxelizationParam(const ClipmapRegion * prev) const {
+    VoxelizationParamater getVoxelizationParam(const ClipmapRegion* prev) const
+    {
         VoxelizationParamater param;
         // param.clipmapMinCoord    = minCoord;
         // param.clipmapMaxCoord    = getMaxCoord();
@@ -102,14 +106,15 @@ struct ClipmapRegion {
         param.clipmapMaxWorldPos = getMaxPosWorld();
         param.regionMin          = minCoord;
         param.regionMax          = getMaxCoord();
-        
-        param.clipmapMaxWorldPos = getMaxPosWorld();
-        param.voxelSize          = voxelSize;
-        param.maxExtentWorld     = getExtentWorld().x;
+
+        param.clipmapMaxWorldPos             = getMaxPosWorld();
+        param.voxelSize                      = voxelSize;
+        param.maxExtentWorld                 = getExtentWorld().x;
         param.downsampleTransitionRegionSize = 10 * voxelSize;
-        param.prevRegionMinWorld = glm::vec3(0.0f);
-        param.prevRegionMaxWorld = glm::vec3(0.0f);
-        if(prev) {
+        param.prevRegionMinWorld             = glm::vec3(0.0f);
+        param.prevRegionMaxWorld             = glm::vec3(0.0f);
+        if (prev)
+        {
             param.prevRegionMinWorld = prev->getMinPosWorld();
             param.prevRegionMaxWorld = prev->getMaxPosWorld();
         }
@@ -123,38 +128,36 @@ struct ClipmapRegion {
     // Note: the voxel size in local voxel coordinates is always 1
 };
 
-struct VxgiConfig {
-    inline static int voxelResolution{VOXEL_RESOLUTION};
-    inline static int clipMapLevelCount{6};
-    inline static int level0MaxExtent{16};
+struct VxgiConfig
+{
+    inline static int  voxelResolution{VOXEL_RESOLUTION};
+    inline static int  clipMapLevelCount{6};
+    inline static int  level0MaxExtent{16};
     inline static bool useDownSample{true};
     inline static bool useConservativeRasterization{false};
     inline static bool useMsaa{true};
 };
 
-struct VxgiContext {
+struct VxgiContext
+{
     //static VxgiContext& getInstance();
 protected:
     struct VxgiContextImpl;
     VxgiContext();
-    VxgiContextImpl* mImpl = nullptr;
-    static VxgiContext & getInstance();
+    VxgiContextImpl*    mImpl = nullptr;
+    static VxgiContext& getInstance();
+
 public:
     static std::vector<ClipmapRegion>& getClipmapRegions();
-    static void setClipmapRegions(std::vector<ClipmapRegion>& regions);
-    static ClipmapUpdatePolicy& getClipmapUpdatePolicy();
-    static std::vector<BBox>& getBBoxes();
-    static bool UseConservativeRasterization();
-    static VxgiConfig& getConfig();
-    static void Gui();
-    static  Buffer * GetVoxelProjectionBuffer(int clipmapLevel);
-    static void SetVoxelzationViewPortPipelineState(CommandRecorder& recorder, glm::uvec3 viewportSize);
-    static void OnFrameBegin();
+    static void                        setClipmapRegions(std::vector<ClipmapRegion>& regions);
+    static ClipmapUpdatePolicy&        getClipmapUpdatePolicy();
+    static std::vector<BBox>&          getBBoxes();
+    static bool                        UseConservativeRasterization();
+    static VxgiConfig&                 getConfig();
+    static void                        Gui();
+    static Buffer*                     GetVoxelProjectionBuffer(int clipmapLevel);
+    static void                        SetVoxelzationViewPortPipelineState(CommandRecorder& recorder, glm::uvec3 viewportSize);
+    static void                        OnFrameBegin();
 };
-
-
-
-
-
 
 // VxgiPtrManangr * VxgiPtrManangr::gManager = nullptr;

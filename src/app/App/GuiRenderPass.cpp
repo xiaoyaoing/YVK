@@ -8,26 +8,30 @@
 #include "imgui.h"
 #include <algorithm>
 
-void Gui::addGuiPass(RenderGraph& graph) {
+void Gui::addGuiPass(RenderGraph& graph)
+{
     graph.addGraphicPass(
         "Gui Pass",
-        [&graph](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
+        [&graph](RenderGraph::Builder& builder, GraphicPassSettings& settings)
+        {
             auto renderOutput = graph.getBlackBoard()[RENDER_VIEW_PORT_IMAGE_NAME];
             auto swapChain    = graph.importTexture("swap_chain", &g_context->getSwapChainImage(), true);
             builder.readTexture(renderOutput, RenderGraphTexture::Usage::SAMPLEABLE);
             builder.writeTexture(swapChain, RenderGraphTexture::Usage::COLOR_ATTACHMENT);
             builder.declare(RenderGraphPassDescriptor({swapChain}, RenderGraphSubpassInfo{.outputAttachments = {swapChain}}));
         },
-        [this](RenderPassContext& context) {
+        [this](RenderPassContext& context)
+        {
             ImDrawData* imDrawData   = ImGui::GetDrawData();
             int32_t     vertexOffset = 0;
             int32_t     indexOffset  = 0;
-            if ((!imDrawData) || (imDrawData->CmdListsCount == 0)) {
+            if ((!imDrawData) || (imDrawData->CmdListsCount == 0))
+            {
                 return;
             }
-            const ImGuiIO& io = ImGui::GetIO();
+            const ImGuiIO& io              = ImGui::GetIO();
             const auto     swapchainExtent = g_context->getSwapChainExtent();
-            auto&          recorder = context.recorder;
+            auto&          recorder        = context.recorder;
 
             recorder.getPipelineState().setPipelineLayout(*pipelineLayout).setVertexInputState(vertexInputState).setColorBlendState(colorBlendState).setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
 
@@ -45,18 +49,24 @@ void Gui::addGuiPass(RenderGraph& graph) {
             context.commandBuffer.bindVertexBuffer(vertexBuffers, {mvertexBuffer.offset});
             context.commandBuffer.bindIndicesBuffer(*mIndexBuffer.buffer, mIndexBuffer.offset);
 
-            for (int32_t i = 0; i < imDrawData->CmdListsCount; i++) {
+            for (int32_t i = 0; i < imDrawData->CmdListsCount; i++)
+            {
                 const ImDrawList* cmd_list = imDrawData->CmdLists[i];
-                for (int32_t j = 0; j < cmd_list->CmdBuffer.Size; j++) {
+                for (int32_t j = 0; j < cmd_list->CmdBuffer.Size; j++)
+                {
                     const ImDrawCmd* pcmd = &cmd_list->CmdBuffer[j];
 
                     const ImageView* texture = nullptr;
-                    if (pcmd->GetTexID() == Gui::getFontTextureId()) {
+                    if (pcmd->GetTexID() == Gui::getFontTextureId())
+                    {
                         texture = &fontTexture->getImage().getVkImageView();
-                    } else if (pcmd->GetTexID() == Gui::getViewportTextureId()) {
+                    }
+                    else if (pcmd->GetTexID() == Gui::getViewportTextureId())
+                    {
                         texture = &g_context->getCurHwtexture().getVkImageView();
                     }
-                    if (!texture) {
+                    if (!texture)
+                    {
                         LOGE("GuiRenderPass unresolved texture id {}", pcmd->GetTexID());
                         continue;
                     }

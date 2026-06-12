@@ -28,7 +28,7 @@ layout(std430, set = 0, binding = 2) readonly buffer _GlobalPrimitiveUniform {
 void main(void)
 {
     mat4  matrix = primitive_infos[primitive_id].model;
-    
+
     gl_Position =  matrix * vec4(position, 1.0f);
     vs_out.texCoord = texcoord_0;
     vs_out.normal = normalize(mat3(primitive_infos[primitive_id].modelIT) * normal);

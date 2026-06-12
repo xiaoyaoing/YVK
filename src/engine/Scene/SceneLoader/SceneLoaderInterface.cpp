@@ -9,7 +9,8 @@ static std::unordered_map<std::string, std::function<std::unique_ptr<Scene>(Devi
     {"json", Jsonloader::LoadSceneFromJsonFile},
     {"gltf", GltfLoading::LoadSceneFromGLTFFile},
     {"glb", GltfLoading::LoadSceneFromGLTFFile}};
-std::unique_ptr<Scene> SceneLoaderInterface::LoadSceneFromFile(Device& device, const std::string& path, const SceneLoadingConfig& config) {
+std::unique_ptr<Scene> SceneLoaderInterface::LoadSceneFromFile(Device& device, const std::string& path, const SceneLoadingConfig& config)
+{
     std::string extension = path.substr(path.find_last_of(".") + 1);
     auto        scene     = sceneLoaders[extension](device, path, config);
     scene->setName(path.substr(path.find_last_of("/") + 1));
@@ -17,22 +18,31 @@ std::unique_ptr<Scene> SceneLoaderInterface::LoadSceneFromFile(Device& device, c
     return scene;
 }
 
-std::unique_ptr<Primitive> SceneLoaderInterface::loadSpecifyTypePrimitive(Device& device, const std::string& type) {
+std::unique_ptr<Primitive> SceneLoaderInterface::loadSpecifyTypePrimitive(Device& device, const std::string& type)
+{
     auto primitives = loadSpecifyTypePrimitives(device, {type});
     return std::move(primitives[0]);
 }
 
-std::unique_ptr<Primitive> loadPrimitiveFromPritiveDataCmd(Device& device, PrimitiveData* primitiveData, CommandBuffer& cmdBuffer) {
+std::unique_ptr<Primitive> loadPrimitiveFromPritiveDataCmd(Device&                         device,
+                                                           PrimitiveData*                  primitiveData,
+                                                           CommandBuffer&                  cmdBuffer,
+                                                           std::vector<std::unique_ptr<Buffer>>& stagingKeepAlive)
+{
     uint32_t                                                 vertexCount = primitiveData->buffers.at(POSITION_ATTRIBUTE_NAME).size() / sizeof(glm::vec3);
     uint32_t                                                 indexCount  = primitiveData->indexs.size() / sizeof(uint32_t);
     auto                                                     primitive   = std::make_unique<Primitive>(0, 0, vertexCount, indexCount);
-    std::unordered_map<std::string, std::unique_ptr<Buffer>> stagingBuffers;
-    for (auto attr : primitiveData->vertexAttributes) {
+    std::unordered_map<std::string, Buffer*>                 stagingBuffers;
+    for (auto attr : primitiveData->vertexAttributes)
+    {
         primitive->setVertxAttribute(attr.first, attr.second);
-        stagingBuffers[attr.first] = std::make_unique<Buffer>(device, primitiveData->buffers[attr.first].size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, primitiveData->buffers[attr.first].data());
+        stagingKeepAlive.push_back(std::make_unique<Buffer>(device, primitiveData->buffers[attr.first].size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, primitiveData->buffers[attr.first].data()));
+        stagingBuffers[attr.first] = stagingKeepAlive.back().get();
     }
-    auto stagingIndexBuffer = std::make_unique<Buffer>(device, primitiveData->indexs.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, primitiveData->indexs.data());
-    for (auto attr : primitiveData->vertexAttributes) {
+    stagingKeepAlive.push_back(std::make_unique<Buffer>(device, primitiveData->indexs.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, primitiveData->indexs.data()));
+    auto* stagingIndexBuffer = stagingKeepAlive.back().get();
+    for (auto attr : primitiveData->vertexAttributes)
+    {
         auto buffer = Buffer::FromBuffer(device, cmdBuffer, *stagingBuffers[attr.first], VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         primitive->setVertexBuffer(attr.first, buffer);
     }
@@ -42,21 +52,26 @@ std::unique_ptr<Primitive> loadPrimitiveFromPritiveDataCmd(Device& device, Primi
     return primitive;
 }
 
-std::unique_ptr<Primitive> SceneLoaderInterface::loadPrimitiveFromPritiveData(Device& device, PrimitiveData* primitiveData) {
-    auto cmdBuffer = device.createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true);
-    auto primitive = loadPrimitiveFromPritiveDataCmd(device, primitiveData, cmdBuffer);
+std::unique_ptr<Primitive> SceneLoaderInterface::loadPrimitiveFromPritiveData(Device& device, PrimitiveData* primitiveData)
+{
+    auto                                  cmdBuffer = device.createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true);
+    std::vector<std::unique_ptr<Buffer>> stagingKeepAlive;
+    auto                                  primitive = loadPrimitiveFromPritiveDataCmd(device, primitiveData, cmdBuffer, stagingKeepAlive);
     g_context->submit(cmdBuffer);
     return primitive;
 }
 
-std::vector<std::unique_ptr<Primitive>> SceneLoaderInterface::loadSpecifyTypePrimitives(Device& device, const std::vector<std::string>& types) {
+std::vector<std::unique_ptr<Primitive>> SceneLoaderInterface::loadSpecifyTypePrimitives(Device& device, const std::vector<std::string>& types)
+{
     std::vector<std::unique_ptr<Primitive>> primitives;
-    auto                                    cmdBuffer = device.createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true);
+    auto                                  cmdBuffer = device.createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true);
+    std::vector<std::unique_ptr<Buffer>> stagingKeepAlive;
 
-    for (auto& type : types) {
+    for (auto& type : types)
+    {
         auto primitiveData = PrimitiveLoader::loadPrimitiveFromType(type);
 
-        primitives.push_back(loadPrimitiveFromPritiveDataCmd(device, primitiveData.get(), cmdBuffer));
+        primitives.push_back(loadPrimitiveFromPritiveDataCmd(device, primitiveData.get(), cmdBuffer, stagingKeepAlive));
     }
     g_context->submit(cmdBuffer);
     return primitives;

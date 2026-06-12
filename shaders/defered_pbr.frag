@@ -2,16 +2,16 @@
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_EXT_debug_printf : enable
 #extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_EXT_ray_query : enable
 
-//#include "shadow.glsl"
 #ifdef DIRECT_LIGHTING
+#include "perFrame.glsl"
 #include "shadow.glsl"
 #include "brdf.glsl"
 #else
 #include "perFrameShading.glsl"
-#endif
-
 #include "perFrame.glsl"
+#endif
 
 precision highp float;
 
@@ -48,7 +48,7 @@ layout(binding = 4) uniform LightsInfo
 layout (location = 3) out vec4 o_color;
 #else
 layout(location = 0) out vec4 o_color;
-#endif 
+#endif
 
 #endif
 
@@ -151,7 +151,7 @@ void main(void)
     gbuffer.d[g_buffer_index].uv = in_uv;
     gbuffer.d[g_buffer_index].normal = normal;
     #endif
-    
+
     #ifdef DIRECT_LIGHTING
     vec3 view_dir = normalize(per_frame.camera_pos - in_world_pos);
 

@@ -2,10 +2,11 @@
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_EXT_debug_printf : enable
 #extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_EXT_ray_query : enable
 
+#include "perFrame.glsl"
 #include "shadow.glsl"
 //#include "perFrameShading.glsl"
-#include "perFrame.glsl"
 #include "brdf.glsl"
 
 precision highp float;
@@ -90,7 +91,7 @@ vec4 SRGBtoLinear(vec4 srgbIn, float gamma)
 
 
 vec3 getNormal(const int texture_idx)
-{     
+{
     vec3 tangentNormal = texture(scene_textures[texture_idx], in_uv).xyz * 2.0 - 1.0;
 
     vec3 q1 = dFdx(in_world_pos);
@@ -131,7 +132,7 @@ vec3 ibl_fragment_shader(const in PBRInfo pbr_info, vec3 n, vec3 reflection)
     return diffuseLight;
     if(debugMode == DEBUG_MODEL_SPECULAR)
     return specularLight;
-    
+
     return diffuse * 0.5f  + specular;
 }
 
@@ -141,12 +142,12 @@ vec3 ibl_fragment_shader(const in PBRInfo pbr_info, vec3 n, vec3 reflection)
 vec3 calculateShading(PBRInfo pbr_info,vec3 normal,vec3 R){
 
     vec3 color = vec3(0.0);
-    
+
     vec3 view_dir = normalize(per_frame.camera_pos - pbr_info.worldPos);
     {
      color += ibl_fragment_shader(pbr_info, normal, R);
     }
-    
+
     {
         for (uint i = 0U; i < per_frame.light_count; ++i)
         {
@@ -169,7 +170,7 @@ vec3 calculateShading(PBRInfo pbr_info,vec3 normal,vec3 R){
 
 void main(void)
 {
-    
+
     vec4 diffuse_roughness;
     vec4 normal_metalic;
     vec4 emssion;
@@ -185,10 +186,10 @@ void main(void)
     float metallic;
 
     perceptual_roughness = material.pbrRoughnessFactor;
-    
-  
-    
-    
+
+
+
+
     metallic = material.pbrMetallicFactor;
     // Roughness is stored in the 'g' channel, metallic is stored in the 'b' channel
     // This layout intentionally reserves the 'r' channel for (optional) occlusion map data
@@ -232,11 +233,11 @@ void main(void)
         emissionColor *= SRGBtoLinear(texture(scene_textures[material.emissiveTexture], in_uv), 2.2).rgb;
     }
     emssion = vec4(emissionColor, 1.0);
-    
+
     vec3 view_dir = normalize(per_frame.camera_pos - in_world_pos);
     vec3 R = normalize(reflect(-view_dir, normal));
     R.y = -R.y;
-    
+
     PBRInfo pbr_info;
     pbr_info.NdotV = clamp(dot(normal, view_dir), 0.001, 1.0);
     pbr_info.F0 = mix(vec3(0.04), diffuseColor, metallic);
@@ -245,6 +246,6 @@ void main(void)
     pbr_info.perceptualRoughness = perceptual_roughness;
     pbr_info.diffuseColor = diffuseColor * (1- metallic) * (1-0.04);
     pbr_info.worldPos = in_world_pos;
-    
+
     o_color = vec4(calculateShading(pbr_info, normal,R), baseColor.w);
 }

@@ -5,8 +5,10 @@
 #include <StandAlone/DirStackFileIncluder.h>
 #include <glslang/Public/ResourceLimits.h>
 
-inline EShLanguage FindShaderLanguage(VkShaderStageFlagBits stage) {
-    switch (stage) {
+inline EShLanguage FindShaderLanguage(VkShaderStageFlagBits stage)
+{
+    switch (stage)
+    {
         case VK_SHADER_STAGE_VERTEX_BIT:
             return EShLangVertex;
 
@@ -57,7 +59,8 @@ inline EShLanguage FindShaderLanguage(VkShaderStageFlagBits stage) {
 glslang::EShTargetLanguage        GlslCompiler::env_target_language         = glslang::EShTargetSpv;
 glslang::EShTargetLanguageVersion GlslCompiler::env_target_language_version = glslang::EShTargetLanguageVersion::EShTargetSpv_1_5;
 
-bool GlslCompiler::compileToSpirv(VkShaderStageFlagBits stage, const std::vector<uint8_t>& glsl_source, const std::string& entry_point, std::vector<std::uint32_t>& spirv, std::string& info_log, const std::filesystem::path& shader_path, const ShaderKey& shaderKey) {
+bool GlslCompiler::compileToSpirv(VkShaderStageFlagBits stage, const std::vector<uint8_t>& glsl_source, const std::string& entry_point, std::vector<std::uint32_t>& spirv, std::string& info_log, const std::filesystem::path& shader_path, const ShaderKey& shaderKey)
+{
     //return false;
     // Initialize glslang library.
     glslang::InitializeProcess();
@@ -86,7 +89,8 @@ bool GlslCompiler::compileToSpirv(VkShaderStageFlagBits stage, const std::vector
     DirStackFileIncluder includeDir;
     includeDir.pushExternalLocalDirectory(shader_path.parent_path().string());
 
-    if (!shader.parse(GetDefaultResources(), 460, false, messages, includeDir)) {
+    if (!shader.parse(GetDefaultResources(), 460, false, messages, includeDir))
+    {
         info_log = std::string(shader.getInfoLog()) + "\n" + std::string(shader.getInfoDebugLog());
         return false;
     }
@@ -96,24 +100,28 @@ bool GlslCompiler::compileToSpirv(VkShaderStageFlagBits stage, const std::vector
     program.addShader(&shader);
 
     // Link program.
-    if (!program.link(messages)) {
+    if (!program.link(messages))
+    {
         info_log = std::string(program.getInfoLog()) + "\n" + std::string(program.getInfoDebugLog());
         return false;
     }
 
     // Save any info log that was generated.
-    if (shader.getInfoLog()) {
+    if (shader.getInfoLog())
+    {
         info_log += std::string(shader.getInfoLog()) + "\n" + std::string(shader.getInfoDebugLog()) + "\n";
     }
 
-    if (program.getInfoLog()) {
+    if (program.getInfoLog())
+    {
         info_log += std::string(program.getInfoLog()) + "\n" + std::string(program.getInfoDebugLog());
     }
 
     glslang::TIntermediate* intermediate = program.getIntermediate(language);
 
     // Translate to SPIRV.
-    if (!intermediate) {
+    if (!intermediate)
+    {
         info_log += "Failed to get shared intermediate code.\n";
         return false;
     }
@@ -131,10 +139,12 @@ bool GlslCompiler::compileToSpirv(VkShaderStageFlagBits stage, const std::vector
 }
 
 void GlslCompiler::setEnvTarget(glslang::EShTargetLanguage        target_language,
-                                glslang::EShTargetLanguageVersion target_language_version) {
+                                glslang::EShTargetLanguageVersion target_language_version)
+{
     GlslCompiler::env_target_language         = target_language;
     GlslCompiler::env_target_language_version = target_language_version;
 }
-void GlslCompiler::setForceRecompile(bool _forceRecompile) {
+void GlslCompiler::setForceRecompile(bool _forceRecompile)
+{
     forceRecompile = _forceRecompile;
 }

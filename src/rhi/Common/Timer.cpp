@@ -17,28 +17,27 @@
 
 #include "Timer.h"
 
-    Timer::Timer() :
-        start_time{Clock::now()},
-        previous_tick{Clock::now()}
-    {
-    }
+Timer::Timer() : start_time{Clock::now()},
+                 previous_tick{Clock::now()}
+{
+}
 
-    void Timer::start()
+void Timer::start()
+{
+    if (!running)
     {
-        if (!running)
-        {
-            running    = true;
-            start_time = Clock::now();
-        }
+        running    = true;
+        start_time = Clock::now();
     }
+}
 
-    void Timer::lap()
-    {
-        lapping  = true;
-        lap_time = Clock::now();
-    }
+void Timer::lap()
+{
+    lapping  = true;
+    lap_time = Clock::now();
+}
 
-    bool Timer::is_running() const
-    {
-        return running;
-    }
+bool Timer::is_running() const
+{
+    return running;
+}

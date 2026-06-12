@@ -17,7 +17,6 @@ Queue::Queue(Device* device, int familyIndex, int queueIndex, bool canPresent, c
     vkGetDeviceQueue(device->getHandle(), familyIndex, _queueIndex, &_queue);
 }
 
-
 void Queue::submit(const std::vector<VkSubmitInfo>& submit_infos, VkFence fence) const
 {
 
@@ -31,13 +30,13 @@ void Queue::submit(const std::vector<VkSubmitInfo>& submit_infos, VkFence fence)
              _queueIndex,
              submit_infos.size(),
              reinterpret_cast<const void*>(fence));
-        if (result == VK_ERROR_DEVICE_LOST) {
+        if (result == VK_ERROR_DEVICE_LOST)
+        {
             AftermathCrashTracker::get().waitForCrashDump(4000);
         }
         exit(EXIT_FAILURE);
     }
 }
-
 
 VkResult Queue::present(const VkPresentInfoKHR& presentInfo) const
 {

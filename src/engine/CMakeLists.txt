@@ -47,4 +47,3 @@ add_library(yvk_engine STATIC ${YVK_ENGINE_SOURCES})
 yvk_setup_engine_target(yvk_engine)
 target_link_libraries(yvk_engine PUBLIC yvk_scene yvk_rhi)
 target_link_libraries(yvk_engine PUBLIC yvk_project_options)
-

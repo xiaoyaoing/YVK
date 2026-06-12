@@ -50,4 +50,3 @@ void main() {
     gb.pad2         = 0;
     store_gbuffer_current(pixel_idx, gb);
 }
-

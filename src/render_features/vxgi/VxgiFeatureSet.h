@@ -8,7 +8,8 @@ class PassBase;
 class RenderGraph;
 class View;
 
-class VxgiFeatureSet {
+class VxgiFeatureSet
+{
 public:
     void initialize();
     void setView(View* view);

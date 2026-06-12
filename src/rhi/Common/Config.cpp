@@ -5,7 +5,8 @@
 #include <Common/JsonUtil.h>
 Config* Config::instance = nullptr;
 
-Json to_json(const Transform& transform) {
+Json to_json(const Transform& transform)
+{
     Json json;
     json["position"] = {transform.getPosition().x, transform.getPosition().y, transform.getPosition().z};
     json["rotation"] = {transform.getRotation().w, transform.getRotation().x, transform.getRotation().y, transform.getRotation().z};
@@ -13,31 +14,38 @@ Json to_json(const Transform& transform) {
     return json;
 }
 
-class Config::Impl {
+class Config::Impl
+{
 
 public:
     Json json;
 
-    Impl() {
+    Impl()
+    {
         std::string path = FileUtils::getResourcePath("config.json");
-        if (FileUtils::fileExists(path)) {
+        if (FileUtils::fileExists(path))
+        {
             json = JsonUtil::fromFile(path);
         }
     }
-    void save() {
+    void save()
+    {
         std::string path = FileUtils::getResourcePath("config.json");
         JsonUtil::toFile(path, json);
     }
-    void cameraFromConfig(Camera& camera,const std::string & name) {
-        if (!json.contains(name) ||  !json.contains("camera"))
+    void cameraFromConfig(Camera& camera, const std::string& name)
+    {
+        if (!json.contains(name) || !json.contains("camera"))
             return;
         const auto& cameraJson = json[name]["camera"];
-        if (cameraJson.contains("perspective")) {
+        if (cameraJson.contains("perspective"))
+        {
             auto perspective              = cameraJson["perspective"];
             auto [fov, aspect, near, far] = perspective.get<std::tuple<float, float, float, float>>();
             camera.setPerspective(fov, aspect, near, far);
         }
-        if (cameraJson.contains("transform")) {
+        if (cameraJson.contains("transform"))
+        {
             auto  transform       = cameraJson["transform"];
             auto& cameraTransform = *camera.getTransform();
             auto& position        = transform["position"];
@@ -48,45 +56,55 @@ public:
             cameraTransform.setLocalScale({scale[0], scale[1], scale[2]});
             camera.updateViewMatrix();
         }
-        if (cameraJson.contains("flipy")) {
+        if (cameraJson.contains("flipy"))
+        {
             bool filpy = cameraJson["flipy"];
             camera.setFlipY(filpy);
         }
-        if (cameraJson.contains("speed")) {
+        if (cameraJson.contains("speed"))
+        {
             float speed = cameraJson["speed"];
             camera.setMoveSpeed(speed);
         }
     }
-    void cameraToConfig(const Camera& camera,const std::string & name) {
+    void cameraToConfig(const Camera& camera, const std::string& name)
+    {
         Json      cameraJson;
         glm::vec4 perspective     = camera.getPerspectiveParams();
         cameraJson["perspective"] = {perspective.x, perspective.y, perspective.z, perspective.w};
         cameraJson["transform"]   = to_json(*camera.getTransform());
         cameraJson["flipy"]       = camera.flipY;
         cameraJson["speed"]       = camera.getMoveSpeed();
-        json[name] = Json();
-        json[name]["camera"]            = cameraJson;
+        json[name]                = Json();
+        json[name]["camera"]      = cameraJson;
     }
 };
 
-void Config::SaveConfig() {
+void Config::SaveConfig()
+{
     impl->save();
 }
-Config Config::GetInstance() {
-    if (instance == nullptr) {
+Config Config::GetInstance()
+{
+    if (instance == nullptr)
+    {
         instance = new Config();
     }
     return *instance;
 }
-void Config::CameraFromConfig(Camera& camera,const std::string & name) {
-    impl->cameraFromConfig(camera,name);
+void Config::CameraFromConfig(Camera& camera, const std::string& name)
+{
+    impl->cameraFromConfig(camera, name);
 }
-void Config::CameraToConfig(const Camera& camera,const std::string & name) {
-    impl->cameraToConfig(camera,name);
+void Config::CameraToConfig(const Camera& camera, const std::string& name)
+{
+    impl->cameraToConfig(camera, name);
 }
-const std::string Config::GetScenePath() {
+const std::string Config::GetScenePath()
+{
     return impl->json["scene"];
 }
-Config::Config() {
+Config::Config()
+{
     impl = new Impl();
 }

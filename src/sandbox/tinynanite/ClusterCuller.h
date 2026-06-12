@@ -1,6 +1,6 @@
 #pragma once
 
-class ClusterCuller {
+class ClusterCuller
+{
 public:
-    
 };

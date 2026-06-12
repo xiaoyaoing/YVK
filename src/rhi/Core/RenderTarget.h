@@ -8,7 +8,8 @@
 
 struct HwTexture;
 
-struct Attachment {
+struct Attachment
+{
     VkFormat format{VK_FORMAT_UNDEFINED};
 
     VkSampleCountFlagBits samples{VK_SAMPLE_COUNT_1_BIT};
@@ -23,11 +24,13 @@ struct Attachment {
     VkAttachmentStoreOp storeOp{VK_ATTACHMENT_STORE_OP_STORE};
 };
 
-class RenderTarget {
-    struct AttachmentResource {
-        VkImage imageHandle{VK_NULL_HANDLE};
+class RenderTarget
+{
+    struct AttachmentResource
+    {
+        VkImage     imageHandle{VK_NULL_HANDLE};
         VkImageView imageViewHandle{VK_NULL_HANDLE};
-        VkFormat format{VK_FORMAT_UNDEFINED};
+        VkFormat    format{VK_FORMAT_UNDEFINED};
     };
 
     std::vector<AttachmentResource> mAttachmentResources;

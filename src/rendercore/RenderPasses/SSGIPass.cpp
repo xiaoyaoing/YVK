@@ -9,8 +9,10 @@
 #include "Core/View.h"
 #include "RenderGraph/RenderGraph.h"
 
-void SSGIPass::render(RenderGraph& rg) {
-    if (mResource->depth_hierrachy == nullptr) {
+void SSGIPass::render(RenderGraph& rg)
+{
+    if (mResource->depth_hierrachy == nullptr)
+    {
         VkExtent3D extent          = g_context->getViewPortExtent3D();
         uint32_t   mipLevels       = static_cast<uint32_t>(std::floor(std::log2(std::max(extent.width, extent.height)))) + 1;
         mResource->depth_hierrachy = std::make_unique<SgImage>(rg.getDevice(), "depth_hiz", extent, VK_FORMAT_R32_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VMA_MEMORY_USAGE_GPU_ONLY, VK_IMAGE_VIEW_TYPE_2D, VK_SAMPLE_COUNT_1_BIT, mipLevels, 1);
@@ -20,7 +22,8 @@ void SSGIPass::render(RenderGraph& rg) {
     HizPass::render(rg);
 
     rg.addComputePass(
-        "ssgi", [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
+        "ssgi", [&](RenderGraph::Builder& builder, ComputePassSettings& settings)
+        {
             auto& blackBoard = rg.getBlackBoard();
             auto  depth      = blackBoard[DEPTH_IMAGE_NAME];
             auto  depth_hiz  = blackBoard["depth_hiz"];
@@ -40,10 +43,11 @@ void SSGIPass::render(RenderGraph& rg) {
             settings.pipelineLayout = mPipelineLayout.get();
             // builder.addSubPass();
         },
-        [&](RenderPassContext& context) {
-            auto& recorder      = context.recorder;
-            auto& view          = requireView();
-            auto& blackBoard    = rg.getBlackBoard();
+        [&](RenderPassContext& context)
+        {
+            auto& recorder   = context.recorder;
+            auto& view       = requireView();
+            auto& blackBoard = rg.getBlackBoard();
             view.bindViewBuffer(recorder);
             auto& sampler = g_context->getDevice().getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_FILTER_LINEAR, 1);
 
@@ -57,14 +61,17 @@ void SSGIPass::render(RenderGraph& rg) {
                 .bindImage(0, blackBoard.getImageView("ssgi"))
                 .bindPushConstants(mPushConstant);
             bool useCombinedSampler = false;
-            if (useCombinedSampler) {
+            if (useCombinedSampler)
+            {
                 recorder.bindImageSampler(1, blackBoard.getImageView("normal"), sampler)
                     .bindImageSampler(2, blackBoard.getImageView("emission"), sampler)
                     .bindImageSampler(3, blackBoard.getImageView(DEPTH_IMAGE_NAME), sampler)
                     .bindImageSampler(4, blackBoard.getImageView(RENDER_VIEW_PORT_IMAGE_NAME), sampler)
                     .bindImageSampler(5, TextureHelper::GetBlueNoise()->getVkImageView(), sampler)
                     .bindImageSampler(6, hizDepth, hizSampler);
-            } else {
+            }
+            else
+            {
                 recorder.bindImage(1, blackBoard.getImageView("normal"))
                     .bindImage(2, blackBoard.getImageView("emission"))
                     .bindImage(3, blackBoard.getImageView(DEPTH_IMAGE_NAME))
@@ -78,7 +85,8 @@ void SSGIPass::render(RenderGraph& rg) {
 
     rg.addImageCopyPass(rg.getBlackBoard().getHandle("ssgi"), rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME));
 }
-void SSGIPass::init() {
+void SSGIPass::init()
+{
     PassBase::init();
     mResource = std::make_unique<SSRResource>();
     //mPipelineLayout = std::make_unique<PipelineLayout>(g_context->getDevice(), ShaderPipelineKey{"postprocess/ssgi.comp"});
@@ -87,12 +95,14 @@ void SSGIPass::init() {
     mPipelineLayout       = std::make_unique<PipelineLayout>(g_context->getDevice(), ShaderPipelineKey{key});
     mPushConstant.use_hiz = 2;
 }
-void SSGIPass::updateGui() {
+void SSGIPass::updateGui()
+{
     PassBase::updateGui();
     ImGui::SliderInt("Use hiz", reinterpret_cast<int*>(&mPushConstant.use_hiz), 0, 2);
     ImGui::SliderFloat("Depth thickness", &mPushConstant.depth_buffer_thickness, 0.0f, 0.1f);
     ImGui::Checkbox("Show original", reinterpret_cast<bool*>(&mPushConstant.show_original));
 }
-void SSGIPass::update() {
+void SSGIPass::update()
+{
     PassBase::update();
 }

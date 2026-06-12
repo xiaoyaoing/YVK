@@ -6,31 +6,37 @@
 // PipelineLayout::PipelineLayout(Device& device, std::initializer_list<Shader> shaders): {
 // }
 
-
-PipelineLayout::PipelineLayout(Device& device, const ShaderPipelineKey& shaderKeys) : device(device) {
+PipelineLayout::PipelineLayout(Device& device, const ShaderPipelineKey& shaderKeys) : device(device)
+{
     shaders.reserve(shaderKeys.size());
-    for (auto& shaderKey : shaderKeys) {
+    for (auto& shaderKey : shaderKeys)
+    {
         shaders.emplace_back(&device.getResourceCache().requestShaderModule(shaderKey));
     }
 
     create();
 }
 
-void PipelineLayout::create() {
+void PipelineLayout::create()
+{
     VkPipelineLayoutCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
 
-    if(shaders.size() == 5) {
+    if (shaders.size() == 5)
+    {
         int k = 1;
     }
 
-    for (auto& shader : shaders) {
-        for (const auto& shaderResource : shader->getShaderResources()) {
+    for (auto& shader : shaders)
+    {
+        for (const auto& shaderResource : shader->getShaderResources())
+        {
 
             if (shaderResource.type == ShaderResourceType::Input ||
                 shaderResource.type == ShaderResourceType::Output ||
                 shaderResource.type == ShaderResourceType::PushConstant ||
-                shaderResource.type == ShaderResourceType::SpecializationConstant) {
+                shaderResource.type == ShaderResourceType::SpecializationConstant)
+            {
                 continue;
             }
 
@@ -41,11 +47,11 @@ void PipelineLayout::create() {
     //It is not necessary to fill empty descriptorSetLayouts. 2024-03-12
 
     uint32_t maxSet = 0;
-    if(shaderSets.size()>0)
-    // In some case,you may want to skip set1 to use set2,so some empty descriptorSetLayouts may be created.
-     maxSet = std::ranges::max_element(shaderSets.begin(), shaderSets.end(), [](const auto& a, const auto& b) {
-                      return a.first < b.first;
-                  })->first;
+    if (shaderSets.size() > 0)
+        // In some case,you may want to skip set1 to use set2,so some empty descriptorSetLayouts may be created.
+        maxSet = std::ranges::max_element(shaderSets.begin(), shaderSets.end(), [](const auto& a, const auto& b)
+                                          { return a.first < b.first; })
+                     ->first;
 
     for (uint32_t i = 0; i < maxSet; i++)
         if (!shaderSets.contains(i))
@@ -53,7 +59,8 @@ void PipelineLayout::create() {
 
     std::vector<VkDescriptorSetLayout> vkDescriptorSetLayouts;
 
-    for (const auto& shaderSet : shaderSets) {
+    for (const auto& shaderSet : shaderSets)
+    {
         auto& descriptorSetLayout = device.getResourceCache().requestDescriptorLayout(shaderSet.first, shaderSet.second);
 
         descriptorLayouts[shaderSet.first] = &descriptorSetLayout;
@@ -64,9 +71,8 @@ void PipelineLayout::create() {
 
     std::vector<VkPushConstantRange> pushConstantRanges(pushConstants.size());
 
-    std::ranges::transform(pushConstants, pushConstantRanges.begin(), [](const auto& pushConstant) {
-        return VkPushConstantRange{pushConstant.stages, pushConstant.offset, pushConstant.size};
-    });
+    std::ranges::transform(pushConstants, pushConstantRanges.begin(), [](const auto& pushConstant)
+                           { return VkPushConstantRange{pushConstant.stages, pushConstant.offset, pushConstant.size}; });
 
     createInfo.setLayoutCount         = toUint32(vkDescriptorSetLayouts.size());
     createInfo.pSetLayouts            = vkDescriptorSetLayouts.data();
@@ -75,32 +81,40 @@ void PipelineLayout::create() {
 
     VK_CHECK_RESULT(vkCreatePipelineLayout(device.getHandle(), &createInfo, nullptr, &layout))
 
-   // LOGI("Pipeline Layout created");
+    // LOGI("Pipeline Layout created");
 }
 
-DescriptorLayout& PipelineLayout::getDescriptorSetLayout(std::size_t setIdx) {
+DescriptorLayout& PipelineLayout::getDescriptorSetLayout(std::size_t setIdx)
+{
     return *descriptorLayouts[setIdx];
 }
 
-VkPipelineLayout PipelineLayout::getHandle() const {
+VkPipelineLayout PipelineLayout::getHandle() const
+{
     return layout;
 }
 
-const std::vector<const Shader *> & PipelineLayout::getShaders() const {
+const std::vector<const Shader*>& PipelineLayout::getShaders() const
+{
     return shaders;
 }
 
-bool PipelineLayout::hasLayout(const uint32_t setIndex) const {
+bool PipelineLayout::hasLayout(const uint32_t setIndex) const
+{
     return descriptorLayouts.contains(setIndex);
 }
 
-DescriptorLayout& PipelineLayout::getDescriptorLayout(const uint32_t setIndex) const {
+DescriptorLayout& PipelineLayout::getDescriptorLayout(const uint32_t setIndex) const
+{
     return *descriptorLayouts.at(setIndex);
 }
 
-const Shader& PipelineLayout::getShader(VkShaderStageFlagBits stage) const {
-    for (const auto& shader : shaders) {
-        if (shader->getStage() == stage) {
+const Shader& PipelineLayout::getShader(VkShaderStageFlagBits stage) const
+{
+    for (const auto& shader : shaders)
+    {
+        if (shader->getStage() == stage)
+        {
             return *shader;
         }
     }
@@ -109,12 +123,16 @@ const Shader& PipelineLayout::getShader(VkShaderStageFlagBits stage) const {
 }
 
 const std::vector<ShaderResource> PipelineLayout::getShaderResources(const ShaderResourceType& type,
-                                                                     VkShaderStageFlagBits     stage) const {
+                                                                     VkShaderStageFlagBits     stage) const
+{
     std::vector<ShaderResource> found_resources;
 
-    for (auto& shader : shaders) {
-        if (shader->getStage() == stage || stage == VK_SHADER_STAGE_ALL) {
-            for (const auto& shaderResource : shader->getShaderResources()) {
+    for (auto& shader : shaders)
+    {
+        if (shader->getStage() == stage || stage == VK_SHADER_STAGE_ALL)
+        {
+            for (const auto& shaderResource : shader->getShaderResources())
+            {
                 if (shaderResource.type == type || type == ShaderResourceType::All)
                     found_resources.push_back(shaderResource);
             }
@@ -124,14 +142,17 @@ const std::vector<ShaderResource> PipelineLayout::getShaderResources(const Shade
     return found_resources;
 }
 
-VkShaderStageFlags PipelineLayout::getPushConstantRangeStage(uint32_t size) const {
+VkShaderStageFlags PipelineLayout::getPushConstantRangeStage(uint32_t size) const
+{
     VkShaderStageFlags stage{};
-    for (auto& resource : getShaderResources(ShaderResourceType::PushConstant)) {
+    for (auto& resource : getShaderResources(ShaderResourceType::PushConstant))
+    {
         if (resource.offset + resource.size <= size)
             stage |= resource.stages;
     }
     return stage;
 }
-const std::map<std::uint32_t, std::vector<ShaderResource>>& PipelineLayout::getShaderSets() const {
+const std::map<std::uint32_t, std::vector<ShaderResource>>& PipelineLayout::getShaderSets() const
+{
     return shaderSets;
 }

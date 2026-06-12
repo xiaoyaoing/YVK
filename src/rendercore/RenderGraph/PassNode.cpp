@@ -11,30 +11,40 @@
 #include <set>
 #include <unordered_set>
 
-std::string getPassName(const std::string& passType, const std::string& passName) {
+std::string getPassName(const std::string& passType, const std::string& passName)
+{
     return std::string(passType) + " " + passName;
 }
 
-void GraphicsPassNode::RenderPassData::devirtualize(RenderGraph& renderGraph, const GraphicsPassNode& node) {
+void GraphicsPassNode::RenderPassData::devirtualize(RenderGraph& renderGraph, const GraphicsPassNode& node)
+{
     std::vector<SgImage*>   images;
     std::vector<Attachment> attachments;
 
     std::unordered_set<RenderGraphHandle, RenderGraphHandle::Hash> attachment_textures_set;
-    for (auto& subpass : desc.subpasses) {
-        for (auto& handle : subpass.inputAttachments) {
+    for (auto& subpass : desc.subpasses)
+    {
+        for (auto& handle : subpass.inputAttachments)
+        {
             // if(!attachment_textures.contains(handle))
             //     attachment_textures[handle] = index++;
             attachment_textures_set.insert(handle);
         }
-        for (auto& handle : subpass.outputAttachments) {
+        for (auto& handle : subpass.outputAttachments)
+        {
             // if(!attachment_textures.contains(handle))
             //     attachment_textures[handle] = index++;
             attachment_textures_set.insert(handle);
+        }
+        if (subpass.depthAttachment.isInitialized())
+        {
+            attachment_textures_set.insert(subpass.depthAttachment);
         }
     }
 
     uint32_t index = 0;
-    for (const auto& color : desc.textures) {
+    for (const auto& color : desc.textures)
+    {
         if (!attachment_textures_set.contains(color))
             continue;
 
@@ -45,7 +55,8 @@ void GraphicsPassNode::RenderPassData::devirtualize(RenderGraph& renderGraph, co
         auto read  = renderGraph.isRead(color, &node);
 
         auto loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-        if (write && !read) {
+        if (write && !read)
+        {
             loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
         }
         auto attachment = Attachment{
@@ -53,11 +64,10 @@ void GraphicsPassNode::RenderPassData::devirtualize(RenderGraph& renderGraph, co
             .samples        = hwTexture->getVkImage().getSampleCount(),
             .usage          = hwTexture->getVkImage().getUseFlags(),
             .initial_layout = hwTexture->getVkImage().getLayout(hwTexture->getVkImageView().getSubResourceRange()),
-            .final_layout =  desc.finalLayouts.contains(color)?desc.finalLayouts.at(color):VulkanLayout::UNDEFINED,
+            .final_layout   = desc.finalLayouts.contains(color) ? desc.finalLayouts.at(color) : VulkanLayout::UNDEFINED,
             //todo fix this
-            .loadOp = loadOp,
-            .storeOp = VK_ATTACHMENT_STORE_OP_STORE
-        };
+            .loadOp  = loadOp,
+            .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
 
         images.push_back(hwTexture);
         attachments.push_back(attachment);
@@ -68,19 +78,22 @@ void GraphicsPassNode::RenderPassData::devirtualize(RenderGraph& renderGraph, co
     renderTarget      = std::make_unique<RenderTarget>(images, attachments, extent);
 }
 
-RenderTarget& GraphicsPassNode::RenderPassData::getRenderTarget() {
+RenderTarget& GraphicsPassNode::RenderPassData::getRenderTarget()
+{
     return *renderTarget;
 }
 
 VkPipeline pipeline = VK_NULL_HANDLE;
 
-void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
+void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer)
+{
     CHECK_RESULT(g_context != nullptr);
     auto recorder = g_context->createRecorder(commandBuffer);
     execute(renderGraph, commandBuffer, recorder);
 }
 
-void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) {
+void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder)
+{
     renderPassData.devirtualize(renderGraph, *this);
 
     auto& renderTarget = renderPassData.getRenderTarget();
@@ -94,7 +107,8 @@ void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandB
 
         uint32_t index = 0;
 
-        std::ranges::transform(renderGraphSubpassInfos.begin(), renderGraphSubpassInfos.end(), std::back_inserter(subpassInfos), [&](const auto& renderGraphSubassInfo) {
+        std::ranges::transform(renderGraphSubpassInfos.begin(), renderGraphSubpassInfos.end(), std::back_inserter(subpassInfos), [&](const auto& renderGraphSubassInfo)
+                               {
             SubpassInfo subpassInfo{};
             subpassInfo.disableDepthStencilAttachment = renderGraphSubassInfo.disableDepthTest;
             subpassInfo.inputAttachments.resize(renderGraphSubassInfo.inputAttachments.size());
@@ -111,8 +125,11 @@ void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandB
                                    [&](const auto& handle) {
                                        return attachmentMap[handle];
                                    });
-            return subpassInfo;
-        });
+            if (renderGraphSubassInfo.depthAttachment.isInitialized())
+            {
+                subpassInfo.outputAttachments.push_back(attachmentMap[renderGraphSubassInfo.depthAttachment]);
+            }
+            return subpassInfo; });
     }
 
     recorder.getPipelineState().setPipelineType(PIPELINE_TYPE::E_GRAPHICS);
@@ -130,7 +147,8 @@ void GraphicsPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandB
     g_context->clearPassResources(recorder.getRecordingState());
 }
 
-void GraphicsPassNode::declareRenderTarget(const std::string& name, const RenderGraphPassDescriptor& descriptor) {
+void GraphicsPassNode::declareRenderTarget(const std::string& name, const RenderGraphPassDescriptor& descriptor)
+{
     renderPassData.name = name;
 
     renderPassData.desc = descriptor;
@@ -138,22 +156,28 @@ void GraphicsPassNode::declareRenderTarget(const std::string& name, const Render
 
 GraphicsPassNode::GraphicsPassNode(RenderGraph& renderGraph, const std::string& name, RenderGraphPassBase* base) : PassNode(name), mRenderPass(
                                                                                                                                        base),
-                                                                                                                   name(name) {
+                                                                                                                   name(name)
+{
 }
 
-void GraphicsPassNode::declareRenderPass(const RenderGraphPassDescriptor& descriptor) {
+void GraphicsPassNode::declareRenderPass(const RenderGraphPassDescriptor& descriptor)
+{
     renderPassData.desc = descriptor;
 }
 
-PassNode::PassNode(const std::string& passName) {
+PassNode::PassNode(const std::string& passName)
+{
     setName(passName);
 }
 
-void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
+void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& commandBuffer)
+{
     ResourceBarrierInfo barrierInfo;
-    for (auto& resourceIt : mResourceUsage) {
+    for (auto& resourceIt : mResourceUsage)
+    {
         auto resource = renderGraph.getResource(resourceIt.first);
-        if (!resource) {
+        if (!resource)
+        {
             LOGE("PassNode::resolveResourceUsages invalid resource handle in pass '{}', handle_index={}", getName(), resourceIt.first.index);
             CHECK_RESULT(false);
         }
@@ -164,14 +188,18 @@ void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& co
         unsigned short srcUsage;
         RenderPassType srcState{UNDEFINED};
 
-        if (std::get<0>(state) == nullptr) {
+        if (std::get<0>(state) == nullptr)
+        {
             srcUsage = resource->getDefaultUsage(resourceIt.second);
-        } else {
+        }
+        else
+        {
             srcState = std::get<0>(state)->getType();
             srcUsage = std::get<1>(state);
         }
         stateTracker.setResourceState(resourceIt.first, this, resourceIt.second);
-        if (resource->handle != resourceIt.first) {
+        if (resource->handle != resourceIt.first)
+        {
             LOGE("PassNode::resolveResourceUsages handle mismatch in pass '{}': key_index={}, resource_handle_index={}",
                  getName(),
                  resourceIt.first.index,
@@ -192,25 +220,29 @@ void PassNode::resolveResourceUsages(RenderGraph& renderGraph, CommandBuffer& co
 
     if (dependencyInfo.bufferMemoryBarrierCount > 0 ||
         dependencyInfo.imageMemoryBarrierCount > 0 ||
-        dependencyInfo.memoryBarrierCount > 0) {
+        dependencyInfo.memoryBarrierCount > 0)
+    {
         vkCmdPipelineBarrier2(commandBuffer.getHandle(), &dependencyInfo);
     }
 }
 
-void PassNode::addResourceUsage(RenderGraphHandle handle, uint16_t usage) {
+void PassNode::addResourceUsage(RenderGraphHandle handle, uint16_t usage)
+{
     if (mResourceUsage.contains(handle))
         mResourceUsage[handle] |= usage;
     else
         mResourceUsage.emplace(handle, usage);
 }
 
-void ImageCopyPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
+void ImageCopyPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer)
+{
     CHECK_RESULT(g_context != nullptr);
     auto recorder = g_context->createRecorder(commandBuffer);
     execute(renderGraph, commandBuffer, recorder);
 }
 
-void ImageCopyPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder&) {
+void ImageCopyPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder&)
+{
 
     auto& srcVkImage = renderGraph.getTexture(src)->getHwTexture()->getVkImage();
     auto& dstVkImage = renderGraph.getTexture(dst)->getHwTexture()->getVkImage();
@@ -241,19 +273,23 @@ void ImageCopyPassNode::execute(RenderGraph& renderGraph, CommandBuffer& command
     vkCmdBlitImage2(commandBuffer.getHandle(), &blitImageInfo);
 }
 
-ImageCopyPassNode::ImageCopyPassNode(RenderGraphHandle src, RenderGraphHandle dst) : PassNode("Image Copy"), src(src), dst(dst) {
+ImageCopyPassNode::ImageCopyPassNode(RenderGraphHandle src, RenderGraphHandle dst) : PassNode("Image Copy"), src(src), dst(dst)
+{
 }
-RenderPassType ImageCopyPassNode::getType() const {
+RenderPassType ImageCopyPassNode::getType() const
+{
     return RenderPassType::TRANSFER;
 }
 
-void ComputePassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
+void ComputePassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer)
+{
     CHECK_RESULT(g_context != nullptr);
     auto recorder = g_context->createRecorder(commandBuffer);
     execute(renderGraph, commandBuffer, recorder);
 }
 
-void ComputePassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) {
+void ComputePassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder)
+{
     recorder.getPipelineState().setPipelineType(PIPELINE_TYPE::E_COMPUTE);
     if (mPass->getData().pipelineLayout)
         recorder.getPipelineState().setPipelineLayout(*mPass->getData().pipelineLayout);
@@ -268,18 +304,21 @@ void ComputePassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBu
     g_context->clearPassResources(recorder.getRecordingState());
 }
 
-void RayTracingPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) {
+void RayTracingPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer)
+{
     CHECK_RESULT(g_context != nullptr);
     auto recorder = g_context->createRecorder(commandBuffer);
     execute(renderGraph, commandBuffer, recorder);
 }
 
-void RayTracingPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) {
+void RayTracingPassNode::execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder)
+{
     auto& settings = mPass->getData();
     recorder.getPipelineState().setPipelineType(PIPELINE_TYPE::E_RAY_TRACING).setrTPipelineSettings(settings.rTPipelineSettings);
     if (settings.pipelineLayout)
         recorder.getPipelineState().setPipelineLayout(*settings.pipelineLayout);
-    else {
+    else
+    {
         CHECK_RESULT(settings.shaderPaths.size() > 0);
         recorder.bindShaders(settings.shaderPaths);
     }
@@ -296,18 +335,23 @@ void RayTracingPassNode::execute(RenderGraph& renderGraph, CommandBuffer& comman
     // renderContext->getPipelineState().setPipelineType(PIPELINE_TYPE::E_RAY_TRACING).setPipelineLayout(*layout).setrTPipelineSettings({.maxDepth = 5,.dims = {width,height,1}});
 }
 
-ComputePassNode::ComputePassNode(RenderGraph& renderGraph, const std::string& name, ComputeRenderGraphPass* base) : PassNode(name), mPass(base) {
+ComputePassNode::ComputePassNode(RenderGraph& renderGraph, const std::string& name, ComputeRenderGraphPass* base) : PassNode(name), mPass(base)
+{
 }
 
-RayTracingPassNode::RayTracingPassNode(RenderGraph& renderGraph, const std::string& name, RaytracingRenderGraphPass* base) : PassNode(name), mPass(base) {
+RayTracingPassNode::RayTracingPassNode(RenderGraph& renderGraph, const std::string& name, RaytracingRenderGraphPass* base) : PassNode(name), mPass(base)
+{
 }
 
-RenderPassType GraphicsPassNode::getType() const {
+RenderPassType GraphicsPassNode::getType() const
+{
     return RenderPassType::GRAPHICS;
 }
-RenderPassType ComputePassNode::getType() const {
+RenderPassType ComputePassNode::getType() const
+{
     return RenderPassType::COMPUTE;
 }
-RenderPassType RayTracingPassNode::getType() const {
+RenderPassType RayTracingPassNode::getType() const
+{
     return RenderPassType::RAYTRACING;
 }

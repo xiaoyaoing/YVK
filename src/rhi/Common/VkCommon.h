@@ -8,10 +8,13 @@
 
 //class Texture;
 
-namespace vkCommon {
+namespace vkCommon
+{
 
-    namespace initializers {
-        inline VkDescriptorPoolSize descriptorPoolSize(VkDescriptorType type, uint32_t descriptorCount) {
+    namespace initializers
+    {
+        inline VkDescriptorPoolSize descriptorPoolSize(VkDescriptorType type, uint32_t descriptorCount)
+        {
             return {type, descriptorCount};
         }
 
@@ -26,7 +29,8 @@ namespace vkCommon {
             int32_t width,
             int32_t height,
             int32_t offsetX,
-            int32_t offsetY) {
+            int32_t offsetY)
+        {
             VkRect2D rect2D{};
             rect2D.extent.width  = width;
             rect2D.extent.height = height;
@@ -35,7 +39,8 @@ namespace vkCommon {
             return rect2D;
         }
 
-        inline VkDescriptorImageInfo descriptorImageInfo(Texture& texture) {
+        inline VkDescriptorImageInfo descriptorImageInfo(Texture& texture)
+        {
             VkDescriptorImageInfo imageInfo{};
             imageInfo.sampler     = texture.sampler->getHandle();
             imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -46,7 +51,8 @@ namespace vkCommon {
         inline VkPushConstantRange pushConstantRange(
             VkShaderStageFlags stageFlags,
             uint32_t           size,
-            uint32_t           offset) {
+            uint32_t           offset)
+        {
             VkPushConstantRange pushConstantRange{};
             pushConstantRange.stageFlags = stageFlags;
             pushConstantRange.offset     = offset;
@@ -54,12 +60,14 @@ namespace vkCommon {
             return pushConstantRange;
         }
 
-        inline VkPipelineLayoutCreateInfo pipelineLayout() {
+        inline VkPipelineLayoutCreateInfo pipelineLayout()
+        {
             return {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         }
 
         inline VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo(
-            std::vector<VkDescriptorSetLayout>& pSetLayouts) {
+            std::vector<VkDescriptorSetLayout>& pSetLayouts)
+        {
             VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo{};
             pipelineLayoutCreateInfo.sType          = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
             pipelineLayoutCreateInfo.setLayoutCount = pSetLayouts.size();
@@ -68,7 +76,8 @@ namespace vkCommon {
         }
 
         inline VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo(
-            VkDescriptorSetLayout pSetLayout) {
+            VkDescriptorSetLayout pSetLayout)
+        {
             VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo{};
             pipelineLayoutCreateInfo.sType          = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
             pipelineLayoutCreateInfo.setLayoutCount = 1;
@@ -79,7 +88,8 @@ namespace vkCommon {
         inline VkPipelineInputAssemblyStateCreateInfo pipelineInputAssemblyStateCreateInfo(
             VkPrimitiveTopology                     topology,
             VkPipelineInputAssemblyStateCreateFlags flags,
-            VkBool32                                primitiveRestartEnable) {
+            VkBool32                                primitiveRestartEnable)
+        {
             VkPipelineInputAssemblyStateCreateInfo pipelineInputAssemblyStateCreateInfo{};
             pipelineInputAssemblyStateCreateInfo.sType                  = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
             pipelineInputAssemblyStateCreateInfo.topology               = topology;
@@ -92,7 +102,8 @@ namespace vkCommon {
             VkPolygonMode                           polygonMode,
             VkCullModeFlags                         cullMode,
             VkFrontFace                             frontFace,
-            VkPipelineRasterizationStateCreateFlags flags = 0) {
+            VkPipelineRasterizationStateCreateFlags flags = 0)
+        {
             VkPipelineRasterizationStateCreateInfo pipelineRasterizationStateCreateInfo{};
             pipelineRasterizationStateCreateInfo.sType            = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
             pipelineRasterizationStateCreateInfo.polygonMode      = polygonMode;
@@ -106,7 +117,8 @@ namespace vkCommon {
 
         inline VkPipelineColorBlendAttachmentState pipelineColorBlendAttachmentState(
             VkColorComponentFlags colorWriteMask,
-            VkBool32              blendEnable) {
+            VkBool32              blendEnable)
+        {
             VkPipelineColorBlendAttachmentState pipelineColorBlendAttachmentState{};
             pipelineColorBlendAttachmentState.colorWriteMask = colorWriteMask;
             pipelineColorBlendAttachmentState.blendEnable    = blendEnable;
@@ -115,7 +127,8 @@ namespace vkCommon {
 
         inline VkPipelineColorBlendStateCreateInfo pipelineColorBlendStateCreateInfo(
             uint32_t                                   attachmentCount,
-            const VkPipelineColorBlendAttachmentState* pAttachments) {
+            const VkPipelineColorBlendAttachmentState* pAttachments)
+        {
             VkPipelineColorBlendStateCreateInfo pipelineColorBlendStateCreateInfo{};
             pipelineColorBlendStateCreateInfo.sType           = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
             pipelineColorBlendStateCreateInfo.attachmentCount = attachmentCount;
@@ -126,7 +139,8 @@ namespace vkCommon {
         inline VkPipelineDepthStencilStateCreateInfo pipelineDepthStencilStateCreateInfo(
             VkBool32    depthTestEnable,
             VkBool32    depthWriteEnable,
-            VkCompareOp depthCompareOp) {
+            VkCompareOp depthCompareOp)
+        {
             VkPipelineDepthStencilStateCreateInfo pipelineDepthStencilStateCreateInfo{};
             pipelineDepthStencilStateCreateInfo.sType            = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
             pipelineDepthStencilStateCreateInfo.depthTestEnable  = depthTestEnable;
@@ -139,7 +153,8 @@ namespace vkCommon {
         inline VkPipelineViewportStateCreateInfo pipelineViewportStateCreateInfo(
             uint32_t                           viewportCount,
             uint32_t                           scissorCount,
-            VkPipelineViewportStateCreateFlags flags = 0) {
+            VkPipelineViewportStateCreateFlags flags = 0)
+        {
             VkPipelineViewportStateCreateInfo pipelineViewportStateCreateInfo{};
             pipelineViewportStateCreateInfo.sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
             pipelineViewportStateCreateInfo.viewportCount = viewportCount;
@@ -150,7 +165,8 @@ namespace vkCommon {
 
         inline VkPipelineMultisampleStateCreateInfo pipelineMultisampleStateCreateInfo(
             VkSampleCountFlagBits                 rasterizationSamples,
-            VkPipelineMultisampleStateCreateFlags flags = 0) {
+            VkPipelineMultisampleStateCreateFlags flags = 0)
+        {
             VkPipelineMultisampleStateCreateInfo pipelineMultisampleStateCreateInfo{};
             pipelineMultisampleStateCreateInfo.sType                = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
             pipelineMultisampleStateCreateInfo.rasterizationSamples = rasterizationSamples;
@@ -161,7 +177,8 @@ namespace vkCommon {
         inline VkPipelineDynamicStateCreateInfo pipelineDynamicStateCreateInfo(
             const VkDynamicState*             pDynamicStates,
             uint32_t                          dynamicStateCount,
-            VkPipelineDynamicStateCreateFlags flags = 0) {
+            VkPipelineDynamicStateCreateFlags flags = 0)
+        {
             VkPipelineDynamicStateCreateInfo pipelineDynamicStateCreateInfo{};
             pipelineDynamicStateCreateInfo.sType             = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
             pipelineDynamicStateCreateInfo.pDynamicStates    = pDynamicStates;
@@ -172,7 +189,8 @@ namespace vkCommon {
 
         inline VkPipelineDynamicStateCreateInfo pipelineDynamicStateCreateInfo(
             const std::vector<VkDynamicState>& pDynamicStates,
-            VkPipelineDynamicStateCreateFlags  flags = 0) {
+            VkPipelineDynamicStateCreateFlags  flags = 0)
+        {
             VkPipelineDynamicStateCreateInfo pipelineDynamicStateCreateInfo{};
             pipelineDynamicStateCreateInfo.sType             = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
             pipelineDynamicStateCreateInfo.pDynamicStates    = pDynamicStates.data();
@@ -184,7 +202,8 @@ namespace vkCommon {
         inline VkGraphicsPipelineCreateInfo pipelineCreateInfo(
             VkPipelineLayout      layout,
             VkRenderPass          renderPass,
-            VkPipelineCreateFlags flags = 0) {
+            VkPipelineCreateFlags flags = 0)
+        {
             VkGraphicsPipelineCreateInfo pipelineCreateInfo{};
             pipelineCreateInfo.sType              = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
             pipelineCreateInfo.layout             = layout;
@@ -195,7 +214,8 @@ namespace vkCommon {
             return pipelineCreateInfo;
         }
 
-        inline VkGraphicsPipelineCreateInfo pipelineCreateInfo() {
+        inline VkGraphicsPipelineCreateInfo pipelineCreateInfo()
+        {
             VkGraphicsPipelineCreateInfo pipelineCreateInfo{};
             pipelineCreateInfo.sType              = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
             pipelineCreateInfo.basePipelineIndex  = -1;
@@ -206,7 +226,8 @@ namespace vkCommon {
         inline VkVertexInputBindingDescription vertexInputBindingDescription(
             uint32_t          binding,
             uint32_t          stride,
-            VkVertexInputRate inputRate) {
+            VkVertexInputRate inputRate)
+        {
             VkVertexInputBindingDescription vInputBindDescription{};
             vInputBindDescription.binding   = binding;
             vInputBindDescription.stride    = stride;
@@ -214,7 +235,8 @@ namespace vkCommon {
             return vInputBindDescription;
         }
 
-        inline VkImageCreateInfo imageCreateInfo() {
+        inline VkImageCreateInfo imageCreateInfo()
+        {
             VkImageCreateInfo imageCreateInfo{};
             imageCreateInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
             return imageCreateInfo;
@@ -224,7 +246,8 @@ namespace vkCommon {
             uint32_t binding,
             uint32_t location,
             VkFormat format,
-            uint32_t offset) {
+            uint32_t offset)
+        {
             VkVertexInputAttributeDescription vInputAttribDescription{};
             vInputAttribDescription.location = location;
             vInputAttribDescription.binding  = binding;
@@ -233,7 +256,8 @@ namespace vkCommon {
             return vInputAttribDescription;
         }
 
-        inline VkPipelineVertexInputStateCreateInfo pipelineVertexInputStateCreateInfo() {
+        inline VkPipelineVertexInputStateCreateInfo pipelineVertexInputStateCreateInfo()
+        {
             VkPipelineVertexInputStateCreateInfo pipelineVertexInputStateCreateInfo{};
             pipelineVertexInputStateCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
             return pipelineVertexInputStateCreateInfo;
@@ -241,7 +265,8 @@ namespace vkCommon {
 
         inline VkPipelineVertexInputStateCreateInfo pipelineVertexInputStateCreateInfo(
             const std::vector<VkVertexInputBindingDescription>&   vertexBindingDescriptions,
-            const std::vector<VkVertexInputAttributeDescription>& vertexAttributeDescriptions) {
+            const std::vector<VkVertexInputAttributeDescription>& vertexAttributeDescriptions)
+        {
             VkPipelineVertexInputStateCreateInfo pipelineVertexInputStateCreateInfo{};
             pipelineVertexInputStateCreateInfo.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
             pipelineVertexInputStateCreateInfo.vertexBindingDescriptionCount   = static_cast<uint32_t>(vertexBindingDescriptions.size());
@@ -269,4 +294,4 @@ namespace vkCommon {
     VkPipelineRasterizationConservativeStateCreateInfoEXT rasterizationConservativeStateCreateInfo(float extraPrimitiveOverestimationSize, VkConservativeRasterizationModeEXT mode = VK_CONSERVATIVE_RASTERIZATION_MODE_OVERESTIMATE_EXT);
 
     VkPhysicalDeviceConservativeRasterizationPropertiesEXT conservativeRasterizationProperties(VkPhysicalDevice physicalDevice);
-};
+};// namespace vkCommon

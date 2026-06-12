@@ -6,7 +6,8 @@
 #include "Core/View.h"
 #include "RenderGraph/RenderGraph.h"
 
-struct VisualizeParams {
+struct VisualizeParams
+{
     glm::mat4  u_viewProj;
     glm::ivec3 u_imageMin;
     int        u_hasPrevClipmapLevel;
@@ -24,20 +25,25 @@ struct VisualizeParams {
     int        u_padding2;
 };
 
-struct alignas(16) VisualizeFragConstant {
+struct alignas(16) VisualizeFragConstant
+{
     float     u_borderWidth{0.0f};
     float     u_alpha{1.f};
     glm::vec4 u_borderColor{glm::vec4(0.5f, 0.5f, 0.5f, 1.f)};
 };
 
-std::unique_ptr<Primitive> GetVoxelPrimitive(int resolution) {
+std::unique_ptr<Primitive> GetVoxelPrimitive(int resolution)
+{
 
     const uint32_t    vertexCount = static_cast<uint32_t>(resolution * resolution * resolution);
     std::vector<vec3> position;
     position.reserve(vertexCount);
-    for (int z = 0; z < resolution; ++z) {
-        for (int y = 0; y < resolution; ++y) {
-            for (int x = 0; x < resolution; ++x) {
+    for (int z = 0; z < resolution; ++z)
+    {
+        for (int y = 0; y < resolution; ++y)
+        {
+            for (int x = 0; x < resolution; ++x)
+            {
                 position.push_back(vec3(x, y, z));
             }
         }
@@ -52,31 +58,38 @@ std::unique_ptr<Primitive> GetVoxelPrimitive(int resolution) {
     return primitive;
 }
 
-void VisualizeVoxelPass::init() {
+void VisualizeVoxelPass::init()
+{
     mPipelineLayout = std::make_unique<PipelineLayout>(
         g_context->getDevice(), ShaderPipelineKey{"vxgi/visualization/voxelVisualization.vert", "vxgi/visualization/voxelVisualization.geom", "vxgi/visualization/voxelVisualization.frag"});
     mRadianceMapSampler = std::make_unique<Sampler>(g_context->getDevice(), VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_LINEAR, 0.0f);
     mUniformBuffers.reserve(CLIP_MAP_LEVEL_COUNT);
-    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
+    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+    {
         mUniformBuffers.emplace_back(g_context->getDevice(), sizeof(VisualizeParams), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU);
     }
     mVoxelPrimitive = GetVoxelPrimitive(VOXEL_RESOLUTION);
 }
 
-void VisualizeVoxelPass::render(RenderGraph& rg) {
+void VisualizeVoxelPass::render(RenderGraph& rg)
+{
 }
-void VisualizeVoxelPass::visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle texture, const ClipmapRegion& region, uint32_t clipmapLevel, ClipmapRegion* prevRegion, bool hasMultipleFaces, int numColorComponents, bool clearDepth) {
+void VisualizeVoxelPass::visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle texture, const ClipmapRegion& region, uint32_t clipmapLevel, ClipmapRegion* prevRegion, bool hasMultipleFaces, int numColorComponents, bool clearDepth)
+{
     VisualizeParams params;
     params.u_viewProj            = requireView().getCamera()->viewProj();
     params.u_imageMin            = region.getMinPosImage(region.extent);
     params.u_regionMin           = region.minCoord;
     params.u_hasPrevClipmapLevel = prevRegion ? 1 : 0;
-    if (params.u_hasPrevClipmapLevel) {
+    if (params.u_hasPrevClipmapLevel)
+    {
         params.u_prevRegionMin      = prevRegion->minCoord;
         params.u_prevRegionMax      = prevRegion->getMaxCoord();
         params.u_prevRegionMinWorld = prevRegion->getMinPosWorld();
         params.u_prevRegionMaxWorld = prevRegion->getMaxPosWorld();
-    } else {
+    }
+    else
+    {
         params.u_prevRegionMin      = glm::ivec3(0);
         params.u_prevRegionMax      = glm::ivec3(0);
         params.u_prevRegionMinWorld = glm::vec3(0.0f);
@@ -91,7 +104,8 @@ void VisualizeVoxelPass::visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle
     mUniformBuffers[clipmapLevel].uploadData(&params, sizeof(VisualizeParams));
 
     rg.addGraphicPass(
-        "VisualizeVoxelPass", [&](auto& builder, auto& settings) {
+        "VisualizeVoxelPass", [&](auto& builder, auto& settings)
+        {
         RenderGraphPassDescriptor desc{};
             auto output = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
             auto depth  = rg.getBlackBoard().getHandle(DEPTH_IMAGE_NAME);
@@ -99,7 +113,9 @@ void VisualizeVoxelPass::visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle
         desc.addSubpass({.inputAttachments =  {},.outputAttachments = {output,depth}});
         builder.readTextures({texture,output}).writeTextures({output,depth});
             if(!clearDepth) builder.readTexture(depth);
-        builder.declare(desc); }, [texture, this, &rg, clipmapLevel](RenderPassContext& context) {
+        builder.declare(desc); },
+        [texture, this, &rg, clipmapLevel](RenderPassContext& context)
+        {
             auto& recorder = context.recorder;
             auto& view       = requireView();
             recorder.getPipelineState().setPipelineLayout(*mPipelineLayout).setRasterizationState({.cullMode =  VK_CULL_MODE_NONE});

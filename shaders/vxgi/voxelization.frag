@@ -25,7 +25,7 @@ void main(){
         discard;
     }
     ivec3 image_coords = computeImageCoords(world_pos);
-    
+
 
 //     debugPrintfEXT("image_coords: %d %d %d world_pos: %f %f %f %d\n", image_coords.x, image_coords.y, image_coords.z, world_pos.x, world_pos.y, world_pos.z, clipmap_level);
 

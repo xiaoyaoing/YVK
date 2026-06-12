@@ -14,31 +14,38 @@ template<class T, class A>
 inline constexpr bool is_vector_v<std::vector<T, A>> = true;
 
 template<class T>
-inline void hash_combine(size_t& seed, const T& v) {
+inline void hash_combine(size_t& seed, const T& v)
+{
     std::hash<T> hasher;
     glm::detail::hash_combine(seed, hasher(v));
 }
 
 template<class T>
-inline void hash_combine(size_t& seed, const std::vector<T>& vars) {
-    for (const auto& var : vars) {
+inline void hash_combine(size_t& seed, const std::vector<T>& vars)
+{
+    for (const auto& var : vars)
+    {
         std::hash<T> hasher;
         glm::detail::hash_combine(seed, hasher(var));
     }
 }
 
 template<class T>
-inline void hash_combine(size_t& seed, const BindingMap<T>& vars) {
-    for (const auto& bindingIt : vars) {
+inline void hash_combine(size_t& seed, const BindingMap<T>& vars)
+{
+    for (const auto& bindingIt : vars)
+    {
         hash_combine(seed, bindingIt.first);
-        for (const auto& bindingElement : bindingIt.second) {
+        for (const auto& bindingElement : bindingIt.second)
+        {
             hash_combine(seed, bindingElement.first);
             hash_combine(seed, bindingElement.second);
         }
     }
 }
 
-namespace std {
+namespace std
+{
     // template <std::vector<Shader> >>
     // inline void hash_combine(size_t& seed, const std::vector<T>& vars)
     // {
@@ -60,8 +67,10 @@ namespace std {
     // 	}
     // };
     template<>
-    struct hash<VkWriteDescriptorSet> {
-        std::size_t operator()(const VkWriteDescriptorSet& write_descriptor_set) const {
+    struct hash<VkWriteDescriptorSet>
+    {
+        std::size_t operator()(const VkWriteDescriptorSet& write_descriptor_set) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, write_descriptor_set.dstSet);
@@ -70,20 +79,23 @@ namespace std {
             hash_combine(result, write_descriptor_set.descriptorCount);
             hash_combine(result, write_descriptor_set.descriptorType);
 
-            switch (write_descriptor_set.descriptorType) {
+            switch (write_descriptor_set.descriptorType)
+            {
                 case VK_DESCRIPTOR_TYPE_SAMPLER:
                 case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
                 case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
                 case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
                 case VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT:
-                    for (uint32_t i = 0; i < write_descriptor_set.descriptorCount; i++) {
+                    for (uint32_t i = 0; i < write_descriptor_set.descriptorCount; i++)
+                    {
                         hash_combine(result, write_descriptor_set.pImageInfo[i]);
                     }
                     break;
 
                 case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
                 case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
-                    for (uint32_t i = 0; i < write_descriptor_set.descriptorCount; i++) {
+                    for (uint32_t i = 0; i < write_descriptor_set.descriptorCount; i++)
+                    {
                         hash_combine(result, write_descriptor_set.pTexelBufferView[i]);
                     }
                     break;
@@ -92,8 +104,16 @@ namespace std {
                 case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
                 case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
                 case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC:
-                    for (uint32_t i = 0; i < write_descriptor_set.descriptorCount; i++) {
+                    for (uint32_t i = 0; i < write_descriptor_set.descriptorCount; i++)
+                    {
                         hash_combine(result, write_descriptor_set.pBufferInfo[i]);
+                    }
+                    break;
+
+                case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
+                    if (write_descriptor_set.pNext)
+                    {
+                        hash_combine(result, *static_cast<const VkWriteDescriptorSetAccelerationStructureKHR*>(write_descriptor_set.pNext));
                     }
                     break;
 
@@ -107,8 +127,10 @@ namespace std {
     };
 
     template<>
-    struct hash<ShaderKey> {
-        std::size_t operator()(const ShaderKey& shaderKey) const {
+    struct hash<ShaderKey>
+    {
+        std::size_t operator()(const ShaderKey& shaderKey) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, shaderKey.path);
@@ -119,8 +141,10 @@ namespace std {
     };
 
     template<>
-    struct hash<VkExtent3D> {
-        std::size_t operator()(const VkExtent3D extent3d) const noexcept {
+    struct hash<VkExtent3D>
+    {
+        std::size_t operator()(const VkExtent3D extent3d) const noexcept
+        {
             std::size_t result;
             hash_combine(result, extent3d.width);
             hash_combine(result, extent3d.height);
@@ -130,8 +154,10 @@ namespace std {
     };
 
     template<>
-    struct hash<VkExtent2D> {
-        std::size_t operator()(const VkExtent2D extent2d) const noexcept {
+    struct hash<VkExtent2D>
+    {
+        std::size_t operator()(const VkExtent2D extent2d) const noexcept
+        {
             std::size_t result;
             hash_combine(result, extent2d.width);
             hash_combine(result, extent2d.height);
@@ -140,14 +166,17 @@ namespace std {
     };
 
     template<>
-    struct hash<ShaderResource> {
-        std::size_t operator()(const ShaderResource& shader_resource) const {
+    struct hash<ShaderResource>
+    {
+        std::size_t operator()(const ShaderResource& shader_resource) const
+        {
             std::size_t result = 0;
 
             if (shader_resource.type == ShaderResourceType::Input ||
                 shader_resource.type == ShaderResourceType::Output ||
                 shader_resource.type == ShaderResourceType::PushConstant ||
-                shader_resource.type == ShaderResourceType::SpecializationConstant) {
+                shader_resource.type == ShaderResourceType::SpecializationConstant)
+            {
                 return result;
             }
 
@@ -166,21 +195,27 @@ namespace std {
     };
 
     template<>
-    struct hash<Shader> {
-        std::size_t operator()(const Shader& shader) const {
+    struct hash<Shader>
+    {
+        std::size_t operator()(const Shader& shader) const
+        {
             return shader.getId();
         }
 
-        std::size_t operator()(const std::vector<Shader>& shader) const {
+        std::size_t operator()(const std::vector<Shader>& shader) const
+        {
             return 0;
         }
     };
 
     template<>
-    struct hash<RenderTarget> {
-        std::size_t operator()(const RenderTarget& renderTarget) const {
+    struct hash<RenderTarget>
+    {
+        std::size_t operator()(const RenderTarget& renderTarget) const
+        {
             std::size_t res = 0;
-            for (const auto& attachment : renderTarget.getAttachmentResources()) {
+            for (const auto& attachment : renderTarget.getAttachmentResources())
+            {
                 hash_combine(res, attachment.imageHandle);
                 hash_combine(res, attachment.imageViewHandle);
             }
@@ -190,8 +225,10 @@ namespace std {
     };
 
     template<>
-    struct hash<RenderPass> {
-        std::size_t operator()(const RenderPass& renderPass) const {
+    struct hash<RenderPass>
+    {
+        std::size_t operator()(const RenderPass& renderPass) const
+        {
             std::size_t res = 0;
             hash_combine(res, renderPass.getHandle());
             return res;
@@ -199,8 +236,10 @@ namespace std {
     };
 
     template<>
-    struct hash<Attachment> {
-        std::size_t operator()(const Attachment& attachment) const {
+    struct hash<Attachment>
+    {
+        std::size_t operator()(const Attachment& attachment) const
+        {
             size_t hash{0U};
 
             hash_combine(hash, attachment.format);
@@ -215,8 +254,10 @@ namespace std {
     };
 
     template<>
-    struct hash<SubpassInfo> {
-        std::size_t operator()(const SubpassInfo& subpassInfo) const {
+    struct hash<SubpassInfo>
+    {
+        std::size_t operator()(const SubpassInfo& subpassInfo) const
+        {
             size_t hash{0U};
 
             hash_combine(hash, subpassInfo.debugName);
@@ -233,8 +274,10 @@ namespace std {
     };
 
     template<>
-    struct hash<DescriptorLayout> {
-        std::size_t operator()(const DescriptorLayout& layout) const {
+    struct hash<DescriptorLayout>
+    {
+        std::size_t operator()(const DescriptorLayout& layout) const
+        {
             size_t hash{0U};
 
             hash_combine(hash, layout.getBindings());
@@ -244,8 +287,10 @@ namespace std {
     };
 
     template<>
-    struct hash<DescriptorPool> {
-        std::size_t operator()(const DescriptorPool& pool) const {
+    struct hash<DescriptorPool>
+    {
+        std::size_t operator()(const DescriptorPool& pool) const
+        {
             size_t hash{0U};
 
             hash_combine(hash, pool.getDescriptorLayout().getHandle());
@@ -254,8 +299,10 @@ namespace std {
     };
 
     template<>
-    struct hash<VkDescriptorSetLayoutBinding> {
-        std::size_t operator()(const VkDescriptorSetLayoutBinding& binding) const {
+    struct hash<VkDescriptorSetLayoutBinding>
+    {
+        std::size_t operator()(const VkDescriptorSetLayoutBinding& binding) const
+        {
             size_t hash{0U};
             hash_combine(hash, binding.binding);
             hash_combine(hash, binding.descriptorCount);
@@ -266,8 +313,10 @@ namespace std {
     };
 
     template<>
-    struct hash<VkDescriptorBufferInfo> {
-        std::size_t operator()(const VkDescriptorBufferInfo& descriptor_buffer_info) const {
+    struct hash<VkDescriptorBufferInfo>
+    {
+        std::size_t operator()(const VkDescriptorBufferInfo& descriptor_buffer_info) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, descriptor_buffer_info.buffer);
@@ -279,8 +328,10 @@ namespace std {
     };
 
     template<>
-    struct hash<VkDescriptorImageInfo> {
-        std::size_t operator()(const VkDescriptorImageInfo& descriptor_image_info) const {
+    struct hash<VkDescriptorImageInfo>
+    {
+        std::size_t operator()(const VkDescriptorImageInfo& descriptor_image_info) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, descriptor_image_info.imageView);
@@ -293,12 +344,15 @@ namespace std {
     };
 
     template<>
-    struct hash<VkWriteDescriptorSetAccelerationStructureKHR> {
-        std::size_t operator()(const VkWriteDescriptorSetAccelerationStructureKHR& write_descriptor_set) const {
+    struct hash<VkWriteDescriptorSetAccelerationStructureKHR>
+    {
+        std::size_t operator()(const VkWriteDescriptorSetAccelerationStructureKHR& write_descriptor_set) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, write_descriptor_set.accelerationStructureCount);
-            for (size_t i = 0; i < write_descriptor_set.accelerationStructureCount; i++) {
+            for (size_t i = 0; i < write_descriptor_set.accelerationStructureCount; i++)
+            {
                 hash_combine(result, write_descriptor_set.pAccelerationStructures[i]);
             }
             return result;
@@ -306,7 +360,8 @@ namespace std {
     };
 
     template<>
-    struct hash<SpecializationConstantState> {
+    struct hash<SpecializationConstantState>
+    {
         // std::size_t operator()(const SpecializationConstantState &specialization_constant_state) const
         // {
         //     std::size_t result = 0;
@@ -325,8 +380,10 @@ namespace std {
     };
 
     template<>
-    struct hash<VkVertexInputAttributeDescription> {
-        std::size_t operator()(const VkVertexInputAttributeDescription& vertex_attrib) const {
+    struct hash<VkVertexInputAttributeDescription>
+    {
+        std::size_t operator()(const VkVertexInputAttributeDescription& vertex_attrib) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, vertex_attrib.binding);
@@ -339,8 +396,10 @@ namespace std {
     };
 
     template<>
-    struct hash<VkVertexInputBindingDescription> {
-        std::size_t operator()(const VkVertexInputBindingDescription& vertex_binding) const {
+    struct hash<VkVertexInputBindingDescription>
+    {
+        std::size_t operator()(const VkVertexInputBindingDescription& vertex_binding) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, vertex_binding.binding);
@@ -352,8 +411,10 @@ namespace std {
     };
 
     template<>
-    struct hash<ColorBlendAttachmentState> {
-        std::size_t operator()(const ColorBlendAttachmentState& colorBlendAttachment) const {
+    struct hash<ColorBlendAttachmentState>
+    {
+        std::size_t operator()(const ColorBlendAttachmentState& colorBlendAttachment) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, static_cast<std::underlying_type<VkBlendOp>::type>(colorBlendAttachment.alphaBlendOp));
@@ -378,8 +439,10 @@ namespace std {
     };
 
     template<>
-    struct hash<StencilOpState> {
-        std::size_t operator()(const StencilOpState& stencil) const {
+    struct hash<StencilOpState>
+    {
+        std::size_t operator()(const StencilOpState& stencil) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, static_cast<std::underlying_type<VkCompareOp>::type>(stencil.compareOp));
@@ -392,8 +455,10 @@ namespace std {
     };
 
     template<>
-    struct hash<RTPipelineSettings> {
-        std::size_t operator()(const RTPipelineSettings& rTPipelineSettings) const {
+    struct hash<RTPipelineSettings>
+    {
+        std::size_t operator()(const RTPipelineSettings& rTPipelineSettings) const
+        {
             std::size_t result = 0;
 
             // hash_combine(result, rTPipelineSettings.debugName);
@@ -412,14 +477,17 @@ namespace std {
     };
 
     template<>
-    struct hash<PipelineState> {
-        std::size_t operator()(const PipelineState& pipelineState) const {
+    struct hash<PipelineState>
+    {
+        std::size_t operator()(const PipelineState& pipelineState) const
+        {
             std::size_t result = 0;
 
             hash_combine(result, pipelineState.getPipelineLayout().getHandle());
 
             // For graphics only
-            if (auto renderPass = pipelineState.getRenderPass()) {
+            if (auto renderPass = pipelineState.getRenderPass())
+            {
                 hash_combine(result, renderPass->getHandle());
             }
 
@@ -428,16 +496,19 @@ namespace std {
 
             hash_combine(result, pipelineState.getSubpassIndex());
 
-            for (auto& shaderModule : pipelineState.getPipelineLayout().getShaders()) {
+            for (auto& shaderModule : pipelineState.getPipelineLayout().getShaders())
+            {
                 hash_combine(result, shaderModule->getId());
             }
 
             // VkPipelineVertexInputStateCreateInfo
-            for (auto& attribute : pipelineState.getVertexInputState().attributes) {
+            for (auto& attribute : pipelineState.getVertexInputState().attributes)
+            {
                 hash_combine(result, attribute);
             }
 
-            for (auto& binding : pipelineState.getVertexInputState().bindings) {
+            for (auto& binding : pipelineState.getVertexInputState().bindings)
+            {
                 hash_combine(result, binding);
             }
 
@@ -494,7 +565,8 @@ namespace std {
                     pipelineState.getColorBlendState().logicOp));
             hash_combine(result, pipelineState.getColorBlendState().logicOpEnable);
 
-            for (auto& attachment : pipelineState.getColorBlendState().attachments) {
+            for (auto& attachment : pipelineState.getColorBlendState().attachments)
+            {
                 hash_combine(result, attachment);
             }
 
@@ -506,12 +578,14 @@ namespace std {
 }// namespace std
 
 template<typename T>
-inline void hash_param(size_t& seed, const T& value) {
+inline void hash_param(size_t& seed, const T& value)
+{
     hash_combine(seed, value);
 }
 
 template<typename T, typename... Args>
-inline void hash_param(size_t& seed, const T& first_arg, const Args&... args) {
+inline void hash_param(size_t& seed, const T& first_arg, const Args&... args)
+{
     hash_param(seed, first_arg);
     // LOGI("{} {} hash", typeid(T).name(), seed);
     hash_param(seed, args...);

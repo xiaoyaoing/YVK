@@ -15,14 +15,16 @@
 
 using DataArray = std::span<uint8_t>;
 
-struct MeshBuildVertexData {
+struct MeshBuildVertexData
+{
     std::vector<glm::vec3> Positions;
     std::vector<glm::vec3> Normals;
     std::vector<glm::vec2> UVs;
     std::vector<glm::vec3> colors;
 };
 
-struct MeshInputData {
+struct MeshInputData
+{
     MeshBuildVertexData   Vertices;
     std::vector<uint32_t> TriangleIndices;
     std::vector<uint32_t> TriangleCounts;
@@ -35,67 +37,83 @@ struct MeshInputData {
     int                   mipLevel          = 0;
 };
 
-struct MeshOutputData {
+struct MeshOutputData
+{
     MeshBuildVertexData   Vertices;
     std::vector<uint32_t> TriangleIndices;
 };
 
-struct NaniteDAG {
+struct NaniteDAG
+{
 };
 
-struct AdjancyVertex {
+struct AdjancyVertex
+{
     std::set<uint32_t> adjVertices;
 };
 
-struct Edge {
+struct Edge
+{
     uint32_t v0;
     uint32_t v1;
 };
 
-struct ClusterExternEdge {
+struct ClusterExternEdge
+{
     // Edge edge;
     uint32_t v0, v1;
     uint32_t adjCount = 0;
     uint32_t clusterIndex;
 };
 
-struct GraphAdjancy {
+struct GraphAdjancy
+{
     //std::multimap<uint32_t, uint32_t> adjVertices;
     GraphAdjancy() = default;
-    std::vector<AdjancyVertex> adjVertices;
-    std::vector<std::unordered_map<uint32_t, int>> adj_list; // 邻接列表
+    std::vector<AdjancyVertex>                     adjVertices;
+    std::vector<std::unordered_map<uint32_t, int>> adj_list;// 邻接列表
 
-    void init(uint32_t size) { 
-        adj_list.resize(size); 
+    void init(uint32_t size)
+    {
+        adj_list.resize(size);
     }
 
-    void add_edge(uint32_t from, uint32_t to, int face_id) {
-        if(from == 0 || to == 0) {
+    void add_edge(uint32_t from, uint32_t to, int face_id)
+    {
+        if (from == 0 || to == 0)
+        {
             int a = 0;
         }
-        adj_list[from][to] = face_id; // 添加边
+        adj_list[from][to] = face_id;// 添加边
     }
-    void                       addEdge(uint32_t v0, uint32_t v1) {
-        if(v0 == 277 && v1 == 5) {
+    void addEdge(uint32_t v0, uint32_t v1)
+    {
+        if (v0 == 277 && v1 == 5)
+        {
             int a = 0;
         }
-        if(v1 == 277 && v0 == 5) {
+        if (v1 == 277 && v0 == 5)
+        {
             int a = 0;
         }
         adjVertices[v0].adjVertices.insert(v1);
         adjVertices[v1].adjVertices.insert(v0);
     }
-    GraphAdjancy(uint32_t vertexCount) {
+    GraphAdjancy(uint32_t vertexCount)
+    {
         adjVertices.resize(vertexCount);
     }
-    void forAll(uint32_t vertexIndex, std::function<void(uint32_t, uint32_t)> callback) {
-        for (auto adjIndex : adjVertices[vertexIndex].adjVertices) {
+    void forAll(uint32_t vertexIndex, std::function<void(uint32_t, uint32_t)> callback)
+    {
+        for (auto adjIndex : adjVertices[vertexIndex].adjVertices)
+        {
             callback(vertexIndex, adjIndex);
         }
     }
 };
-struct Cluster {
-    uint32_t triangle_offset;
+struct Cluster
+{
+    uint32_t               triangle_offset;
     std::vector<glm::vec3> m_positions;
     std::vector<glm::vec3> m_normals;
     std::vector<glm::vec2> m_uvs;
@@ -110,46 +128,56 @@ struct Cluster {
     glm::vec3                      m_min_pos = glm::vec3(1e30f, 1e30f, 1e30f);
     glm::vec3                      m_max_pos = glm::vec3(-1e30f, -1e30f, -1e30f);
 
-    std::vector<int>             face_parent_cluster_group;//size == m_positions.size / 3
-    std::unordered_set<uint32_t> m_linked_cluster;
+    std::vector<int>                       face_parent_cluster_group;//size == m_positions.size / 3
+    std::unordered_set<uint32_t>           m_linked_cluster;
     std::unordered_map<uint32_t, uint32_t> m_linked_cluster_cost;
-    std::vector<uint32_t> m_linked_cluster_vec;
-    uint64_t                     guid;
-    uint32_t                     m_mip_level;
+    std::vector<uint32_t>                  m_linked_cluster_vec;
+    uint64_t                               guid;
+    uint32_t                               m_mip_level;
     Cluster() = default;
     float simplify(uint32_t targetNumTris);
     Cluster(std::vector<Cluster*>& clusters);
     Cluster(Cluster* source, uint32_t start, uint32_t end, std::vector<uint32_t>& indexes, GraphAdjancy& adjancy);
-    glm::vec3 getPosition(uint32_t index) {
+    glm::vec3 getPosition(uint32_t index)
+    {
         return m_positions[index];
     }
-    uint32_t getIndexes(uint32_t index) const {
+    uint32_t getIndexes(uint32_t index) const
+    {
         return m_indexes[index];
     }
-    uint32_t getTriangleCount() const{
-        return m_indexes.size()/3;
+    uint32_t getTriangleCount() const
+    {
+        return m_indexes.size() / 3;
     }
     GraphAdjancy buildAdjacency();
-    bool isConnected() {
-        if (m_indexes.empty()) return true; // 如果没有顶点，视为连通
+    bool         isConnected()
+    {
+        if (m_indexes.empty()) return true;// 如果没有顶点，视为连通
 
         std::unordered_set<uint32_t> visited;
-        std::stack<uint32_t> stack;
+        std::stack<uint32_t>         stack;
 
         // 从第一个顶点开始 DFS
-        stack.push(m_indexes[0]); // 假设 m_indexes 存储顶点索引
-        while (!stack.empty()) {
+        stack.push(m_indexes[0]);// 假设 m_indexes 存储顶点索引
+        while (!stack.empty())
+        {
             uint32_t vertex = stack.top();
             stack.pop();
 
-            if (visited.find(vertex) == visited.end()) {
+            if (visited.find(vertex) == visited.end())
+            {
                 visited.insert(vertex);
 
                 // 遍历与当前顶点相连的所有顶点
-                for (const auto& edge : m_external_edges) {
-                    if (edge.v0 == vertex && visited.find(edge.v1) == visited.end()) {
+                for (const auto& edge : m_external_edges)
+                {
+                    if (edge.v0 == vertex && visited.find(edge.v1) == visited.end())
+                    {
                         stack.push(edge.v1);
-                    } else if (edge.v1 == vertex && visited.find(edge.v0) == visited.end()) {
+                    }
+                    else if (edge.v1 == vertex && visited.find(edge.v0) == visited.end())
+                    {
                         stack.push(edge.v0);
                     }
                 }
@@ -165,11 +193,14 @@ struct Cluster {
 //
 // };
 
-struct NnaiteBVH {
+struct NnaiteBVH
+{
 };
 
-struct GraphPartitioner {
-    struct FGraphData {
+struct GraphPartitioner
+{
+    struct FGraphData
+    {
         uint32_t Offset;
         uint32_t Num;
 
@@ -180,7 +211,8 @@ struct GraphPartitioner {
     FGraphData* NewGraph(uint32_t NumAdjacency) const;
     GraphPartitioner(uint32_t elementsNum, uint32_t targetPart);
     void addAdjacency(FGraphData* graph, uint32_t index, float adjCount);
-    struct Range {
+    struct Range
+    {
         uint32_t start;
         uint32_t end;
     };
@@ -192,10 +224,12 @@ struct GraphPartitioner {
     void               partition(FGraphData& graph);
 };
 
-struct MeshNaniteSettings {
+struct MeshNaniteSettings
+{
 };
 
-class NaniteBuilder {
+class NaniteBuilder
+{
 public:
     static void Build(
         MeshInputData&            InputMeshData,
@@ -210,15 +244,17 @@ constexpr float    MAX_FLT                         = std::numeric_limits<float>:
 constexpr uint32   NANITE_MAX_BVH_NODE_FANOUT      = 4;
 
 // 在文件开头添加以下结构体定义
-struct BVHNode {
+struct BVHNode
+{
     BBox                bounds;
     std::vector<uint32> children;
     uint32_t            groupIndex;// 叶子节点对应的cluster索引
-    uint32_t            lodLevel;    // LOD级别
-    bool                isLeaf;      // 是否为叶子节点
+    uint32_t            lodLevel;  // LOD级别
+    bool                isLeaf;    // 是否为叶子节点
 };
 
-struct TNode {
+struct TNode
+{
     SphereBox LODBounds[NANITE_MAX_BVH_NODE_FANOUT];
     BBox      Bounds[NANITE_MAX_BVH_NODE_FANOUT];
     float     MinLODError[NANITE_MAX_BVH_NODE_FANOUT];
@@ -228,14 +264,15 @@ struct TNode {
     uint32    ClusterGroupPartIndex[NANITE_MAX_BVH_NODE_FANOUT];
 };
 
-struct BVHTree {
+struct BVHTree
+{
     std::vector<BVHNode> nodes;
     uint32_t             rootIndex;
     uint32_t             lodLevel;
 };
 
 // 用于存储每个LOD级别的BVH树
-struct NaniteBVH {
-    std::vector<BVHTree> lodTrees;  // 每个LOD级别一个BVH树
+struct NaniteBVH
+{
+    std::vector<BVHTree> lodTrees;// 每个LOD级别一个BVH树
 };
-

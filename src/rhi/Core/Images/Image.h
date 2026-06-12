@@ -9,7 +9,8 @@ class CommandBuffer;
 class ImageView;
 class Device;
 
-class Image {
+class Image
+{
 public:
     static bool wasDestroyed(VkImage handle);
 
@@ -43,27 +44,33 @@ public:
 
     VkImageSubresource getSubresource() const;
 
-    inline VkImage getHandle() const {
+    inline VkImage getHandle() const
+    {
         return image;
     };
 
-    inline VkFormat getFormat() const {
+    inline VkFormat getFormat() const
+    {
         return format;
     }
 
-    inline VkImageType getImageType() const {
+    inline VkImageType getImageType() const
+    {
         return type;
     }
 
-    inline VkSampleCountFlagBits getSampleCount() const {
+    inline VkSampleCountFlagBits getSampleCount() const
+    {
         return VK_SAMPLE_COUNT_1_BIT;
     };
 
-    inline VkImageUsageFlags getUseFlags() const {
+    inline VkImageUsageFlags getUseFlags() const
+    {
         return usage;
     };
 
-    inline const VkExtent3D getExtent() const {
+    inline const VkExtent3D getExtent() const
+    {
         return extent;
     }
 
@@ -71,13 +78,13 @@ public:
 
     uint32_t getMipLevelCount() const;
 
-    void         transitionLayout(CommandBuffer& commandBuffer, VulkanLayout newLayout,  VkImageSubresourceRange subresourceRange = {
+    void         transitionLayout(CommandBuffer& commandBuffer, VulkanLayout newLayout, VkImageSubresourceRange subresourceRange = {
                                                                                             .aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT,
                                                                                             .baseMipLevel   = 0,
                                                                                             .levelCount     = 1,
                                                                                             .baseArrayLayer = 0,
                                                                                             .layerCount     = 1,
-                                                                                    
+
                                                                                 });
     void         setLayout(VulkanLayout                   newLayout,
                            const VkImageSubresourceRange& subresourceRange = {
@@ -97,7 +104,8 @@ public:
 
     Image(VmaAllocator allocator, VmaMemoryUsage memoryUsage, const VkImageCreateInfo& createInfo);
 
-    static inline VkImageCreateInfo getDefaultImageInfo() {
+    static inline VkImageCreateInfo getDefaultImageInfo()
+    {
         VkImageCreateInfo imageInfo = {};
         imageInfo.sType             = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
         imageInfo.pNext             = nullptr;

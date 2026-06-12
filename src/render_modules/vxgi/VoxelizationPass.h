@@ -7,7 +7,8 @@
 #include "Scene/Scene.h"
 #include <vxgi/vxgi_common.h>
 
-class VoxelizationPass : public PassBase {
+class VoxelizationPass : public PassBase
+{
 
 public:
     void       initClipRegions();
@@ -17,7 +18,6 @@ public:
     void       fillRevoxelizationRegions(uint32_t clipLevel, const BBox& boundingBox);
     void       updateVoxelization();
     void       updateGui() override;
-
 
 private:
     std::vector<BBox>*                      mBBoxes{};
@@ -34,12 +34,11 @@ private:
     std::unique_ptr<SgImage>        mVoxelRadianceImage{nullptr};
     std::unique_ptr<PipelineLayout> mVoxelizationPipelineLayout{nullptr};
 
-    bool  mFullRevoxelization{true};
-    bool  mInitVoxelization{false};
-    uint  mFrameIndex{0};
-    ivec3 mMinVoxelChange{2, 2, 2};
+    bool                                 mFullRevoxelization{true};
+    bool                                 mInitVoxelization{false};
+    uint                                 mFrameIndex{0};
+    ivec3                                mMinVoxelChange{2, 2, 2};
     std::vector<std::unique_ptr<Buffer>> mVoxelViewProjBuffer{};
-
 
     // std::unique_ptr<ClipMapCleaner> mClipMapCleaner{nullptr};
 };

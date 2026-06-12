@@ -1,6 +1,6 @@
 #pragma once
 
-class InstanceCuller {
+class InstanceCuller
+{
 public:
-    
 };

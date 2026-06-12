@@ -16,10 +16,12 @@
 //}
 
 CommandPool::CommandPool(Device& device, uint32_t queueFamilyIndex, CommandBuffer::ResetMode resetMode) : _device(
-                                                                                                              device) {
+                                                                                                              device)
+{
 
     VkCommandPoolCreateFlags flags;
-    switch (resetMode) {
+    switch (resetMode)
+    {
         case CommandBuffer::ResetMode::ResetIndividually:
         case CommandBuffer::ResetMode::AlwaysAllocate:
             flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -37,18 +39,22 @@ CommandPool::CommandPool(Device& device, uint32_t queueFamilyIndex, CommandBuffe
     VK_CHECK_RESULT(vkCreateCommandPool(device.getHandle(), &info, nullptr, &_pool));
 }
 
-CommandPool::~CommandPool() {
-    if (_pool != VK_NULL_HANDLE) {
+CommandPool::~CommandPool()
+{
+    if (_pool != VK_NULL_HANDLE)
+    {
         vkDestroyCommandPool(_device.getHandle(), _pool, nullptr);
     }
 }
 
 CommandPool::CommandPool(CommandPool&& other) noexcept
-    : _pool(other._pool), _device(other._device) {
+    : _pool(other._pool), _device(other._device)
+{
     other._pool = VK_NULL_HANDLE;
 }
 
-CommandBuffer CommandPool::allocateCommandBuffer(VkCommandBufferLevel level, bool begin, VkQueueFlags queueFlags) const {
+CommandBuffer CommandPool::allocateCommandBuffer(VkCommandBufferLevel level, bool begin, VkQueueFlags queueFlags) const
+{
     VkCommandBufferAllocateInfo info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
     info.commandBufferCount = 1;
     info.level              = level;
@@ -56,7 +62,8 @@ CommandBuffer CommandPool::allocateCommandBuffer(VkCommandBufferLevel level, boo
     VkCommandBuffer buffer;
     VK_CHECK_RESULT(vkAllocateCommandBuffers(_device.getHandle(), &info, &buffer))
 
-    if (begin) {
+    if (begin)
+    {
         VkCommandBufferBeginInfo beginInfo{};
         beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
         VK_CHECK_RESULT(vkBeginCommandBuffer(buffer, &beginInfo));
@@ -65,6 +72,7 @@ CommandBuffer CommandPool::allocateCommandBuffer(VkCommandBufferLevel level, boo
     return CommandBuffer(_device.getHandle(), _pool, buffer, queueFlags, level);
 }
 
-void CommandPool::reset(VkCommandPoolResetFlags flags) const {
+void CommandPool::reset(VkCommandPoolResetFlags flags) const
+{
     VK_CHECK_RESULT(vkResetCommandPool(_device.getHandle(), _pool, flags))
 }

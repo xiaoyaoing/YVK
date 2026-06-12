@@ -9,14 +9,16 @@
 
 class Material;
 
-enum class PRIMITIVE_TYPE : uint8_t {
+enum class PRIMITIVE_TYPE : uint8_t
+{
     E_TRIANGLE_LIST,
     E_POINT_LIST,
 };
 
 VkPrimitiveTopology GetVkPrimitiveTopology(PRIMITIVE_TYPE type);
 
-struct VertexAttribute {
+struct VertexAttribute
+{
     VkFormat      format = VK_FORMAT_UNDEFINED;
     std::uint32_t stride = 0;
     std::uint32_t offset = 0;
@@ -28,7 +30,8 @@ struct VertexAttribute {
 #define TANGENT_ATTRIBUTE_NAME  "tangent"
 #define TEXCOORD_ATTRIBUTE_NAME "texcoord_0"
 
-struct PerPrimitiveUniform {
+struct PerPrimitiveUniform
+{
     glm::mat4 model;
     glm::mat4 modelIT;
     uint32_t  materialIndex;
@@ -37,7 +40,8 @@ struct PerPrimitiveUniform {
     uint32_t  padding3;
 };
 
-class Primitive {
+class Primitive
+{
 protected:
     //ShaderVarint varint{};
 
@@ -60,7 +64,8 @@ public:
     Transform      transform{};
     uint32_t       lightIndex{-1u};
 
-    glm::mat4 getTransformMatrix() const {
+    glm::mat4 getTransformMatrix() const
+    {
         return transform.getLocalToWorldMatrix();
     }
     bool getVertexAttribute(const std::string& name, VertexAttribute* attribute = nullptr) const;
@@ -85,14 +90,17 @@ public:
 
     Primitive(uint32_t firstVertex, uint32_t firstIndex, uint32_t vertexCount, uint32_t indexCount, uint32_t materialIndex = 0) : firstIndex(firstIndex),
                                                                                                                                   indexCount(indexCount), firstVertex(firstVertex), vertexCount(vertexCount),
-                                                                                                                                  materialIndex(materialIndex), dimensions({}) {
+                                                                                                                                  materialIndex(materialIndex), dimensions({})
+    {
     }
 
-    Primitive(uint32_t firstVertex, uint32_t vertexCount, uint32_t materialIndex) : firstVertex(firstVertex), vertexCount(vertexCount), materialIndex(materialIndex), dimensions({}) {
+    Primitive(uint32_t firstVertex, uint32_t vertexCount, uint32_t materialIndex) : firstVertex(firstVertex), vertexCount(vertexCount), materialIndex(materialIndex), dimensions({})
+    {
     }
-    PerPrimitiveUniform GetPerPrimitiveUniform() const {
+    PerPrimitiveUniform GetPerPrimitiveUniform() const
+    {
         return {transform.getLocalToWorldMatrix(), glm::transpose(glm::inverse(transform.getLocalToWorldMatrix())), materialIndex, 0, 0, 0};
-    } 
+    }
 };
 
 #endif//VULKANDEMO_RENDERPRIMITIVE_H

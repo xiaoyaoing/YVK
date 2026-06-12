@@ -186,4 +186,3 @@ void main(){
         voxelAtomicRGBA8Avg(image_coords, faceIndex, vec4(light_contribution, 1.0), abs(normal));
     }
 }
-

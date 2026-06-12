@@ -12,11 +12,13 @@
 #include "RenderContext.h"
 #include "Common/ResourceCache.h"
 
-const SgImage& Texture::getImage() const {
+const SgImage& Texture::getImage() const
+{
     return *image;
 }
 
-const Sampler& Texture::getSampler() const {
+const Sampler& Texture::getSampler() const
+{
     return *sampler;
 }
 
@@ -66,7 +68,8 @@ static void initVKTexture(Device&                   device,
                           std::unique_ptr<Texture>& texture,
                           CommandBuffer&            commandBuffer,
                           Buffer&                   imageBuffer,
-                          uint32_t                  offset) {
+                          uint32_t                  offset)
+{
     texture->image->createVkImage(device);
     imageBuffer.uploadData(static_cast<void*>(texture->image->getData().data()), texture->image->getBufferSize(), offset);
 
@@ -75,7 +78,8 @@ static void initVKTexture(Device&                   device,
     uint32_t layerCount = texture->image->getArrayLayerCount();
     auto&    mipmaps    = texture->image->getMipMaps();
 
-    for (int i = 0; i < mipmaps.size(); i++) {
+    for (int i = 0; i < mipmaps.size(); i++)
+    {
         VkBufferImageCopy imageCopy{};
         imageCopy.bufferRowLength                 = 0;
         imageCopy.bufferImageHeight               = 0;
@@ -102,13 +106,15 @@ static void initVKTexture(Device&                   device,
 
     //  texture->getImage().getVkImage().transitionLayout(commandBuffer, VulkanLayout::READ_ONLY, subresourceRange);
 
-    if (texture->image->getMipMaps().size() == 1 && texture->image->needGenerateMipMapOnGpu()) {
+    if (texture->image->getMipMaps().size() == 1 && texture->image->needGenerateMipMapOnGpu())
+    {
         std::vector<VkImageBlit2> blits;
         int                       mipWidth  = texture->image->getExtent().width;
         int                       mipHeight = texture->image->getExtent().height;
 
         int i = 0;
-        while (true) {
+        while (true)
+        {
             VkImageBlit2 blit{};
             blit.sType                         = VK_STRUCTURE_TYPE_IMAGE_BLIT_2;
             blit.srcOffsets[0]                 = {0, 0, 0};
@@ -154,7 +160,8 @@ static void initVKTexture(Device&                   device,
     texture->sampler                  = &device.getResourceCache().requestSampler(VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_FILTER_LINEAR, texture->image->getMipLevelCount(), addressModeU, addressModeV);
 }
 
-std::unique_ptr<Texture> Texture::loadTextureFromFile(Device& device, const std::string& path) {
+std::unique_ptr<Texture> Texture::loadTextureFromFile(Device& device, const std::string& path)
+{
     std::unique_ptr<Texture> texture = std::make_unique<Texture>();
     texture->image                   = std::make_unique<SgImage>(device, path);
     CommandBuffer commandBuffer      = device.createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true);
@@ -163,14 +170,16 @@ std::unique_ptr<Texture> Texture::loadTextureFromFile(Device& device, const std:
     g_context->submit(commandBuffer, true, VK_QUEUE_TRANSFER_BIT);
     return texture;
 }
-std::unique_ptr<Texture> Texture::loadTextureFromFileWitoutInit(Device& device, const std::string& path) {
+std::unique_ptr<Texture> Texture::loadTextureFromFileWitoutInit(Device& device, const std::string& path)
+{
     std::unique_ptr<Texture> texture = std::make_unique<Texture>();
     texture->image                   = std::make_unique<SgImage>(device, path);
     if (texture->image->getData().empty())
         return nullptr;
     return texture;
 }
-std::unique_ptr<Texture> Texture::loadTextureFromMemory(Device& device, std::vector<uint8_t>& data, VkExtent3D extent, VkImageViewType viewType, VkFormat format) {
+std::unique_ptr<Texture> Texture::loadTextureFromMemory(Device& device, std::vector<uint8_t>& data, VkExtent3D extent, VkImageViewType viewType, VkFormat format)
+{
     std::unique_ptr<Texture> texture = std::make_unique<Texture>();
     texture->image                   = std::make_unique<SgImage>(device, std::move(data), extent, viewType, format);
     CommandBuffer commandBuffer      = device.createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true);
@@ -180,7 +189,8 @@ std::unique_ptr<Texture> Texture::loadTextureFromMemory(Device& device, std::vec
     return texture;
 }
 
-std::unique_ptr<Texture> Texture::loadTextureFromMemoryWithoutInit(Device& device, std::vector<uint8_t>& data, VkExtent3D extent, VkImageViewType viewType, VkFormat format) {
+std::unique_ptr<Texture> Texture::loadTextureFromMemoryWithoutInit(Device& device, std::vector<uint8_t>& data, VkExtent3D extent, VkImageViewType viewType, VkFormat format)
+{
     std::unique_ptr<Texture> texture = std::make_unique<Texture>();
     texture->image                   = std::make_unique<SgImage>(device, std::move(data), extent, viewType, format);
     return texture;
@@ -198,7 +208,8 @@ std::unique_ptr<Texture> Texture::loadTextureFromMemoryWithoutInit(Device& devic
 //     }
 // }
 
-std::unique_ptr<Texture> Texture::loadTextureArrayFromFile(Device& device, const std::string& path) {
+std::unique_ptr<Texture> Texture::loadTextureArrayFromFile(Device& device, const std::string& path)
+{
     std::unique_ptr<Texture> texture{};
 
     auto imageBuffer = Buffer(device, texture->image->getBufferSize(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_CPU_ONLY);
@@ -211,7 +222,8 @@ std::unique_ptr<Texture> Texture::loadTextureArrayFromFile(Device& device, const
     auto layerCount = texture->image->getArrayLayerCount();
     auto offsets    = texture->image->getOffsets();
     //   for (int32_t layer = 0; layer < layerCount; layer++)
-    for (int i = 0; i < mipmaps.size(); i++) {
+    for (int i = 0; i < mipmaps.size(); i++)
+    {
         VkBufferImageCopy imageCopy{};
 
         imageCopy.bufferRowLength   = 0;
@@ -261,37 +273,46 @@ std::unique_ptr<Texture> Texture::loadTextureArrayFromFile(Device& device, const
     return texture;
 }
 
-void initTexturesInBatch(std::vector<std::unique_ptr<Texture>>& textures, int start, int end) {
-    if (end <= start) {
+void initTexturesInBatch(std::vector<std::unique_ptr<Texture>>& textures, int start, int end)
+{
+    if (end <= start)
+    {
         return;
     }
     // start = 31;end =32;
     CommandBuffer commandBuffer = g_context->getDevice().createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true, VK_QUEUE_TRANSFER_BIT);
     uint32_t      size{0}, offset{0};
-    for (int i = start; i < end; i++) {
+    for (int i = start; i < end; i++)
+    {
         size += textures[i]->image->getBufferSize();
     }
     auto buffer = Buffer(g_context->getDevice(), size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU);
-    for (int i = start; i < end; i++) {
+    for (int i = start; i < end; i++)
+    {
         initVKTexture(g_context->getDevice(), textures[i], commandBuffer, buffer, offset);
         offset += textures[i]->image->getBufferSize();
     }
     g_context->submit(commandBuffer, true, VK_QUEUE_TRANSFER_BIT);
-    for (int i = start; i < end; i++) {
+    for (int i = start; i < end; i++)
+    {
         //For hdr image,cpu date may be used in ray tracing scene,for accel construction
-        if (textures[i]->getImage().getFormat() != VK_FORMAT_R32G32B32A32_SFLOAT) {
+        if (textures[i]->getImage().getFormat() != VK_FORMAT_R32G32B32A32_SFLOAT)
+        {
             textures[i]->image->freeImageCpuData();
         }
     }
 }
 
-void Texture::initTexturesInOneSubmit(std::vector<std::unique_ptr<Texture>>& textures) {
-    if (textures.empty()) {
+void Texture::initTexturesInOneSubmit(std::vector<std::unique_ptr<Texture>>& textures)
+{
+    if (textures.empty())
+    {
         return;
     }
 
     int batchSize = 10;
-    for (int i = 0; i < textures.size(); i += batchSize) {
+    for (int i = 0; i < textures.size(); i += batchSize)
+    {
         initTexturesInBatch(textures, i, std::min(i + batchSize, static_cast<int>(textures.size())));
     }
 
@@ -299,24 +320,29 @@ void Texture::initTexturesInOneSubmit(std::vector<std::unique_ptr<Texture>>& tex
 
     CommandBuffer commandBuffer = g_context->getDevice().createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true);
     uint32_t      size{0}, offset{0};
-    for (auto& texture : textures) {
+    for (auto& texture : textures)
+    {
         size += texture->image->getBufferSize();
     }
     auto buffer = Buffer(g_context->getDevice(), size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_CPU_ONLY);
-    for (auto& texture : textures) {
+    for (auto& texture : textures)
+    {
         initVKTexture(g_context->getDevice(), texture, commandBuffer, buffer, offset);
         offset += texture->image->getBufferSize();
     }
     g_context->submit(commandBuffer, true, VK_QUEUE_TRANSFER_BIT);
-    for (auto& texture : textures) {
+    for (auto& texture : textures)
+    {
         //For hdr image,cpu date may be used in ray tracing scene,for accel construction
-        if (texture->getImage().getFormat() != VK_FORMAT_R32G32B32A32_SFLOAT) {
+        if (texture->getImage().getFormat() != VK_FORMAT_R32G32B32A32_SFLOAT)
+        {
             texture->image->freeImageCpuData();
         }
     }
 }
 
-Texture& Texture::operator=(Texture&& rhs) {
+Texture& Texture::operator=(Texture&& rhs)
+{
     this->image   = std::move(rhs.image);
     this->name    = rhs.name;
     this->sampler = std::move(rhs.sampler);

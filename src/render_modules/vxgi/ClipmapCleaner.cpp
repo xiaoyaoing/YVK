@@ -5,7 +5,8 @@
 #include "Core/CommandRecorder.h"
 #include "Core/RenderContext.h"
 #include "RenderGraph/RenderGraph.h"
-struct ClipMapCleaner::ImageCleaningDesc {
+struct ClipMapCleaner::ImageCleaningDesc
+{
     glm::ivec3 regionMinCorner;  // 12
     uint32_t   clipLevel;        // 16
     glm::uvec3 clipMaxExtent;    // 28
@@ -13,22 +14,26 @@ struct ClipMapCleaner::ImageCleaningDesc {
     uint32_t   faceCount;        // 36
 };
 
-struct DownSamplerDesc {
+struct DownSamplerDesc
+{
     ivec3 uPrevRegionMinCorner;// 12
     int   uClipLevel;          // 16
     int   uClipmapResolution;  // 20
     int   uDownSampleRegionSize;
 };
 
-void ClipMapCleaner::clearClipMapRegions(RenderGraph& rg, const ClipmapRegion& clipRegion, RenderGraphHandle imageToClear, uint32_t clipLevel) {
+void ClipMapCleaner::clearClipMapRegions(RenderGraph& rg, const ClipmapRegion& clipRegion, RenderGraphHandle imageToClear, uint32_t clipLevel)
+{
     {
         rg.addComputePass(
             "clear clipmap",
-            [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
+            [&](RenderGraph::Builder& builder, ComputePassSettings& settings)
+            {
                 builder.writeTexture(imageToClear);
             },
-            [clipRegion, imageToClear, clipLevel, &rg](RenderPassContext& context) {
-                auto& recorder = context.recorder;
+            [clipRegion, imageToClear, clipLevel, &rg](RenderPassContext& context)
+            {
+                auto&             recorder = context.recorder;
                 ImageCleaningDesc desc{.regionMinCorner = clipRegion.minCoord, .clipLevel = clipLevel, .clipMaxExtent = clipRegion.extent, .clipmapResolution = VOXEL_RESOLUTION, .faceCount = 6};
                 const glm::uvec3  groupCount = glm::uvec3(glm::ceil(glm::vec3(clipRegion.extent) / 8.0f));
                 recorder.getPipelineState().setPipelineLayout(*mPipelineLayout);
@@ -37,28 +42,34 @@ void ClipMapCleaner::clearClipMapRegions(RenderGraph& rg, const ClipmapRegion& c
     }
 }
 
-static  std::string kdownsampleOpacityShader = "vxgi/opacityDownSample.comp";
-static  std::string kdownsampleRadianceShader = "vxgi/radianceDownSample.comp";
+static std::string kdownsampleOpacityShader  = "vxgi/opacityDownSample.comp";
+static std::string kdownsampleRadianceShader = "vxgi/radianceDownSample.comp";
 
-void ClipMapCleaner::init() {
+void ClipMapCleaner::init()
+{
     Device& device  = g_context->getDevice();
     mPipelineLayout = std::make_unique<PipelineLayout>(device, ShaderPipelineKey{"vxgi/clearClipmap.comp"});
 }
-void ClipMapCleaner::downSampleOpacity(RenderGraph& rg, RenderGraphHandle opacity) {
-    if(VxgiContext::getConfig().useDownSample == false) {
+void ClipMapCleaner::downSampleOpacity(RenderGraph& rg, RenderGraphHandle opacity)
+{
+    if (VxgiContext::getConfig().useDownSample == false)
+    {
         return;
     }
     static DownSamplerDesc desc;
     rg.addComputePass(
         "downsample opacity",
-        [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-            builder.writeTexture(opacity,RenderGraphTexture::Usage::STORAGE);
+        [&](RenderGraph::Builder& builder, ComputePassSettings& settings)
+        {
+            builder.writeTexture(opacity, RenderGraphTexture::Usage::STORAGE);
         },
-        [opacity,&rg](RenderPassContext& context) {
+        [opacity, &rg](RenderPassContext& context)
+        {
             auto& recorder = context.recorder;
             recorder.bindShaders({kdownsampleOpacityShader}).bindImage(2, rg.getTexture(opacity)->getHwTexture()->getVkImageView());
             const auto& clipmapRegions = VxgiContext::getClipmapRegions();
-            for (int i = 1; i < CLIP_MAP_LEVEL_COUNT; ++i) {
+            for (int i = 1; i < CLIP_MAP_LEVEL_COUNT; ++i)
+            {
                 const glm::uvec3 groupCount = glm::uvec3(glm::ceil(glm::vec3(VOXEL_RESOLUTION) / 8.0f));
                 desc.uClipLevel             = i;
                 desc.uClipmapResolution     = VOXEL_RESOLUTION;
@@ -69,21 +80,26 @@ void ClipMapCleaner::downSampleOpacity(RenderGraph& rg, RenderGraphHandle opacit
         });
 }
 
-void ClipMapCleaner::downSampleRadiace(RenderGraph& rg, RenderGraphHandle radiance) {
-    if(VxgiContext::getConfig().useDownSample == false) {
+void ClipMapCleaner::downSampleRadiace(RenderGraph& rg, RenderGraphHandle radiance)
+{
+    if (VxgiContext::getConfig().useDownSample == false)
+    {
         return;
     }
     static DownSamplerDesc desc;
     rg.addComputePass(
         "downsample radiance",
-        [&](RenderGraph::Builder& builder, ComputePassSettings& settings) {
-            builder.writeTexture(radiance,RenderGraphTexture::Usage::STORAGE);
+        [&](RenderGraph::Builder& builder, ComputePassSettings& settings)
+        {
+            builder.writeTexture(radiance, RenderGraphTexture::Usage::STORAGE);
         },
-        [radiance,&rg](RenderPassContext& context) {
+        [radiance, &rg](RenderPassContext& context)
+        {
             auto& recorder = context.recorder;
             recorder.bindShaders({kdownsampleRadianceShader}).bindImage(2, rg.getTexture(radiance)->getHwTexture()->getVkImageView());
             const auto& clipmapRegions = VxgiContext::getClipmapRegions();
-            for (int i = 1; i < CLIP_MAP_LEVEL_COUNT; ++i) {
+            for (int i = 1; i < CLIP_MAP_LEVEL_COUNT; ++i)
+            {
                 const glm::uvec3 groupCount = glm::uvec3(glm::ceil(glm::vec3(VOXEL_RESOLUTION) / 8.0f));
                 desc.uClipLevel             = i;
                 desc.uClipmapResolution     = VOXEL_RESOLUTION;

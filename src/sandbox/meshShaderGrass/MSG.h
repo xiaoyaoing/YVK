@@ -9,7 +9,8 @@
 
 #include <app/App/Application.h>
 
-class MeshShaderGrass : public Application {
+class MeshShaderGrass : public Application
+{
 public:
     void drawFrame(RenderGraph& rg) override;
     MeshShaderGrass();
@@ -18,7 +19,6 @@ public:
 
 protected:
     std::unique_ptr<GrassPass> grassPass{nullptr};
-    
 };
 
 #endif//VULKANDEMO_TRIANGLE_H

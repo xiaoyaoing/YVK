@@ -3,9 +3,11 @@
 
 class Sampler;
 class PipelineLayout;
-class PostProcess : public PassBase {
+class PostProcess : public PassBase
+{
 public:
-    struct PCPost {
+    struct PCPost
+    {
         uint32_t tone_mapper{2};
         uint32_t enable_bloom{0};
         int      width;
@@ -16,7 +18,7 @@ public:
 
     void init() override;
     void render(RenderGraph& rg) override;
-   // void render(RenderGraph& rg,RenderGraphHandle 
+    // void render(RenderGraph& rg,RenderGraphHandle
     void updateGui() override;
 
 protected:

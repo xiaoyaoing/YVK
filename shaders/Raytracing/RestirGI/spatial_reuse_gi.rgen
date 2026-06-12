@@ -140,7 +140,7 @@ void main() {
         } else {
             r.reservoirWeight = 0;
         }
-        
+
     }
     spatial_reservoirs.r[pixel_idx] = r;
 }

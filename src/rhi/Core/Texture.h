@@ -8,7 +8,8 @@
 #include "Scene/SgImage.h"
 #include "Images/Sampler.h"
 
-struct Texture {
+struct Texture
+{
     std::unique_ptr<SgImage> image{nullptr};
     const Sampler*           sampler{nullptr};
     std::string              name;

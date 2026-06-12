@@ -3,7 +3,8 @@
 #include "Core/Vulkan.h"
 #include "Common/Enums.h"
 
-class ImageUtil {
+class ImageUtil
+{
 public:
     static VkImageLayout getVkImageLayout(VulkanLayout layout);
     // static VulkanLayout ImageUtil::getVulkanLayout(VkImageLayout layout)
@@ -41,44 +42,53 @@ public:
 
     static VulkanLayout chooseVulkanLayout(VulkanLayout layout, VulkanLayout defaultLayout);
 
-
-    inline static VkPipelineStageFlags2 getStageFlags(RenderPassType type) {
+    inline static VkPipelineStageFlags2 getStageFlags(RenderPassType type)
+    {
         VkPipelineStageFlags2 flags = 0;
-        switch(type) {
+        switch (type)
+        {
             case RenderPassType::COMPUTE:
                 flags |= VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-            break;
+                break;
             case RenderPassType::GRAPHICS:
                 flags |= VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT;
-            break;
+                break;
             case RenderPassType::RAYTRACING:
                 flags |= VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
-            break;
+                break;
             case RenderPassType::TRANSFER:
                 flags |= VK_PIPELINE_STAGE_2_TRANSFER_BIT;
         }
-        if (flags == 0) {
+        if (flags == 0)
+        {
             LOGE("Invalid RenderPassType");
         }
         return flags;
     }
 
-    inline static VulkanLayout getDefaultLayout(TextureUsage usage) {
-        if (usage == TextureUsage::NONE) {
+    inline static VulkanLayout getDefaultLayout(TextureUsage usage)
+    {
+        if (usage == TextureUsage::NONE)
+        {
             return VulkanLayout::UNDEFINED;
         }
         if (any(usage & TextureUsage::STORAGE))
             return VulkanLayout::READ_WRITE;
 
-        if (any(usage & TextureUsage::DEPTH_ATTACHMENT)) {
-            if (any(usage & TextureUsage::SAMPLEABLE)) {
+        if (any(usage & TextureUsage::DEPTH_ATTACHMENT))
+        {
+            if (any(usage & TextureUsage::SAMPLEABLE))
+            {
                 return VulkanLayout::DEPTH_SAMPLER;
-            } else {
+            }
+            else
+            {
                 return VulkanLayout::DEPTH_ATTACHMENT;
             }
         }
 
-        if (any(usage & TextureUsage::COLOR_ATTACHMENT)) {
+        if (any(usage & TextureUsage::COLOR_ATTACHMENT))
+        {
             return VulkanLayout::COLOR_ATTACHMENT;
         }
         if (any(usage & TextureUsage::SAMPLEABLE))
@@ -90,39 +100,41 @@ public:
         return VulkanLayout::UNDEFINED;
     }
 
-    inline static TextureUsage getTextureUsage(VulkanLayout layout) {
-    switch(layout) {
-        case VulkanLayout::READ_WRITE:
-            return TextureUsage::STORAGE;
-            
-        case VulkanLayout::READ_ONLY:
-            return TextureUsage::SAMPLEABLE;
-            
-        case VulkanLayout::DEPTH_ATTACHMENT:
-            return TextureUsage::DEPTH_ATTACHMENT;
-            
-        case VulkanLayout::DEPTH_SAMPLER:
-            return TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE;
-            
-        case VulkanLayout::COLOR_ATTACHMENT:
-            return TextureUsage::COLOR_ATTACHMENT;
-            
-        case VulkanLayout::DEPTH_READ_ONLY:
-            return TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE;
-            
-        case VulkanLayout::TRANSFER_SRC:
-            return TextureUsage::TRANSFER_SRC;
-            
-        case VulkanLayout::TRANSFER_DST:
-            return TextureUsage::TRANSFER_DST;
-        case VulkanLayout::PRESENT:
-            return TextureUsage::NONE;
-        case VulkanLayout::UNDEFINED:
-            return TextureUsage::NONE;
-        default:
-            return TextureUsage::SAMPLEABLE;
+    inline static TextureUsage getTextureUsage(VulkanLayout layout)
+    {
+        switch (layout)
+        {
+            case VulkanLayout::READ_WRITE:
+                return TextureUsage::STORAGE;
+
+            case VulkanLayout::READ_ONLY:
+                return TextureUsage::SAMPLEABLE;
+
+            case VulkanLayout::DEPTH_ATTACHMENT:
+                return TextureUsage::DEPTH_ATTACHMENT;
+
+            case VulkanLayout::DEPTH_SAMPLER:
+                return TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE;
+
+            case VulkanLayout::COLOR_ATTACHMENT:
+                return TextureUsage::COLOR_ATTACHMENT;
+
+            case VulkanLayout::DEPTH_READ_ONLY:
+                return TextureUsage::DEPTH_ATTACHMENT | TextureUsage::SAMPLEABLE;
+
+            case VulkanLayout::TRANSFER_SRC:
+                return TextureUsage::TRANSFER_SRC;
+
+            case VulkanLayout::TRANSFER_DST:
+                return TextureUsage::TRANSFER_DST;
+            case VulkanLayout::PRESENT:
+                return TextureUsage::NONE;
+            case VulkanLayout::UNDEFINED:
+                return TextureUsage::NONE;
+            default:
+                return TextureUsage::SAMPLEABLE;
+        }
     }
-}
 
     // inline static VulkanLayout getDefaultLayout(VkImageUsageFlags vkusage)
     // {
@@ -142,21 +154,26 @@ public:
     //     return getDefaultLayout(usage);
     // }
 
-    inline static VkImageUsageFlags getUsageFlags(TextureUsage usage) {
+    inline static VkImageUsageFlags getUsageFlags(TextureUsage usage)
+    {
         VkImageUsageFlags       vkUsage{};
         const VkImageUsageFlags blittable = VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                                             VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
-        if (any(usage & TextureUsage::SAMPLEABLE)) {
+        if (any(usage & TextureUsage::SAMPLEABLE))
+        {
             vkUsage |= VK_IMAGE_USAGE_SAMPLED_BIT;
         }
-        if (any(usage & TextureUsage::COLOR_ATTACHMENT)) {
+        if (any(usage & TextureUsage::COLOR_ATTACHMENT))
+        {
             vkUsage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;//| blittable;
         }
-        if (any(usage & TextureUsage::STENCIL_ATTACHMENT)) {
+        if (any(usage & TextureUsage::STENCIL_ATTACHMENT))
+        {
             vkUsage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
         }
-        if (any(usage & TextureUsage::DEPTH_ATTACHMENT)) {
+        if (any(usage & TextureUsage::DEPTH_ATTACHMENT))
+        {
             // vkUsage |= blittable;
             vkUsage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 
@@ -165,10 +182,12 @@ public:
             //     vkUsage |= VK_IMAGE_USAGE_SAMPLED_BIT;
             // }
         }
-        if (any(usage & TextureUsage::SUBPASS_INPUT)) {
+        if (any(usage & TextureUsage::SUBPASS_INPUT))
+        {
             vkUsage |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
         }
-        if (any(usage & TextureUsage::STORAGE)) {
+        if (any(usage & TextureUsage::STORAGE))
+        {
             vkUsage |= VK_IMAGE_USAGE_STORAGE_BIT;
         }
         if (any(usage & TextureUsage::TRANSFER_SRC))
@@ -178,8 +197,10 @@ public:
         return vkUsage;
     }
 
-    inline static VkFormat getFormat(TextureUsage usage) {
-        if (any(usage & TextureUsage::DEPTH_ATTACHMENT)) {
+    inline static VkFormat getFormat(TextureUsage usage)
+    {
+        if (any(usage & TextureUsage::DEPTH_ATTACHMENT))
+        {
             return VK_FORMAT_D32_SFLOAT;
         }
         if (any(usage & TextureUsage::STORAGE))
@@ -188,10 +209,12 @@ public:
     }
 };
 
-inline bool isDepthOnlyFormat(VkFormat format) {
+inline bool isDepthOnlyFormat(VkFormat format)
+{
     return format == VK_FORMAT_D16_UNORM || format == VK_FORMAT_D32_SFLOAT || format == VK_FORMAT_D16_UNORM_S8_UINT || format == VK_FORMAT_D24_UNORM_S8_UINT || format == VK_FORMAT_D32_SFLOAT_S8_UINT;
 }
 
-inline bool isDepthOrStencilFormat(VkFormat format) {
+inline bool isDepthOrStencilFormat(VkFormat format)
+{
     return isDepthOnlyFormat(format) || format == VK_FORMAT_S8_UINT;
 }

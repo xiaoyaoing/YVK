@@ -8,7 +8,8 @@
 #include "RenderPasses/RenderPassBase.h"
 #include "Scene/Compoments/RenderPrimitive.h"
 
-class VisualizeVoxelPass : public PassBase {
+class VisualizeVoxelPass : public PassBase
+{
 public:
     void render(RenderGraph& rg) override;
     void visualize3DClipmapGS(RenderGraph& rg, RenderGraphHandle texture, const ClipmapRegion& region, uint32_t clipmapLevel, ClipmapRegion* prevRegion, bool hasMultipleFaces, int numColorComponents, bool clearDepth = true);

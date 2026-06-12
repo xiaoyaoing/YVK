@@ -8,27 +8,32 @@ BBox::BBox() noexcept
 BBox::BBox(const glm::vec3& min, const glm::vec3& max) noexcept
     : m_min(min), m_max(max) {}
 
-void BBox::unite(const std::initializer_list<glm::vec3>& ps) {
+void BBox::unite(const std::initializer_list<glm::vec3>& ps)
+{
     for (auto& p : ps)
         unite(p);
 }
 
-void BBox::unite(const glm::vec3& p) noexcept {
+void BBox::unite(const glm::vec3& p) noexcept
+{
     m_min = glm::min(m_min, p);
     m_max = glm::max(m_max, p);
 }
 
-void BBox::unite(const BBox& b) noexcept {
+void BBox::unite(const BBox& b) noexcept
+{
     m_min = glm::min(m_min, b.m_min);
     m_max = glm::max(m_max, b.m_max);
 }
 
-bool BBox::overlaps(const BBox& b) const noexcept {
+bool BBox::overlaps(const BBox& b) const noexcept
+{
     return ((m_max.x >= b.m_min.x) && (m_min.x <= b.m_max.x) &&
             (m_max.y >= b.m_min.y) && (m_min.y <= b.m_max.y) &&
             (m_max.z >= b.m_min.z) && (m_min.z <= b.m_max.z));
 }
-bool BBox::overlaps(const BBox& bigBox, const BBox& innerBox) const noexcept {
+bool BBox::overlaps(const BBox& bigBox, const BBox& innerBox) const noexcept
+{
     //assert(innerBox.inside(bigBox));
     assert(bigBox.contains(innerBox));
     BBox b[6];
@@ -38,42 +43,50 @@ bool BBox::overlaps(const BBox& bigBox, const BBox& innerBox) const noexcept {
     b[3] = BBox(glm::vec3(innerBox.m_min.x, innerBox.m_max.y, bigBox.m_min.z), glm::vec3(innerBox.m_max.x, bigBox.m_max.y, bigBox.m_max.z));
     b[4] = BBox(glm::vec3(innerBox.m_min.x, innerBox.m_min.y, bigBox.m_min.z), glm::vec3(innerBox.m_max.x, innerBox.m_max.y, innerBox.m_min.z));
     b[5] = BBox(glm::vec3(innerBox.m_min.x, innerBox.m_min.y, innerBox.m_max.z), glm::vec3(innerBox.m_max.x, innerBox.m_max.y, bigBox.m_max.z));
-    for (int i = 0; i < 6; i++) {
-        if (overlaps(b[i])) {
+    for (int i = 0; i < 6; i++)
+    {
+        if (overlaps(b[i]))
+        {
             return true;
         }
     }
     return false;
 }
 
-bool BBox::inside(const glm::vec3& p) const noexcept {
+bool BBox::inside(const glm::vec3& p) const noexcept
+{
     return (p.x >= m_min.x && p.x <= m_max.x &&
             p.y >= m_min.y && p.y <= m_max.y &&
             p.z >= m_min.z && p.z <= m_max.z);
 }
 
-bool BBox::contains(const BBox& b) const noexcept {
+bool BBox::contains(const BBox& b) const noexcept
+{
     return (b.m_min.x >= m_min.x && b.m_max.x <= m_max.x &&
             b.m_min.y >= m_min.y && b.m_max.y <= m_max.y &&
             b.m_min.z >= m_min.z && b.m_max.z <= m_max.z);
 }
 
-void BBox::expand(float delta) noexcept {
+void BBox::expand(float delta) noexcept
+{
     m_min -= glm::vec3(delta, delta, delta);
     m_max += glm::vec3(delta, delta, delta);
 }
 
-float BBox::surfaceArea() const noexcept {
+float BBox::surfaceArea() const noexcept
+{
     auto d = m_max - m_min;
     return 2.f * (d.x * d.y + d.x * d.z + d.y * d.z);
 }
 
-float BBox::volume() const noexcept {
+float BBox::volume() const noexcept
+{
     auto d = m_max - m_min;
     return d.x * d.y * d.z;
 }
 
-uint8_t BBox::maxExtentIdx() const noexcept {
+uint8_t BBox::maxExtentIdx() const noexcept
+{
     auto d = m_max - m_min;
     if (d.x > d.y && d.x > d.z)
         return 0;
@@ -84,7 +97,8 @@ uint8_t BBox::maxExtentIdx() const noexcept {
     return 2;
 }
 
-uint8_t BBox::minExtentIdx() const noexcept {
+uint8_t BBox::minExtentIdx() const noexcept
+{
     auto d = m_max - m_min;
     if (d.x < d.y && d.x < d.z)
         return 0;
@@ -99,7 +113,8 @@ float BBox::maxExtent() const noexcept { return scale()[maxExtentIdx()]; }
 
 float BBox::minExtent() const noexcept { return scale()[minExtentIdx()]; }
 
-BBox BBox::toWorld(const glm::mat4& m) const noexcept {
+BBox BBox::toWorld(const glm::mat4& m) const noexcept
+{
     glm::vec3 xa = glm::vec3(m[0] * m_min.x);
     glm::vec3 xb = glm::vec3(m[0] * m_max.x);
 
@@ -113,6 +128,7 @@ BBox BBox::toWorld(const glm::mat4& m) const noexcept {
                 glm::max(xa, xb) + glm::max(ya, yb) + glm::max(za, zb) + glm::vec3(m[3]));
 }
 
-void BBox::transform(const glm::mat4& m) noexcept {
+void BBox::transform(const glm::mat4& m) noexcept
+{
     *this = toWorld(m);
 }

@@ -3,8 +3,10 @@
 #include <gl_format.h>
 #include <ktxvulkan.h>
 
-static inline VkFormat GetFormatFromOpenGLInternalFormat(const GLenum internalFormat) {
-    switch (internalFormat) {
+static inline VkFormat GetFormatFromOpenGLInternalFormat(const GLenum internalFormat)
+{
+    switch (internalFormat)
+    {
         //
         // 8 bits per component
         //

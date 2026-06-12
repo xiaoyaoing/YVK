@@ -1,0 +1,28 @@
+* text=auto
+
+*.cpp  text eol=crlf working-tree-encoding=UTF-8
+*.h    text eol=crlf working-tree-encoding=UTF-8
+*.hpp  text eol=crlf working-tree-encoding=UTF-8
+*.c    text eol=crlf working-tree-encoding=UTF-8
+*.cc   text eol=crlf working-tree-encoding=UTF-8
+
+*.glsl  text eol=crlf working-tree-encoding=UTF-8
+*.vert  text eol=crlf working-tree-encoding=UTF-8
+*.frag  text eol=crlf working-tree-encoding=UTF-8
+*.geom  text eol=crlf working-tree-encoding=UTF-8
+*.comp  text eol=crlf working-tree-encoding=UTF-8
+*.rgen  text eol=crlf working-tree-encoding=UTF-8
+*.rchit text eol=crlf working-tree-encoding=UTF-8
+*.rahit text eol=crlf working-tree-encoding=UTF-8
+*.miss  text eol=crlf working-tree-encoding=UTF-8
+
+*.json text eol=crlf working-tree-encoding=UTF-8
+*.md   text eol=crlf working-tree-encoding=UTF-8
+*.txt  text eol=crlf working-tree-encoding=UTF-8
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.ktx  binary
+*.spv  binary
+*.bin  binary

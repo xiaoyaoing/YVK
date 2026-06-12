@@ -4,15 +4,17 @@
 
 #include "Core/Buffer.h"
 
-struct BufferAllocation {
-    Buffer *buffer{nullptr};
+struct BufferAllocation
+{
+    Buffer* buffer{nullptr};
 
     VkDeviceSize offset{0};
 
     VkDeviceSize size{0};
 };
 
-struct BufferBlock {
+struct BufferBlock
+{
     VkDeviceSize getFreeSize() const;
 
     Buffer buffer;
@@ -27,31 +29,29 @@ struct BufferBlock {
 
     void reset();
 
-    BufferBlock(Device &device, VkDeviceSize size, VkBufferUsageFlags usage, VmaMemoryUsage memory_usage);
+    BufferBlock(Device& device, VkDeviceSize size, VkBufferUsageFlags usage, VmaMemoryUsage memory_usage);
 };
 
-
-class BufferPool {
+class BufferPool
+{
 public:
     BufferAllocation AllocateBufferBlock(VkDeviceSize allocateSize);
 
-    BufferPool(Device &device, VkDeviceSize blockSize, VkBufferUsageFlags usage,
-               VmaMemoryUsage memoryUsage = VMA_MEMORY_USAGE_CPU_TO_GPU);
+    BufferPool(Device& device, VkDeviceSize blockSize, VkBufferUsageFlags usage, VmaMemoryUsage memoryUsage = VMA_MEMORY_USAGE_CPU_TO_GPU);
 
-    BufferPool(BufferPool &other) = delete;
+    BufferPool(BufferPool& other) = delete;
 
     void reset();
 
 private:
     std::vector<std::unique_ptr<BufferBlock>> bufferBlocks;
 
-
     //VkDeviceSize getFreeSize() const;
 
     // std::unique_ptr<Buffer> buffer{nullptr};
 
-    Device &device;
-    VmaMemoryUsage memoryUsage;
+    Device&            device;
+    VmaMemoryUsage     memoryUsage;
     VkBufferUsageFlags usage;
 
     VkDeviceSize blockSize{0};

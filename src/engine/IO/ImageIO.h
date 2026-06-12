@@ -5,8 +5,8 @@
 #include <memory>
 #include <vector>
 
-
-struct Mipmap {
+struct Mipmap
+{
     /// Mipmap level
     uint32_t level = 0;
 
@@ -16,15 +16,17 @@ struct Mipmap {
     /// Width depth and height of the mipmap
     VkExtent3D extent = {0, 0, 0};
 
-    bool isInitialized() const {
+    bool isInitialized() const
+    {
         return extent.width != 0 && extent.height != 0 && extent.depth != 0;
     }
 };
 
-
-class ImageIO {
+class ImageIO
+{
 public:
-    struct ImageDesc {
+    struct ImageDesc
+    {
         std::vector<uint8_t> data;
         VkFormat             format;
         VkExtent3D           extent;

@@ -1,4 +1,4 @@
-﻿#include "Image.h"
+#include "Image.h"
 #include "Core/Device/Device.h"
 #include "ImageUtil.h"
 
@@ -6,11 +6,12 @@
 #include <mutex>
 #include <unordered_set>
 
-namespace {
-constexpr bool kEnableDestroyImage = true;
-std::mutex imageLifetimeMutex;
-std::unordered_set<VkImage> destroyedImages;
-}
+namespace
+{
+    constexpr bool              kEnableDestroyImage = true;
+    std::mutex                  imageLifetimeMutex;
+    std::unordered_set<VkImage> destroyedImages;
+}// namespace
 //
 //Image::Image(VmaAllocator allocator, VmaMemoryUsage memoryUsage, const VkImageCreateInfo &createInfo) {
 //    _allocator = allocator;
@@ -27,7 +28,8 @@ std::unordered_set<VkImage> destroyedImages;
 //                          &_image, &_allocation, nullptr) == VK_SUCCESS, "Create image");
 //}
 
-static size_t HashImageSubresourceRange(const VkImageSubresourceRange& subresource) {
+static size_t HashImageSubresourceRange(const VkImageSubresourceRange& subresource)
+{
     size_t              hash = 0;
     std::hash<uint32_t> hasher;
     glm::detail::hash_combine(hash, hasher(subresource.baseMipLevel));
@@ -37,8 +39,10 @@ static size_t HashImageSubresourceRange(const VkImageSubresourceRange& subresour
     return hash;
 }
 
-struct SubResourceHash {
-    std::size_t operator()(const VkImageSubresourceRange& subresource) const {
+struct SubResourceHash
+{
+    std::size_t operator()(const VkImageSubresourceRange& subresource) const
+    {
         return std::hash<uint32_t>()(subresource.aspectMask) ^
                std::hash<uint32_t>()(subresource.baseMipLevel) ^
                std::hash<uint32_t>()(subresource.levelCount) ^
@@ -47,24 +51,29 @@ struct SubResourceHash {
     }
 };
 
-inline VkImageType findImageType(VkExtent3D extent) {
+inline VkImageType findImageType(VkExtent3D extent)
+{
     VkImageType result{};
 
     uint32_t dim_num{0};
 
-    if (extent.width >= 1) {
+    if (extent.width >= 1)
+    {
         dim_num++;
     }
 
-    if (extent.height >= 1) {
+    if (extent.height >= 1)
+    {
         dim_num++;
     }
 
-    if (extent.depth > 1) {
+    if (extent.depth > 1)
+    {
         dim_num++;
     }
 
-    switch (dim_num) {
+    switch (dim_num)
+    {
         case 1:
             result = VK_IMAGE_TYPE_1D;
             break;
@@ -88,7 +97,8 @@ Image::Image(Device& device, const VkExtent3D& extent, VkFormat format, VkImageU
                                                                                                                                                                                                                                                                          format{format},
                                                                                                                                                                                                                                                                          usage{image_usage}, mip_level_count(mip_levels),
                                                                                                                                                                                                                                                                          sample_count{sample_count},
-                                                                                                                                                                                                                                                                         array_layer_count{array_layers} {
+array_layer_count{array_layers}
+{
     assert(mip_levels > 0 && "Image should have at least one level");
     assert(array_layers > 0 && "Image should have at least one layer");
 
@@ -109,7 +119,8 @@ Image::Image(Device& device, const VkExtent3D& extent, VkFormat format, VkImageU
     VmaAllocationCreateInfo memory_info{};
     memory_info.usage = memory_usage;
 
-    if (image_usage & VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT) {
+    if (image_usage & VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT)
+    {
         memory_info.preferredFlags = VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT;
     }
 
@@ -128,7 +139,8 @@ Image::Image(Device& device, const VkExtent3D& extent, VkFormat format, VkImageU
 Image::Image(Device& device, VkImage handle, const VkExtent3D& extent, VkFormat format, VkImageUsageFlags image_usage, VkSampleCountFlagBits sample_count) : device(device), image(handle),
                                                                                                                                                              extent(extent), format(format),
                                                                                                                                                              usage(image_usage),
-                                                                                                                                                             sample_count(sample_count) {
+                                                                                                                                                             sample_count(sample_count)
+{
     type                   = findImageType(extent);
     subresource.mipLevel   = 1;
     subresource.arrayLayer = 1;
@@ -138,14 +150,17 @@ Image::Image(Device& device, VkImage handle, const VkExtent3D& extent, VkFormat 
     }
 }
 
-Image::~Image() {
+Image::~Image()
+{
     //只有memory也有意义的时候 这个image才是我们自己分配的
-    if (image != VK_NULL_HANDLE && memory != VK_NULL_HANDLE) {
+    if (image != VK_NULL_HANDLE && memory != VK_NULL_HANDLE)
+    {
         {
             std::lock_guard<std::mutex> lock(imageLifetimeMutex);
             destroyedImages.insert(image);
         }
-        if (kEnableDestroyImage) {
+        if (kEnableDestroyImage)
+        {
             vmaDestroyImage(device.getMemoryAllocator(), image, memory);
         }
     }
@@ -162,35 +177,44 @@ Image::Image(Image&& other) : subresource{other.subresource},
                               sample_count{other.sample_count},
                               tiling{other.tiling},
                               mapped_data{other.mapped_data},
-                              mapped{other.mapped} {
+                              mapped{other.mapped}
+{
     other.image = VK_NULL_HANDLE;
 }
 
-VkImageSubresource Image::getSubresource() const {
+VkImageSubresource Image::getSubresource() const
+{
     return subresource;
 }
 
-void Image::addView(ImageView* pView) {
+void Image::addView(ImageView* pView)
+{
 }
 
-Device& Image::getDevice() {
+Device& Image::getDevice()
+{
     return device;
 }
 
-uint32_t Image::getArrayLayerCount() const {
+uint32_t Image::getArrayLayerCount() const
+{
     return array_layer_count;
 }
-uint32_t Image::getMipLevelCount() const {
+uint32_t Image::getMipLevelCount() const
+{
     return mip_level_count;
 }
 
-void Image::transitionLayout(CommandBuffer& commandBuffer, VulkanLayout newLayout, VkImageSubresourceRange subresourceRange) {
-    if (isDepthOrStencilFormat(format)) {
+void Image::transitionLayout(CommandBuffer& commandBuffer, VulkanLayout newLayout, VkImageSubresourceRange subresourceRange)
+{
+    if (isDepthOrStencilFormat(format))
+    {
         subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
     }
     auto oldLayout = getLayout(subresourceRange);
 
-    if (oldLayout == newLayout) {
+    if (oldLayout == newLayout)
+    {
         return;
     }
     //oldLayout = VulkanLayout::UNDEFINED;
@@ -206,21 +230,24 @@ void Image::transitionLayout(CommandBuffer& commandBuffer, VulkanLayout newLayou
         .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
         .image               = image,
         .subresourceRange    = subresourceRange};
-    
+
     vkCmdPipelineBarrier(commandBuffer.getHandle(), static_cast<VkPipelineStageFlags>(srcStage), static_cast<VkPipelineStageFlags>(dstStage), 0, 0, nullptr, 0, nullptr, 1, &barrier);
     setLayout(newLayout, subresourceRange);
 }
 
-void Image::setLayout(VulkanLayout newLayout, const VkImageSubresourceRange& subresourceRange) {
+void Image::setLayout(VulkanLayout newLayout, const VkImageSubresourceRange& subresourceRange)
+{
     layouts.insert_or_assign(HashImageSubresourceRange(subresourceRange), newLayout);
 }
 
-VulkanLayout Image::getLayout(const VkImageSubresourceRange& subresourceRange) {
+VulkanLayout Image::getLayout(const VkImageSubresourceRange& subresourceRange)
+{
     auto key = HashImageSubresourceRange(subresourceRange);
     return layouts.contains(key) ? layouts[key] : VulkanLayout::UNDEFINED;
 }
 
-bool Image::wasDestroyed(VkImage handle) {
+bool Image::wasDestroyed(VkImage handle)
+{
     std::lock_guard<std::mutex> lock(imageLifetimeMutex);
     return destroyedImages.contains(handle);
 }

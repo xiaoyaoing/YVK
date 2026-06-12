@@ -10,10 +10,12 @@ class DescriptorLayout;
 
 class Buffer;
 
-class DescriptorSet {
+class DescriptorSet
+{
 
 public:
-    VkDescriptorSet getHandle() const {
+    VkDescriptorSet getHandle() const
+    {
         return _descriptorSet;
     }
 
@@ -33,6 +35,8 @@ public:
     ~DescriptorSet();
 
 private:
+    void rebuildWriteSets();
+
     VkDescriptorSet                    _descriptorSet;
     Device&                            _device;
     std::vector<VkWriteDescriptorSet>  writeSets;

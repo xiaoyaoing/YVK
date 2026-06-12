@@ -8,14 +8,15 @@ class Buffer;
 class Image;
 class ImageView;
 class SgImage;
-    
+
 class RenderGraph;
 
 static const std::string RENDER_VIEW_PORT_IMAGE_NAME = "_RENDER_VIEW_PORT_IMAGE_NAME_";
-static const std::string RT_IMAGE_NAME =  "_RT_IMAGE_NAME_";
-static const std::string DEPTH_IMAGE_NAME = "_DEPTH_IMAGE_NAME_";
+static const std::string RT_IMAGE_NAME               = "_RT_IMAGE_NAME_";
+static const std::string DEPTH_IMAGE_NAME            = "_DEPTH_IMAGE_NAME_";
 
-class Blackboard {
+class Blackboard
+{
     using Container = std::unordered_map<
         std::string,
         RenderGraphHandle>;

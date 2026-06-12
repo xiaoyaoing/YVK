@@ -38,7 +38,7 @@
 //     if (targetType == VK_INDEX_TYPE_NONE_KHR) {
 //         switch (format) {
 //             case VK_FORMAT_R8_UINT: {
-//                 type = VK_INDEX_TYPE_UINT16; 
+//                 type = VK_INDEX_TYPE_UINT16;
 //                 return convertUnderlyingDataStride(src_data, 1, 2);
 //             }
 //             case VK_FORMAT_R16_UINT:

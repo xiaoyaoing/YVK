@@ -35,7 +35,7 @@ bool aabbIntersectsAABB(AABBox3D a, AABBox3D b)
 }
 
 // Algorithm from "Fast Parallel Surface and Solid Voxelization on GPUs" by Michael Schwarz and Hans-Peter Seide
-// Note: This is optimal for 1 Triangle 1 AABB intersection test. For intersection tests with 1 triangle and multiple AABBs 
+// Note: This is optimal for 1 Triangle 1 AABB intersection test. For intersection tests with 1 triangle and multiple AABBs
 // a lot of values can be precomputed and reused to maximize performance.
 bool aabbIntersectsTriangle(AABBox3D b, vec3 v0, vec3 v1, vec3 v2)
 {

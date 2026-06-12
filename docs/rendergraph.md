@@ -37,18 +37,18 @@ RenderGraph是一个用于描述和管理渲染过程有向无环图。由寒霜
     - `RenderGraphHandle importBuffer(const std::string& name, Buffer* hwBuffer)`: 导入一个外部缓冲区资源。
     - `RenderGraphHandle createTexture(const std::string& name, const RenderGraphTexture::Descriptor& desc)`: 创建一个新的纹理资源。
     - `RenderGraphHandle importTexture(const std::string& name, SgImage* hwTexture, bool addRef)`: 导入一个外部纹理资源。
-    
+
 2. **节点管理**: RenderGraph通过`addGraphicPass`、`addComputePass`、`addRaytracingPass`等方法来添加不同类型的渲染节点。每个节点代表一个渲染任务，并包含输入和输出资源。
     - `void addGraphicPass(const std::string& name, const GraphicSetup& setup, GraphicsExecute&& execute)`: 添加一个图形渲染节点。
     - `void addComputePass(const std::string& name, const ComputeSetUp& setup, ComputeExecute&& execute)`: 添加一个计算渲染节点。
     - `void addRaytracingPass(const std::string& name, const RayTracingSetup& setup, RaytracingExecute&& execute)`: 添加一个光线追踪渲染节点。
-    
+
 3. **依赖关系管理**: RenderGraph通过`readTexture`、`writeTexture`等方法来定义节点之间的依赖关系。依赖关系决定了渲染任务的执行顺序。
     - `RenderGraph::Builder& readTexture(RenderGraphHandle input, RenderGraphTexture::Usage usage)`: 定义一个节点读取纹理资源的依赖关系。
     - `RenderGraph::Builder& writeTexture(RenderGraphHandle output, RenderGraphTexture::Usage usage)`: 定义一个节点写入纹理资源的依赖关系。
     - `RenderGraph::Builder& readBuffer(RenderGraphHandle input, RenderGraphBuffer::Usage usage)`: 定义一个节点读取缓冲区资源的依赖关系。
     - `RenderGraph::Builder& writeBuffer(RenderGraphHandle output, RenderGraphBuffer::Usage usage)`: 定义一个节点写入缓冲区资源的依赖关系。
-    
+
 4. **执行调度**: RenderGraph通过`compile`方法来分析和优化节点之间的依赖关系，并通过`execute`方法来调度渲染任务的执行。
 
     - `void compile()`: 分析和优化节点之间的依赖关系。
@@ -89,4 +89,3 @@ RenderGraph系统是一个用于描述和管理渲染过程的系统。它通过
 4. **编译和优化**: 使用`compile`方法分析和优化节点之间的依赖关系。
 
 5. **执行渲染任务**: 使用`execute`方法调度渲染任务的执行。
-

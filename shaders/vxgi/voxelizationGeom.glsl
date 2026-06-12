@@ -25,7 +25,7 @@ void cvGeometryPass(out vec4 positionsClip[3])
 {
 	int idx = getDominantAxisIdx(gl_in[0].gl_Position.xyz, gl_in[1].gl_Position.xyz, gl_in[2].gl_Position.xyz);
 	gl_ViewportIndex = idx;
-    
+
     positionsClip = vec4[3](
         u_viewProj[idx] * gl_in[0].gl_Position,
         u_viewProj[idx] * gl_in[1].gl_Position,
@@ -33,19 +33,19 @@ void cvGeometryPass(out vec4 positionsClip[3])
     );
 
     vec2 hPixel = 1.0 / u_viewportSizes[idx];
-	
+
 	vec3 triangleNormalClip = normalize(cross(positionsClip[1].xyz - positionsClip[0].xyz, positionsClip[2].xyz - positionsClip[0].xyz));
 	computeExtendedTriangle(hPixel, triangleNormalClip, positionsClip, out_cvFrag.triangleAABB);
-	
+
 	out_cvFrag.faceIdx = idx * 2;
 	if (triangleNormalClip.z > 0.0)
 		out_cvFrag.faceIdx += 1;
-	
+
 	// Using the original triangle for the intersection tests introduces a slight underestimation
 	out_cvFrag.trianglePosW[0] = gl_in[0].gl_Position.xyz;
 	out_cvFrag.trianglePosW[1] = gl_in[1].gl_Position.xyz;
 	out_cvFrag.trianglePosW[2] = gl_in[2].gl_Position.xyz;
-	
+
 	// Using the extended triangle for the intersection tests introduces an overestimation that might be unacceptable for high voxel sizes
 	//out_cvFrag.trianglePosW[0] = (u_viewProjInv[idx] * pos[0]).xyz;
 	//out_cvFrag.trianglePosW[1] = (u_viewProjInv[idx] * pos[1]).xyz;
@@ -57,7 +57,7 @@ void cvEmitVertex(vec4 posClip)
 	gl_Position = posClip;
 	out_cvFrag.posW = (u_viewProjInv[gl_ViewportIndex] * posClip).xyz;
 	out_cvFrag.posClip = posClip.xyz;
-	
+
 	EmitVertex();
 }
 #endif // CONSERVATIVE_VOXELIZATION

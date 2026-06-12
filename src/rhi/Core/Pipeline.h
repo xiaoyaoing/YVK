@@ -16,7 +16,8 @@ class PipelineState;
 
 // class SbtWarpper;
 
-class Pipeline {
+class Pipeline
+{
 public:
     VkPipeline getHandle() const { return pipeline; }
 

@@ -32,10 +32,9 @@ enum class VulkanLayout : uint8_t
     STORAGE,
 };
 
-
 enum class TextureUsage : uint16_t
 {
-    NONE = 0x0,
+    NONE             = 0x0,
     COLOR_ATTACHMENT = 0x1,
     //!< Texture can be used as a color attachment
     DEPTH_ATTACHMENT = 0x2,
@@ -45,17 +44,17 @@ enum class TextureUsage : uint16_t
     SAMPLEABLE = 0x8,
     //!< Texture can be sampled (default)
     SUBPASS_INPUT = 0x10,
-    TRANSFER_SRC= 0x20,
-    TRANSFER_DST= 0x40,
-    STORAGE  = 0x80,
-    
+    TRANSFER_SRC  = 0x20,
+    TRANSFER_DST  = 0x40,
+    STORAGE       = 0x80,
+
     //!< Texture can be used as a subpass input
     DEFAULT = SAMPLEABLE
 };
 
 enum class BufferUsage : uint16_t
 {
-    NONE = 0x0,
+    NONE  = 0x0,
     INDEX = 0x1,
     //!< Buffer can be used as an index buffer
     VERTEX = 0x2,
@@ -81,15 +80,15 @@ enum class BufferUsage : uint16_t
 
 enum class TextureAccess : uint16_t
 {
-    NONE              = 0x0,
-    READ_ONLY         = 0x1,
-    SAMPLEABLE        = READ_ONLY,
-    DEPTH_READ_ONLY   = 0x2,
-    COLOR_ATTACHMENT  = 0x4,
-    DEPTH_ATTACHMENT  = 0x8,
-    TRANSFER_SRC      = 0x10,
-    TRANSFER_DST      = 0x20,
-    STORAGE           = 0x40,
+    NONE             = 0x0,
+    READ_ONLY        = 0x1,
+    SAMPLEABLE       = READ_ONLY,
+    DEPTH_READ_ONLY  = 0x2,
+    COLOR_ATTACHMENT = 0x4,
+    DEPTH_ATTACHMENT = 0x8,
+    TRANSFER_SRC     = 0x10,
+    TRANSFER_DST     = 0x20,
+    STORAGE          = 0x40,
 };
 
 enum class BufferAccess : uint16_t
@@ -103,8 +102,8 @@ enum class BufferAccess : uint16_t
     RAY_TRACING  = 0x20,
 };
 
-
-enum class RenderPassType : uint8_t {
+enum class RenderPassType : uint8_t
+{
     UNDEFINED  = 0,
     GRAPHICS   = 1,
     COMPUTE    = 1 << 1,
@@ -113,20 +112,20 @@ enum class RenderPassType : uint8_t {
     ALL        = GRAPHICS | COMPUTE | RAYTRACING | TRANSFER,
 };
 
-enum class RenderResourceType : uint8_t {
+enum class RenderResourceType : uint8_t
+{
     UNDEFINED = 0,
     ETexture  = 1,
     EBuffer   = 1 << 1,
     ALL       = ETexture | EBuffer,
 };
 
-inline TextureUsage operator |(TextureUsage lhs, TextureUsage rhs)
+inline TextureUsage operator|(TextureUsage lhs, TextureUsage rhs)
 {
     return static_cast<TextureUsage>(static_cast<uint16_t>(lhs) | static_cast<uint16_t>(rhs));
 }
 
-
-inline TextureUsage operator &(TextureUsage lhs, TextureUsage rhs)
+inline TextureUsage operator&(TextureUsage lhs, TextureUsage rhs)
 {
     return static_cast<TextureUsage>(static_cast<uint16_t>(lhs) & static_cast<uint16_t>(rhs));
 }
@@ -136,16 +135,12 @@ inline bool any(TextureUsage usage)
     return static_cast<uint16_t>(usage) != 0;
 }
 
-
-
-
-inline BufferUsage operator |(BufferUsage lhs, BufferUsage rhs)
+inline BufferUsage operator|(BufferUsage lhs, BufferUsage rhs)
 {
     return static_cast<BufferUsage>(static_cast<uint16_t>(lhs) | static_cast<uint16_t>(rhs));
 }
 
-
-inline BufferUsage operator &(BufferUsage lhs, BufferUsage rhs)
+inline BufferUsage operator&(BufferUsage lhs, BufferUsage rhs)
 {
     return static_cast<BufferUsage>(static_cast<uint16_t>(lhs) & static_cast<uint16_t>(rhs));
 }
@@ -155,17 +150,17 @@ inline bool any(BufferUsage usage)
     return static_cast<uint16_t>(usage) != 0;
 }
 
-inline TextureAccess operator |(TextureAccess lhs, TextureAccess rhs)
+inline TextureAccess operator|(TextureAccess lhs, TextureAccess rhs)
 {
     return static_cast<TextureAccess>(static_cast<uint16_t>(lhs) | static_cast<uint16_t>(rhs));
 }
 
-inline TextureAccess operator &(TextureAccess lhs, TextureAccess rhs)
+inline TextureAccess operator&(TextureAccess lhs, TextureAccess rhs)
 {
     return static_cast<TextureAccess>(static_cast<uint16_t>(lhs) & static_cast<uint16_t>(rhs));
 }
 
-inline TextureAccess& operator |=(TextureAccess& lhs, TextureAccess rhs)
+inline TextureAccess& operator|=(TextureAccess& lhs, TextureAccess rhs)
 {
     lhs = lhs | rhs;
     return lhs;
@@ -176,17 +171,17 @@ inline bool any(TextureAccess access)
     return static_cast<uint16_t>(access) != 0;
 }
 
-inline BufferAccess operator |(BufferAccess lhs, BufferAccess rhs)
+inline BufferAccess operator|(BufferAccess lhs, BufferAccess rhs)
 {
     return static_cast<BufferAccess>(static_cast<uint16_t>(lhs) | static_cast<uint16_t>(rhs));
 }
 
-inline BufferAccess operator &(BufferAccess lhs, BufferAccess rhs)
+inline BufferAccess operator&(BufferAccess lhs, BufferAccess rhs)
 {
     return static_cast<BufferAccess>(static_cast<uint16_t>(lhs) & static_cast<uint16_t>(rhs));
 }
 
-inline BufferAccess& operator |=(BufferAccess& lhs, BufferAccess rhs)
+inline BufferAccess& operator|=(BufferAccess& lhs, BufferAccess rhs)
 {
     lhs = lhs | rhs;
     return lhs;
@@ -197,14 +192,12 @@ inline bool any(BufferAccess access)
     return static_cast<uint16_t>(access) != 0;
 }
 
-
-inline RenderPassType operator |(RenderPassType lhs, RenderPassType rhs)
+inline RenderPassType operator|(RenderPassType lhs, RenderPassType rhs)
 {
     return static_cast<RenderPassType>(static_cast<uint8_t>(lhs) | static_cast<uint8_t>(rhs));
 }
 
-
-inline RenderPassType operator &(RenderPassType lhs, RenderPassType rhs)
+inline RenderPassType operator&(RenderPassType lhs, RenderPassType rhs)
 {
     return static_cast<RenderPassType>(static_cast<uint8_t>(lhs) & static_cast<uint8_t>(rhs));
 }
@@ -214,12 +207,12 @@ inline bool any(RenderPassType usage)
     return static_cast<uint8_t>(usage) != 0;
 }
 
-inline RenderResourceType operator |(RenderResourceType lhs, RenderResourceType rhs)
+inline RenderResourceType operator|(RenderResourceType lhs, RenderResourceType rhs)
 {
     return static_cast<RenderResourceType>(static_cast<uint8_t>(lhs) | static_cast<uint8_t>(rhs));
 }
 
-inline RenderResourceType operator &(RenderResourceType lhs, RenderResourceType rhs)
+inline RenderResourceType operator&(RenderResourceType lhs, RenderResourceType rhs)
 {
     return static_cast<RenderResourceType>(static_cast<uint8_t>(lhs) & static_cast<uint8_t>(rhs));
 }

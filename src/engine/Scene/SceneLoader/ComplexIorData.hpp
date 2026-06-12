@@ -1,9 +1,11 @@
 #pragma once
 
 #include "math.h"
-namespace ComplexIorList {
+namespace ComplexIorList
+{
 
-    struct ComplexIor {
+    struct ComplexIor
+    {
         std::string name;
         glm::vec3   eta;
         glm::vec3   k;
@@ -54,4 +56,4 @@ namespace ComplexIorList {
 
     static const int ComplexIorCount = 40;
 
-}
+}// namespace ComplexIorList

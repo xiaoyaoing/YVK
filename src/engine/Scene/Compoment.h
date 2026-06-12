@@ -5,10 +5,8 @@
 #ifndef VULKANDEMO_COMPOMENT_H
 #define VULKANDEMO_COMPOMENT_H
 
-
-class Compoment {
-
+class Compoment
+{
 };
 
-
-#endif //VULKANDEMO_COMPOMENT_H
+#endif//VULKANDEMO_COMPOMENT_H

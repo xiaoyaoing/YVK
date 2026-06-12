@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Unreal Engine CSM Pipeline Notes</title>
+  <style>
+    body { font-family: "Microsoft YaHei", Arial, sans-serif; line-height: 1.55; margin: 36px auto; max-width: 980px; color: #20242a; }
+    h1 { font-size: 28px; margin-bottom: 8px; }
+    h2 { font-size: 20px; margin-top: 28px; border-bottom: 1px solid #d8dee9; padding-bottom: 4px; }
+    h3 { font-size: 16px; margin-top: 20px; }
+    code, pre { font-family: Consolas, "Courier New", monospace; }
+    pre { background: #f5f7fa; border: 1px solid #d8dee9; border-radius: 6px; padding: 12px; overflow-wrap: break-word; white-space: pre-wrap; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+    th, td { border: 1px solid #d8dee9; padding: 8px; vertical-align: top; }
+    th { background: #eef2f7; }
+    .meta { color: #5b6472; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Unreal Engine 传统 CSM 管线整理</h1>
+  <div class="meta">基于本机源码 E:\UnrealEngine 调研。重点文件：DirectionalLightComponent.cpp、ShadowSetup.cpp、ShadowRendering.cpp、ForwardShadowingCommon.ush、ShadowProjectionCommon.ush。</div>
+
+  <h2>1. 总体结构</h2>
+  <p>UE 的传统 Cascaded Shadow Map 不是在 lighting shader 里临时拆几个矩阵直接采样，而是由方向光的 scene proxy 生成 view-dependent shadow initializer，Renderer 为每个 cascade 创建 FProjectedShadowInfo，再经过裁剪、shadow depth 渲染、shadow projection，最后 deferred lighting 读取 screen shadow mask 或 forward lighting 直接读取 atlas。</p>
+
+  <pre>DirectionalLightSceneProxy
+  -> GetNumShadowMappedCascades()
+  -> GetSplitDistance()
+  -> GetShadowSplitBounds()
+  -> GetViewDependentWholeSceneProjectedShadowInitializer()
+Renderer ShadowSetup
+  -> SetupWholeSceneProjection()
+  -> primitive caster culling
+  -> AllocateCSMDepthTargets()
+  -> RenderShadowDepthMaps()
+  -> Project shadow to screen mask / forward shadow uniforms</pre>
+
+  <h2>2. Cascade 数量</h2>
+  <p>方向光通过 GetNumShadowMappedCascades() 决定 shadow-map cascade 数量。它受 DynamicShadowCascades、MaxShadowCascades、DynamicShadowDistance、precomputed lighting 状态和 scalability cvar 影响。UE 默认方向光通常是 4 个 near cascades，并且可选 far cascades 和 distance-field cascade。</p>
+
+  <pre>NumNearCascades = min(DynamicShadowCascades, View.MaxShadowCascades)
+if CSM max distance <= 0:
+    NumNearCascades = 0
+Total view-dependent shadows = near cascades + far shadow cascades</pre>
+
+  <h2>3. Split 分布</h2>
+  <p>UE 不使用简单 linear/log 混合。它使用 CascadeDistributionExponent 的累积权重分配。</p>
+
+  <pre>ComputeAccumulatedScale(Exponent, CascadeIndex, CascadeCount):
+    scale = 1
+    total = 0
+    result = 0
+    for i in 0..CascadeCount-1:
+        if i < CascadeIndex:
+            result += scale
+        total += scale
+        scale *= Exponent
+    return result / total
+
+SplitDistance(i) =
+    Near + AccumulatedScale(i) * (CSMMaxDistance - Near)</pre>
+
+  <p>Exponent 为 1 时接近线性；Exponent 越大，近处 cascade 越密，远处 cascade 越大。这个形式的好处是参数直观，并且可以和 editor 中的 Distribution Exponent 一一对应。</p>
+
+  <h2>4. 稳定 Cascade Bounds</h2>
+  <p>UE 对每个 split range 构造相机子视锥的 8 个世界空间角点，然后拟合一个 bounding sphere。它不是直接用 frustum AABB。sphere bounds 对相机旋转更稳定，可以减少阴影 shimmering。</p>
+
+  <pre>1. 根据 ViewMatrix / ProjectionMatrix / SplitNear / SplitFar 得到 8 个 frustum corners
+2. 计算子视锥的理想 sphere center
+3. radius = max(distance(corner, center))
+4. radius = max(radius, 1)
+5. initializer 阶段 radius 会 ceil 到整数</pre>
+
+  <p>GetShadowSplitBoundsDepthRange() 里还支持 asymmetric projection，会从 projection matrix 取 FOV 和 asymmetric scale，而不是假设一个固定 FOV。</p>
+
+  <h2>5. Projection Initializer</h2>
+  <p>GetViewDependentWholeSceneProjectedShadowInitializer() 把 cascade sphere 转成 FWholeSceneProjectedShadowInitializer。</p>
+
+  <pre>PreShadowTranslation = -Bounds.Center
+WorldToLight = inverse rotation from directional light direction
+Scales = (1 / Bounds.Radius, 1 / Bounds.Radius)
+SubjectBounds = sphere centered at origin after pre-translation
+MinLightW = min(-half world max, -sphere radius)
+MaxDistanceToCastInLightW = sphere radius - MinLightW</pre>
+
+  <p>这意味着 UE 的方向光 shadow projection 不是把整个 scene bbox 放进正交投影，而是围绕当前 cascade sphere 建立稳定 light-space 投影，并限制 caster distance。</p>
+
+  <h2>6. Cascade Transition</h2>
+  <p>UE 不做硬切。GetShadowSplitBounds() 会计算 CascadeTransitionFraction，对非最后 cascade 把 SplitFar 往后扩出一段 fade region；最后 cascade 会向内 fade out，避免动态阴影距离结束处出现硬线。</p>
+
+  <pre>FadeExtension = (SplitFar - SplitNear) * CascadeTransitionFraction
+if not last cascade:
+    SplitFar += FadeExtension
+else:
+    FadePlane -= FadeExtension
+
+OutCascadeSettings:
+    SplitNear
+    SplitFar
+    SplitNearFadeRegion
+    SplitFarFadeRegion
+    FadePlaneOffset
+    FadePlaneLength</pre>
+
+  <h2>7. FProjectedShadowInfo</h2>
+  <p>Renderer 侧每个 cascade 会创建一个 FProjectedShadowInfo，并调用 SetupWholeSceneProjection()。这个对象包含 shadow depth render view、resolution、border、cache mode、caster list、receiver/caster frustum、cascade settings 等信息。后续所有 shadow depth pass 和 shadow projection pass 都围绕它运行。</p>
+
+  <h2>8. 分配 Shadow Depth Target</h2>
+  <p>SM5 传统 CSM 走 AllocateCSMDepthTargets()，把 whole-scene directional shadows 分配到 CSM depth target / atlas。Mobile 有单独路径 AllocateMobileCSMAndSpotLightShadowDepthTargets()。UE 会考虑 SHADOW_BORDER、最大 CSM 分辨率、硬件最大 shadow depth buffer 尺寸。</p>
+
+  <h2>9. Caster Culling</h2>
+  <p>UE 会针对每个 FProjectedShadowInfo 做 primitive culling。Directional CSM 使用 CascadeSettings.ShadowBoundsAccurate 作为准确裁剪体。Nanite / VSM 路径也会复用这个 bounds。这样每个 cascade 不需要画完整场景，CPU/GPU 负担都比粗暴全场景 draw 低。</p>
+
+  <h2>10. Cache 和 Scrolling</h2>
+  <p>UE 会计算 view-dependent whole-scene shadow cache mode。常见模式包括 uncached、static primitives only、CSM scrolling。静态物体可以缓存，动态物体单独更新。CSM scrolling 会计算 cached viewport 与 current viewport 的 overlap，只补画新增区域。</p>
+
+  <pre>Cache modes:
+SDCM_Uncached
+SDCM_StaticPrimitivesOnly
+SDCM_CSMScrolling</pre>
+
+  <h2>11. Shader 采样 / 投影</h2>
+  <p>Deferred 路径通常先把 shadow 投影到 screen shadow mask，lighting 阶段读取 shadow attenuation。Forward 路径会直接读取 DirectionalLightShadowmapAtlas、DirectionalLightWorldToShadowMatrix、DirectionalLightShadowmapMinMax 等 uniform 数据。过滤主要是 hardware comparison sampler + PCF sample pattern。</p>
+
+  <h2>12. 和 YVK 当前实现的差异</h2>
+  <table>
+    <tr><th>项目</th><th>UE 传统 CSM</th><th>YVK 当前已调整方向</th></tr>
+    <tr><td>Split</td><td>Distribution Exponent 累积比例</td><td>已从 linear/log 混合改为 exponent 累积比例</td></tr>
+    <tr><td>Bounds</td><td>子视锥 bounding sphere，半径 ceil</td><td>已改为 cascade frustum sphere fit</td></tr>
+    <tr><td>Z range</td><td>围绕 cascade/caster range 控制</td><td>已从纯 scene bbox 缩向 frustum + scene bbox 组合</td></tr>
+    <tr><td>Transition</td><td>Split fade region</td><td>shader 加了 cascade 之间 smooth blend</td></tr>
+    <tr><td>资源</td><td>CSM atlas / depth target</td><td>仍是每 cascade 独立 texture</td></tr>
+    <tr><td>Culling</td><td>每 cascade caster culling</td><td>仍需要后续加入</td></tr>
+    <tr><td>Deferred</td><td>screen shadow mask projection</td><td>当前 lighting pass 直接采样</td></tr>
+    <tr><td>Cache</td><td>static cache / CSM scrolling</td><td>当前未实现</td></tr>
+  </table>
+
+  <h2>13. 对 YVK 的建议落地顺序</h2>
+  <p>第一阶段应先保证阴影正确和稳定：exponent split、sphere fit、texel snapping、合理 z range、cascade transition、runtime Disabled。第二阶段优化性能：caster culling、atlas、depth bias、screen shadow mask。第三阶段再做 cache / scrolling cache。</p>
+</body>
+</html>

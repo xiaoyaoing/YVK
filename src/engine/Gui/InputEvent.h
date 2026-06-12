@@ -2,13 +2,15 @@
 
 #include <cstdio>
 
-enum class EventSource {
+enum class EventSource
+{
     KeyBoard,
     Mouse,
     TouchScreen
 };
 
-class InputEvent {
+class InputEvent
+{
 public:
     EventSource getSource() const;
 
@@ -19,7 +21,8 @@ private:
     EventSource source;
 };
 
-enum class KeyCode {
+enum class KeyCode
+{
     Unknown,
     Space,
     Apostrophe, /* ' */
@@ -126,14 +129,16 @@ enum class KeyCode {
     RightAlt
 };
 
-enum class KeyAction {
+enum class KeyAction
+{
     Down,
     Up,
     Repeat,
     Unknown
 };
 
-class KeyInputEvent : public InputEvent {
+class KeyInputEvent : public InputEvent
+{
 public:
     KeyInputEvent(KeyAction action, KeyCode code);
 
@@ -143,10 +148,11 @@ public:
 
 private:
     KeyAction action;
-    KeyCode code;
+    KeyCode   code;
 };
 
-enum class MouseButton {
+enum class MouseButton
+{
     Left,
     Right,
     Middle,
@@ -155,29 +161,26 @@ enum class MouseButton {
     Unknown
 };
 
-enum class MouseAction {
+enum class MouseAction
+{
     Down,
     Up,
     Move,
     Unknown
 };
 
-class MouseButtonInputEvent : public InputEvent {
+class MouseButtonInputEvent : public InputEvent
+{
 public:
-
     MouseButtonInputEvent(MouseButton button, MouseAction action, float posX, float posY);
 
     MouseButton getButton() const;
 
-
     MouseAction getAction() const;
-
 
     float getPosX() const;
 
-
     float getPosY() const;
-
 
 private:
     MouseButton button;
@@ -189,7 +192,8 @@ private:
     float posY;
 };
 
-enum class TouchAction {
+enum class TouchAction
+{
     Down,
     Up,
     Move,
@@ -199,7 +203,8 @@ enum class TouchAction {
     Unknown
 };
 
-class TouchInputEvent : public InputEvent {
+class TouchInputEvent : public InputEvent
+{
 public:
     TouchInputEvent(int pointer_id, size_t pointer_count, TouchAction action, float pos_x, float pos_y);
 
@@ -207,7 +212,7 @@ public:
 
     int getPointerId() const;
 
-    const size_t &getTouchPoints() const;
+    const size_t& getTouchPoints() const;
 
     float getPosX() const;
 

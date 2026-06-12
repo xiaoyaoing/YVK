@@ -1,12 +1,13 @@
 #pragma once
 #include "Scene/Compoments/Camera.h"
 
-class Config {
+class Config
+{
 public:
     void SaveConfig();
     Config static GetInstance();
-    void              CameraFromConfig(Camera& camera,const std::string & name);
-    void              CameraToConfig(const Camera& camera,const std::string & name);
+    void              CameraFromConfig(Camera& camera, const std::string& name);
+    void              CameraToConfig(const Camera& camera, const std::string& name);
     const std::string GetScenePath();
 
 protected:

@@ -11,44 +11,52 @@
 class PipelineLayout;
 class RenderGraph;
 
-struct RenderGraphSubpassInfo {
+struct RenderGraphSubpassInfo
+{
     std::vector<RenderGraphHandle> inputAttachments{};
 
     std::vector<RenderGraphHandle> outputAttachments{};
 
-    bool disableDepthTest{false};
+    RenderGraphHandle depthAttachment{};
 
- 
+    bool disableDepthTest{false};
 };
 
-struct RenderGraphPassDescriptor {
+struct RenderGraphPassDescriptor
+{
     std::vector<RenderGraphHandle>      textures;
     std::vector<RenderGraphSubpassInfo> subpasses;
-    VkExtent2D extent2D = {0, 0};
+    VkExtent2D                          extent2D = {0, 0};
 
-    size_t getSubpassCount() const {
+    size_t getSubpassCount() const
+    {
         return subpasses.size();
     }
 
-    RenderGraphPassDescriptor& addSubpass(const RenderGraphSubpassInfo& subpassInfo) {
+    RenderGraphPassDescriptor& addSubpass(const RenderGraphSubpassInfo& subpassInfo)
+    {
         subpasses.push_back(subpassInfo);
         return *this;
     }
-    RenderGraphPassDescriptor& setTextures(const std::vector<RenderGraphHandle>& textures) {
+    RenderGraphPassDescriptor& setTextures(const std::vector<RenderGraphHandle>& textures)
+    {
         this->textures = textures;
         return *this;
     }
-    RenderGraphPassDescriptor(const std::vector<RenderGraphHandle>& textures, const RenderGraphSubpassInfo& subpass) : textures(textures), subpasses({subpass}) {
+    RenderGraphPassDescriptor(const std::vector<RenderGraphHandle>& textures, const RenderGraphSubpassInfo& subpass) : textures(textures), subpasses({subpass})
+    {
     }
     RenderGraphPassDescriptor() = default;
-    
-    std::unordered_map<RenderGraphHandle,VulkanLayout,RenderGraphHandle::Hash> finalLayouts{};
-    void setFinalLayout(const RenderGraphHandle& inputAttachment,VulkanLayout layout) {
+
+    std::unordered_map<RenderGraphHandle, VulkanLayout, RenderGraphHandle::Hash> finalLayouts{};
+    void                                                                         setFinalLayout(const RenderGraphHandle& inputAttachment, VulkanLayout layout)
+    {
         finalLayouts[inputAttachment] = layout;
     }
 };
 
-class PassNode : public RenderGraphNode {
+class PassNode : public RenderGraphNode
+{
 public:
     PassNode(const std::string& passName);
     ~PassNode() override = default;
@@ -57,19 +65,20 @@ public:
     bool active() { return mActive & getRefCount() > 0; }
     void setActive(bool active) { mActive = active; }
 
-    virtual void            execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) = 0;
-    virtual void            execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) = 0;
+    virtual void           execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer)                            = 0;
+    virtual void           execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) = 0;
     virtual RenderPassType getType() const { return RenderPassType::UNDEFINED; }
 
     std::vector<ResourceNode*> devirtualize{};// resources need to be create before executing
     std::vector<ResourceNode*> destroy{};     // resources need to be destroy after executing
 
 protected:
-    bool                                        mActive{true};
-    std::unordered_map<RenderGraphHandle, uint16_t,RenderGraphHandle::Hash> mResourceUsage;
+    bool                                                                     mActive{true};
+    std::unordered_map<RenderGraphHandle, uint16_t, RenderGraphHandle::Hash> mResourceUsage;
 };
 
-class ImageCopyPassNode final : public PassNode {
+class ImageCopyPassNode final : public PassNode
+{
 public:
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) override;
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) override;
@@ -80,7 +89,8 @@ protected:
     RenderGraphHandle src, dst;
 };
 
-class GraphicsPassNode final : public PassNode {
+class GraphicsPassNode final : public PassNode
+{
     virtual void declareRenderTarget(const std::string& name, const RenderGraphPassDescriptor& descriptor);
 
 public:
@@ -89,19 +99,21 @@ public:
 
     GraphicsPassNode(RenderGraph& renderGraph, const std::string& name, RenderGraphPassBase* base);
 
-    ~GraphicsPassNode() override {
+    ~GraphicsPassNode() override
+    {
         delete mRenderPass;
     }
 
-    void                   declareRenderPass(const RenderGraphPassDescriptor& descriptor);
+    void           declareRenderPass(const RenderGraphPassDescriptor& descriptor);
     RenderPassType getType() const override;
 
 private:
-    class RenderPassData {
+    class RenderPassData
+    {
     public:
-        static constexpr size_t                                                ATTACHMENT_COUNT = 6;
-        std::string                                                            name             = {};
-        bool                                                                   imported         = false;
+        static constexpr size_t                                                  ATTACHMENT_COUNT = 6;
+        std::string                                                              name             = {};
+        bool                                                                     imported         = false;
         std::unordered_map<RenderGraphHandle, uint32_t, RenderGraphHandle::Hash> attachment_textures;
 
         RenderGraphPassDescriptor desc;
@@ -110,8 +122,9 @@ private:
 
         std::unique_ptr<RenderTarget> renderTarget;
 
-        RenderTarget&                                                                 getRenderTarget();
-        const std::unordered_map<RenderGraphHandle, uint32_t, RenderGraphHandle::Hash>& getAttachmentTextures() const {
+        RenderTarget&                                                                   getRenderTarget();
+        const std::unordered_map<RenderGraphHandle, uint32_t, RenderGraphHandle::Hash>& getAttachmentTextures() const
+        {
             return attachment_textures;
         }
     };
@@ -121,7 +134,8 @@ private:
     std::string          name;
 };
 
-class ComputePassNode final : public PassNode {
+class ComputePassNode final : public PassNode
+{
 public:
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) override;
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) override;
@@ -133,7 +147,8 @@ private:
     ComputeRenderGraphPass* mPass{nullptr};
 };
 
-class RayTracingPassNode final : public PassNode {
+class RayTracingPassNode final : public PassNode
+{
 public:
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer) override;
     void execute(RenderGraph& renderGraph, CommandBuffer& commandBuffer, CommandRecorder& recorder) override;

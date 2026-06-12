@@ -4,8 +4,9 @@
 
 #include <memory>
 
-class LoaderHelper {
+class LoaderHelper
+{
 public:
-    std::unique_ptr<Buffer> LoadPrimitiveIdBuffer(CommandBuffer& commandBuffer,uint32_t primitiveCount);
-    std::unique_ptr<Buffer> LoadPrimitiveUniformBuffers(CommandBuffer& commandBuffer,std::vector<PerPrimitiveUniform>& uniforms);
+    std::unique_ptr<Buffer> LoadPrimitiveIdBuffer(CommandBuffer& commandBuffer, uint32_t primitiveCount);
+    std::unique_ptr<Buffer> LoadPrimitiveUniformBuffers(CommandBuffer& commandBuffer, std::vector<PerPrimitiveUniform>& uniforms);
 };

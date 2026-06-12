@@ -23,12 +23,12 @@ struct Particle
 };
 
 // Binding 0 : Position storage buffer
-layout(std140, binding = 0) buffer Pos 
+layout(std140, binding = 0) buffer Pos
 {
    Particle particles[ ];
 };
 
-layout (binding = 1) uniform UBO 
+layout (binding = 1) uniform UBO
 {
 	float deltaT;
 	int particleCount;
@@ -46,7 +46,7 @@ shared vec4 sharedData[1024];
 
 #define TIME_FACTOR 0.05
 
-void main() 
+void main()
 {
 	int SHARED_DATA_SIZE = 1024;
 	float GRAVITY = 0.002;
@@ -54,8 +54,8 @@ void main()
 	float SOFTEN = 0.05;
 	// Current SSBO index
 	uint index = gl_GlobalInvocationID.x;
-	if (index >= ubo.particleCount) 
-		return;	
+	if (index >= ubo.particleCount)
+		return;
 
 	vec4 position = particles[index].pos;
 	vec4 velocity = particles[index].vel;

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UE 5.7.4 Nanite / Lumen / MegaLights 原理与实现细节</title>
+  <style>
+    :root { --fg:#202124; --muted:#5f6368; --line:#dadce0; --bg:#fff; --soft:#f8f9fa; --accent:#174ea6; --code:#263238; }
+    * { box-sizing: border-box; }
+    body { margin:0; font: 15px/1.68 "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; color:var(--fg); background:var(--bg); }
+    main { max-width: 1060px; margin: 0 auto; padding: 42px 44px 72px; }
+    h1 { font-size: 30px; line-height: 1.25; margin: 0 0 10px; }
+    h2 { font-size: 23px; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin: 34px 0 14px; }
+    h3 { font-size: 18px; margin: 24px 0 8px; }
+    h4 { font-size: 16px; margin: 18px 0 6px; }
+    p { margin: 8px 0; }
+    ul, ol { margin: 8px 0 12px 22px; padding: 0; }
+    li { margin: 4px 0; }
+    code, pre { font-family: Consolas, "Cascadia Mono", monospace; color: var(--code); }
+    code { background: #eef2f7; padding: 1px 4px; border-radius: 3px; }
+    pre { background: var(--soft); border:1px solid var(--line); padding: 12px 14px; overflow:auto; white-space: pre-wrap; }
+    table { border-collapse: collapse; width:100%; margin: 10px 0 16px; }
+    th, td { border:1px solid var(--line); padding:7px 9px; vertical-align: top; }
+    th { background: #eef2f7; text-align:left; }
+    .meta { color: var(--muted); margin-bottom: 24px; }
+    .note { border-left: 4px solid var(--accent); background: #f6f8fc; padding: 10px 14px; margin: 14px 0; }
+    .small { color: var(--muted); font-size: 13px; }
+    .diagram { background: #fbfbfb; border:1px solid var(--line); padding:12px 14px; margin:12px 0; }
+    .pagebreak { break-before: page; }
+    @page { size: A4; margin: 16mm 14mm; }
+    @media print { main { max-width: none; padding: 0; } a { color: inherit; text-decoration: none; } h2 { break-after: avoid; } table, pre, .note, .diagram { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+<main>
+<h1>UE 5.7.4 Nanite / Lumen / MegaLights 原理与实现细节</h1>
+<p class="meta">基于本机源码 <code>E:\UnrealEngine</code> 整理；版本文件显示 <code>MajorVersion=5</code>, <code>MinorVersion=7</code>, <code>PatchVersion=4</code>, <code>BranchName=UE5</code>。本报告偏向渲染管线、核心数据结构、关键 pass 的输入输出和跨系统关系，不展开 CVar 手册。</p>
+
+<h2>0. 阅读地图</h2>
+<p>这三个系统分别解决不同层面的实时渲染问题，但在 UE5 的实际实现中它们是相互咬合的：</p>
+<ul>
+  <li><strong>Nanite</strong> 是几何虚拟化和可见性系统。它把高面数网格预处理成 cluster DAG 和可流送 GPU page，运行时在 GPU 上做实例/层级/cluster 裁剪、LOD 选择和软件/硬件混合光栅，最后生成 visibility buffer，再延迟执行材质。</li>
+  <li><strong>Lumen</strong> 是动态全局光照与反射系统。它维护一个低频但可更新的 Lumen Scene，核心资产是 Mesh Cards 与 Surface Cache；屏幕上用 Screen Probe Gather 求 diffuse GI，远场和多 bounce 依赖 Radiance Cache，反射走 screen trace、Lumen trace 或硬件 RT。</li>
+  <li><strong>MegaLights</strong> 是大量动态光源的随机采样直接光照系统。它为屏幕、体积雾和半透明体积生成有限预算的 light samples，随后用屏幕/VSM/硬件 RT/软件 RT 测试可见性，resolve 出 diffuse/specular，再经时域和空域滤波。</li>
+</ul>
+
+<div class="diagram"><pre>
+资产构建:
+StaticMesh import
+  -> NaniteBuilder: cluster DAG, hierarchy, pages, fallback/coarse mesh
+  -> MeshCardRepresentation: Lumen cards, card DDC, optional Nanite 原始网格读取
+  -> Distance Field / RayTracing representation / VSM-ready primitive metadata
+
+运行时一帧:
+Scene update / GPUScene / RayTracingScene / VirtualShadowMaps
+  -> Nanite cull+raster: visibility/depth/shading bins, feedback for streaming
+  -> Lumen Scene update: MeshCards + SurfaceCache atlas + direct/final lighting atlas
+  -> Lumen GI/reflection: screen probes, radiance cache, traces, filters, resolve
+  -> MegaLights: sample lights, mark VSM pages if needed, trace visibility, resolve+denoise
+  -> Deferred composition / post process
+</pre></div>
+
+<h2>1. 源码索引</h2>
+<table>
+  <tr><th>系统</th><th>关键源码</th><th>用途</th></tr>
+  <tr><td>Nanite build</td><td><code>Engine\Source\Developer\NaniteBuilder\Private\NaniteBuilder.cpp</code>, <code>ClusterDAG.cpp</code>, <code>Encode\NaniteEncode.cpp</code></td><td>导入期构建 cluster DAG、coarse/fallback mesh、page encoding、hierarchy、fixup/dependency。</td></tr>
+  <tr><td>Nanite resources</td><td><code>Runtime\Engine\Public\Rendering\NaniteResources.h</code>, <code>Runtime\Engine\Private\Rendering\NaniteResources.cpp</code></td><td><code>FResources</code>、root/streaming page、hierarchy node、page range、bulk data 序列化。</td></tr>
+  <tr><td>Nanite runtime</td><td><code>Runtime\Renderer\Private\Nanite\NaniteCullRaster.cpp</code>, <code>NaniteVisibility.cpp</code>, <code>NaniteShading.cpp</code>, <code>NaniteMaterials.cpp</code>, <code>NaniteStreaming*.cpp</code></td><td>GPU 裁剪、混合光栅、visibility buffer、材质 resolve、feedback/streaming。</td></tr>
+  <tr><td>Lumen scene/cache</td><td><code>Runtime\Renderer\Private\Lumen\LumenScene.cpp</code>, <code>LumenMeshCards.cpp</code>, <code>LumenSurfaceCache.cpp</code>, <code>LumenSceneCardCapture.cpp</code>, <code>Runtime\Engine\Private\MeshCardRepresentation.cpp</code></td><td>Mesh cards、Surface Cache 虚拟页和物理 atlas、card capture pass。</td></tr>
+  <tr><td>Lumen GI</td><td><code>LumenDiffuseIndirect.cpp</code>, <code>LumenScreenProbeGather.cpp</code>, <code>LumenScreenProbeTracing.cpp</code>, <code>LumenRadianceCache.cpp</code>, <code>LumenRadianceCacheHardwareRayTracing.cpp</code>, <code>LumenRadiosity.cpp</code></td><td>屏幕探针、trace hierarchy、radiance cache、多帧滤波、scene radiosity。</td></tr>
+  <tr><td>Lumen reflections</td><td><code>LumenReflections.cpp</code>, <code>LumenReflectionTracing.cpp</code>, <code>LumenReflectionHardwareRayTracing.cpp</code>, <code>LumenHardwareRayTracingCommon.*</code></td><td>反射射线生成、screen/Lumen/RT trace、rough reflection radiance cache、denoise/composite。</td></tr>
+  <tr><td>MegaLights</td><td><code>Runtime\Renderer\Private\MegaLights\MegaLights.cpp</code>, <code>MegaLightsSampling.cpp</code>, <code>MegaLightsRayTracing.cpp</code>, <code>MegaLightsResolve.cpp</code>, <code>MegaLightsDenoising.cpp</code>, <code>MegaLightsViewState.h</code></td><td>视图上下文、采样、可见性追踪、VSM page marking、resolve、历史和滤波。</td></tr>
+</table>
+
+<h2 class="pagebreak">2. Nanite：从资产到可见性缓冲</h2>
+<h3>2.1 Nanite 要解决的问题</h3>
+<p>传统 mesh LOD 在 CPU 侧按 draw call/section 粒度选择 LOD。问题是 LOD 颗粒太大，材质/状态切换太多，远处高密模型仍会造成大量三角形或 draw call 压力。Nanite 把问题改写成 GPU 可见性问题：把网格切成固定规模的 cluster，用有误差界的 DAG 描述多分辨率几何，在 GPU 上按屏幕误差和遮挡逐 cluster 选择，并把材质执行推迟到 visibility buffer 之后。</p>
+
+<h3>2.2 离线构建总流程</h3>
+<p>入口在 <code>FBuilderModule::Build</code>。源码流程大致是：</p>
+<ol>
+  <li><code>BuildIntermediateResources</code> 读入 mesh section、顶点、索引、材质 ID、UV、normal/tangent、可选 assembly 数据。</li>
+  <li><code>FClusterDAG::AddMesh</code> 生成初始 triangle clusters。cluster 是 Nanite 的基本裁剪与编码单元，包含局部 bounds、误差、材质范围、量化顶点数据和邻接信息。</li>
+  <li><code>FClusterDAG::ReduceMesh</code> 逐层分组并简化。它不是简单产生一串 LOD，而是建立 cluster group 到 parent cluster 的有向无环图。这样运行时可以在树/图上选择满足屏幕误差的 cut。</li>
+  <li><code>FindCut</code> 根据目标三角数和误差选择一个可渲染 cut，用于 trim、coarse representation 或 fallback。</li>
+  <li><code>BuildFallbackMesh</code> / <code>BuildCoarseRepresentation</code> 生成非 Nanite 路径或 RT/Lumen 用的粗网格。报告后面会看到 Lumen card 和 RT 也会受 Nanite coarse mesh 影响。</li>
+  <li><code>Encode</code> 将 DAG 变成运行时资源：clusters 分配到 pages，生成 hierarchy nodes、page dependencies、fixup chunks、root data 和 streamable bulk data。</li>
+</ol>
+
+<h3>2.3 Cluster DAG 的含义</h3>
+<p>Nanite 的 cluster DAG 不是“每个 LOD 一份网格”。它更接近一个带误差度量的局部替换系统。叶子 cluster 对应原始网格局部区域；上层 cluster 是对一组下层 cluster 的简化表示；group 负责保证替换边界一致。运行时从 root 开始，如果当前 cluster/group 的屏幕误差足够小，就停止下降；如果不够精细，就展开到 child。这会得到一个跨越不同层级、但在边界上仍能闭合的 cut。</p>
+<p>实现上 DAG 构建阶段会关注三类约束：</p>
+<ul>
+  <li><strong>几何误差</strong>：每次简化保留能被屏幕误差阈值判断的 error。运行时把 object-space error 投影到像素尺度，决定是否继续细分。</li>
+  <li><strong>材质范围</strong>：cluster 需要知道三角形对应哪些 material range，后续 visibility buffer 中的三角/cluster ID 能映射回正确材质 shader。</li>
+  <li><strong>page 局部性</strong>：编码阶段会尽量让相关 cluster、解码信息和层级节点放入可流送 page，降低随机访问和 IO 放大。</li>
+</ul>
+
+<h3>2.4 Page、Hierarchy 与 Streaming Resource</h3>
+<p><code>NaniteResources.h</code> 里的 <code>FResources</code> 是 Nanite 资产运行时的核心包。关键成员包括：</p>
+<ul>
+  <li><code>RootData</code>：常驻根页数据。根页保证资产至少有一个粗略可见表达，不需要等待流送。</li>
+  <li><code>StreamablePages</code>：其余 page 的 bulk data，按需载入。</li>
+  <li><code>HierarchyNodes</code> / <code>HierarchyRootOffsets</code>：GPU 裁剪遍历的数据结构。每个 packed hierarchy node 存 bounds、error、child/page range 等。</li>
+  <li><code>PageStreamingStates</code>：每个 page 的 bulk offset/size、依赖范围、最大层级深度、flags。</li>
+  <li><code>PageDependencies</code> 与 <code>PageRangeLookup</code>：一个 page 被请求时可能还需要其他 page；fixup 需要知道 page range 如何替换为 GPU resident 地址。</li>
+  <li><code>NumRootPages</code>：root 与 streaming page 的分界。</li>
+</ul>
+<p>编码阶段 <code>AssignClustersToPages</code>、<code>BuildHierarchies</code>、<code>CalculatePageDependenciesAndFixups</code>、<code>WritePages</code> 串起 page 生命周期。每个 page 写入 fixup chunk 后再写入 page data。fixup 的目的，是在 page 被加载到 GPU 物理 page 池以后，把层级节点、cluster 引用、page-cluster map 等从离线编号转换成当前 resident 地址。</p>
+
+<h3>2.5 运行时：GPU 裁剪与混合光栅</h3>
+<p>运行时主链路在 <code>NaniteCullRaster.cpp</code>。核心函数 <code>FRenderer::Render</code> 附近的 pass 顺序可以抽象为：</p>
+<div class="diagram"><pre>
+Create queue/state/candidate buffers
+  -> AddPass_PrimitiveFilter
+  -> PrepareRasterizerPasses
+  -> AddPass_InstanceHierarchyAndClusterCull(main)
+  -> AddPass_Rasterize(main)
+  -> BuildHZBFurthest / use previous occluder HZB
+  -> AddPass_InstanceHierarchyAndClusterCull(post)
+  -> AddPass_Rasterize(post)
+  -> ExtractResults
+</pre></div>
+<p><code>AddPass_PrimitiveFilter</code> 先把 scene primitive/instance 过滤成 Nanite 可处理的候选集，包括视锥、距离、show flag、渲染 pass 类型等条件。接着 <code>AddPass_InstanceHierarchyAndClusterCull</code> 在 GPU 上遍历实例和 cluster hierarchy，输出候选 node 与 candidate cluster buffer。源码中可以看到 <code>CandidateNodesBuffer</code> 和 <code>CandidateClustersBuffer</code> 是整个裁剪/光栅队列的中间交换格式。</p>
+<p>Nanite 默认用两阶段遮挡：main pass 不依赖本帧新深度或只用上一帧/已有 HZB，先光栅一批高置信可见 cluster；之后构建 furthest HZB，再跑 post pass 找到 main pass 因遮挡不确定而延迟的 cluster。这比一次性 conservative draw 更省，又比完全依赖上一帧更稳定。</p>
+
+<h3>2.6 软件/硬件混合光栅</h3>
+<p>Nanite 的光栅目标不是直接跑完整材质，而是写 visibility buffer 和深度。大三角或适合固定管线的 cluster 可以走硬件 raster path；非常小且数量巨大的三角更适合软件 raster path，在 compute 中直接做三角覆盖测试并写入 packed visibility。源码里 <code>FRasterizerPass</code>、<code>FRasterizePassParameters</code>、hardware path 与 software path 的 shader 绑定共同完成这个分流。</p>
+<p>混合光栅的关键收益是：几何阶段只输出“哪个像素被哪个 Nanite triangle/cluster 覆盖”。这让材质阶段可以按屏幕实际可见像素执行，而不是按原始 draw call 和所有潜在三角执行。</p>
+
+<h3>2.7 Visibility Buffer 与材质 resolve</h3>
+<p>Visibility buffer 一般会编码 primitive/instance、cluster、triangle、material range 或可重建这些信息的 ID。后续 <code>NaniteShading.cpp</code> / <code>NaniteMaterials.cpp</code> 会根据可见像素分桶，按材质执行 shading。这个模型类似 deferred shading，但“GBuffer 之前”先有一个 material resolve 步骤：由可见性反查顶点属性、插值 UV/normal/tangent，再跑实际 material。</p>
+<p>材质执行推迟之后，Nanite 可以把几何数量和材质数量解耦。几何遍历以 cluster 为单位，材质执行以屏幕 tile/bin 为单位。代价是 shader 复杂度和中间 buffer 更多，同时 masked/WPO/two-sided 等材质特性需要额外路径或限制。</p>
+
+<h3>2.8 Streaming 与反馈</h3>
+<p>每帧裁剪过程中如果访问到未 resident 的 page range，Nanite 会生成 feedback。流送管理器读取 GPU feedback，决定请求哪些 streamable pages，完成 IO 后把 page 上传到 GPU page pool 并执行 fixup。下一帧 hierarchy traversal 就能下降到更细层级。root pages 常驻保证不会因为 IO 缺失而完全不可见，只是暂时显示粗级别。</p>
+<p>因此 Nanite 的“LOD 切换”不是 CPU 选择资产 LOD，而是 GPU 根据屏幕误差和 resident 状态在层级图上停在不同深度。流送只影响能否继续细分，不影响基础可见性。</p>
+
+<h3>2.9 Nanite 与阴影、Lumen、RT 的接口</h3>
+<ul>
+  <li><strong>VSM</strong>：Nanite 有 Virtual Shadow Map 相关 pass。阴影视图同样可以通过 Nanite mesh pass 做裁剪和光栅，并写 VSM page。</li>
+  <li><strong>Lumen Card Capture</strong>：<code>LumenSceneCardCapture.cpp</code> 使用 <code>ENaniteMeshPass::LumenCardCapture</code>，说明 Lumen surface cache 的 card capture 可以直接走 Nanite pass，而不是只能靠传统 mesh draw。</li>
+  <li><strong>Ray tracing / fallback</strong>：硬件 RT 不能直接遍历 Nanite cluster DAG 的完整动态细节，通常依赖 Nanite fallback/coarse representation 或专门的 Nanite RT 支持路径。Builder 中单独构建 ray tracing fallback 就是为了这类消费者。</li>
+</ul>
+
+<h2 class="pagebreak">3. Lumen：动态 GI 与反射</h2>
+<h3>3.1 Lumen 的总体模型</h3>
+<p>Lumen 不是路径追踪器。它把实时 GI 拆成多个近似层次：屏幕空间信息提供近处高频细节，Lumen Scene 提供离屏几何和材质的可查询表示，Surface Cache 存储低频材质/光照，Radiance Cache 提供世界空间方向辐射度缓存，硬件 RT 或软件 SDF tracing 负责更准确的可见性。</p>
+<p>一个像素的 diffuse GI 并不是从像素发大量 path tracing rays，而是由屏幕探针采样周围半球。每个 screen probe 追踪有限数量方向，并把结果滤波、时域复用、插值到像素。反射则按 roughness 和可见性选择 screen trace、Lumen scene trace、hardware RT hit lighting 或 surface cache lighting。</p>
+
+<h3>3.2 资产准备：Mesh Cards</h3>
+<p>Mesh Card Representation 的实现位于 <code>MeshCardRepresentation.cpp</code>。简单路径 <code>SetCardsFromBounds</code> 会从 bounds 生成 6 个轴向 card；复杂路径通过 MeshUtilities 生成更贴合表面的 cards，并进入 DDC 缓存。源码中 <code>BeginCacheMeshCardRepresentationInternal</code>、<code>CreateCardRepresentationTask</code>、<code>FCardRepresentationAsyncQueue::Build</code> 说明 card 生成是可异步、可缓存的资产构建任务。</p>
+<p>一个重要细节是该文件明确处理 Nanite：Nanite 可能用 coarse representation 覆盖 source static mesh，因此构建 mesh SDF/card 时需要加载原始数据。原因很直接：Lumen 的 card 是材质/表面缓存代理，若只看过度简化的 coarse mesh，会丢掉表面方向和局部覆盖，导致 GI 漏光或过度平滑。</p>
+
+<h3>3.3 Lumen Scene 与 Surface Cache</h3>
+<p>Lumen Scene 是一个可更新的世界表示，不等同于主场景的完整 mesh。它维护 primitive group、mesh cards、card page table、物理 atlas 和反馈状态。相关源码集中在 <code>LumenScene.cpp</code> 和 <code>LumenMeshCards.cpp</code>。</p>
+<p>Surface Cache 的页表结构类似虚拟纹理：每个 card 有虚拟 mip/page；<code>FLumenSceneData::MapSurfaceCachePage</code> 从 allocator 分配物理 atlas 页，写入 page table entry，包括 physical page coord、atlas rect、sample bias、最后使用帧等；<code>UnmapSurfaceCachePage</code> 回收物理页；<code>EvictOldestAllocation</code> 根据反馈逐出旧页。</p>
+<p>Surface Cache atlas 不是单一纹理。源码释放阶段列出了一组长期资源：Albedo、Opacity、Normal、Emissive、Depth、DirectLighting、IndirectLighting、Radiosity history、FinalLighting、TileShadowDownsampleFactor 等。也就是说 Lumen Scene 不只存材质属性，也存直接光照、间接光照和历史统计。</p>
+
+<h3>3.4 Card Capture</h3>
+<p><code>LumenSceneCardCapture.cpp</code> 定义了 card capture pass。它先分配 capture atlas，包含 albedo、normal、emissive、depth/stencil 等 render targets。随后为 card 构造特殊 view：view rect 是 atlas 中对应 card 的矩形，相机按 card 的 OBB 朝向正交投影表面。普通 mesh 走 <code>EMeshPass::LumenCardCapture</code>，Nanite mesh 走 <code>ENaniteMeshPass::LumenCardCapture</code>。</p>
+<p>capture 的输出会转换/拷贝到 Surface Cache 的物理页。这样后续 GI trace 命中 Lumen card 时，可以用 card UV 查到材质和已缓存 lighting，而不需要在 ray hit 处重新完整执行材质。</p>
+
+<h3>3.5 Lumen Scene Lighting</h3>
+<p><code>FDeferredShadingSceneRenderer::RenderLumenSceneLighting</code> 负责更新 Lumen Scene 中的 lighting atlas。典型顺序是先有 card 的材质属性和深度，再把光源直接光照写入 direct lighting atlas，radiosity 或 radiance cache 再写入 indirect/final lighting。Surface Cache 最终为 screen probe、reflection ray、hardware RT surface cache hit 提供“命中点的辐射度近似”。</p>
+
+<h3>3.6 Diffuse GI：Screen Probe Gather</h3>
+<p>Diffuse GI 的主链路在 <code>LumenScreenProbeGather.cpp</code>。它可以概括为：</p>
+<div class="diagram"><pre>
+GBuffer / depth / normal
+  -> 放置 uniform screen probes
+  -> adaptive placement: 在高频/边界区域追加 probes
+  -> GenerateBRDF_PDF: 按材质 BRDF 形成方向采样 PDF
+  -> RadianceCache mark/update: 标记本帧需要的世界空间 probes
+  -> TraceScreenProbes: 对每个 probe 的 octahedral 方向追踪
+  -> FilterScreenProbes: 方向与空间滤波，降低噪声和漏光
+  -> Integrate: probe radiance 插值回像素 diffuse / rough specular
+  -> UpdateHistoryScreenProbeGather: 时域复用
+</pre></div>
+<p>源码中可以看到 screen probe 会创建 <code>TraceRadiance</code> 与 <code>TraceHit</code> 纹理，尺寸由 probe atlas 和 octahedron trace resolution 决定。也就是说每个 probe 的半球/球面方向被展开到 octahedral atlas，trace pass 写入每个方向的 radiance 和 hit 信息，filter pass 再在这个方向域上做处理。</p>
+
+<h3>3.7 Trace 层次：为什么有多条路径</h3>
+<p>Lumen 的 trace 不是单一路径，原因是不同信息源的有效范围和成本不同：</p>
+<ul>
+  <li><strong>Screen trace</strong>：最便宜，能拿到当前屏幕的真实深度和材质细节，适合补近处接触和可见表面细节；缺点是离屏、背面、遮挡后信息不可见。</li>
+  <li><strong>Mesh SDF / Global Distance Field</strong>：软件 tracing 的主要离屏几何表示。适合 diffuse GI 的低频遮挡和命中，但薄片、动态变形、复杂材质会有误差。</li>
+  <li><strong>Lumen Surface Cache</strong>：trace 命中 card 或 SDF 表面后，用 surface cache 取材质/lighting，避免完整材质求值。</li>
+  <li><strong>Hardware RT</strong>：在支持的平台上可更准确命中三角形/实例。命中后的 lighting mode 可以选择 Surface Cache 或 Hit Lighting；后者更准确但更贵。</li>
+  <li><strong>Radiance Cache</strong>：当 ray 太远、rough reflection 太粗或 diffuse 多 bounce 需要低频环境时，直接插值世界空间 probe radiance，限制追踪距离和噪声。</li>
+</ul>
+
+<h3>3.8 Radiance Cache</h3>
+<p>Radiance Cache 是世界空间 probe cache。Screen Probe Gather 会通过回调标记本帧需要的 probes，<code>LumenRadianceCache::UpdateRadianceCaches</code> 统一更新。输出包括 probe indirection texture、radiance probe atlas、sky visibility probe atlas 和 depth probe atlas 等。硬件 RT 版本在 <code>LumenRadianceCacheHardwareRayTracing.cpp</code>，会把 traced radiance composite 回 atlas。</p>
+<p>Radiance Cache 的关键作用不是替代 screen probes，而是给 screen probes 和 rough reflections 一个“远处低频辐射度”。没有它，probe ray 必须追踪得更远，代价和漏光都会上升；有了它，近处 ray 负责高频遮挡和局部 bounce，远处由 cache 插值。</p>
+
+<h3>3.9 Lumen Radiosity 与多 bounce</h3>
+<p>Lumen Scene 的 Surface Cache 也会被 radiosity 更新。核心思想是对 card 表面进行低频 probe/texel 采样，把 scene lighting 反馈进 indirect/final lighting atlas。下一帧 screen probe 或 ray 命中 card 时读到的是已经包含一定间接光的表面辐射度，从而形成多 bounce 近似。由于 Surface Cache 是低频且跨帧更新，多 bounce 不会像 path tracing 那样逐像素完全收敛，而是通过 cache、history 和分帧更新稳定下来。</p>
+
+<h3>3.10 Reflections</h3>
+<p><code>FDeferredShadingSceneRenderer::RenderLumenReflections</code> 是反射主入口。它先根据 roughness、view、history 和反射方法生成 rays；近处先 screen trace，失败或越界后走 Lumen scene / hardware RT。对于粗糙反射，源码中存在 radiance cache 分支：rough surface 的反射 ray 可以缩短，远处 lighting 来自 Radiance Cache 插值。这让粗糙反射更稳定，也避免用大量长 RT rays 追低频信息。</p>
+<p>反射 resolve 后通常经过 temporal filter 和 bilateral/spatial filter。时域滤波复用上一帧反射，空间滤波按深度/法线/roughness 控制扩散，避免把不同表面的反射混在一起。</p>
+
+<h3>3.11 Lumen 的主要误差来源</h3>
+<ul>
+  <li>Surface Cache card 表示低频，几何过细或内凹结构可能被简化，导致漏光或暗角不准。</li>
+  <li>Screen trace 依赖当前帧深度，离屏信息缺失；但如果完全不用 screen trace，接触细节会变糊。</li>
+  <li>SDF tracing 对薄物体、非封闭网格、材质 alpha 和 WPO 近似有限。</li>
+  <li>Radiance Cache 是低频 probe 插值，远处色彩稳定但高频阴影/遮挡不足。</li>
+  <li>跨帧更新和时域累积会带来 ghosting 风险，因此需要 history rejection、confidence 和 neighborhood clamp。</li>
+</ul>
+
+<h2 class="pagebreak">4. MegaLights：大量动态光源的随机直接光照</h2>
+<h3>4.1 MegaLights 的定位</h3>
+<p>MegaLights 解决的是“很多动态光源带阴影”的直接光照成本问题。传统 deferred light 对每盏灯执行屏幕/体积影响区域，带阴影时还要生成或采样 shadow map。光源数量大时成本近似随灯数增长。MegaLights 把每像素/每体素的光源评估改成固定样本预算：每个 tile/pixel 从可能可见的光源中抽样，trace 少量 shadow rays，再用时域/空域滤波重建。</p>
+<p>它不是 GI 系统。它输出直接光照的 diffuse/specular 或体积光照，可与 Lumen 的间接光照共存。它与 Lumen 的共同点是都依赖随机采样和 denoise；不同点是 MegaLights 的 sample 域是“光源”，Lumen diffuse GI 的 sample 域主要是“方向/辐射度”。</p>
+
+<h3>4.2 View Context 与历史</h3>
+<p><code>FMegaLightsViewContext</code> 在 <code>MegaLights.cpp</code> 中组织一帧内资源。<code>MegaLightsViewState.h</code> 保存跨帧 history：diffuse/specular lighting history、moments、visible light hash、visible light mask hash，以及 volume/translucency volume 的 hash history。Visible light hash 的作用是判断一个 tile 当前采样的光源集合与历史是否一致，如果光源集合变化太大，历史复用需要降低权重。</p>
+
+<h3>4.3 采样阶段</h3>
+<p><code>MegaLightsSampling.cpp</code> 定义 <code>FGenerateLightSamplesCS</code> 和 <code>FVolumeGenerateLightSamplesCS</code>。屏幕路径会根据 input type、tile type、samples per pixel、history guidance、hair/transmittance 等 permutation 生成 light samples。体积路径则为 volume grid 或 translucency lighting volume 生成每体素样本。</p>
+<p>采样阶段的核心输入包括 GBuffer/depth/normal、光源数据、light function atlas、上一帧 visible light hash、scene depth history 等。输出是待追踪的 samples、visible light hash/mask、必要的 downsampled depth/normal 以及 indirect dispatch args。采样不是简单随机选灯，而是按屏幕 tile、光源影响、历史可见集合和材质/体积上下文做重要性分配。</p>
+
+<h3>4.4 VSM page marking</h3>
+<p>MegaLights 可以使用 Virtual Shadow Maps。由于 VSM 是按 page 虚拟化的阴影图，如果 shadow ray 后续要采样某个光源某个方向的 VSM page，必须先标记需要的 pages。源码里 <code>FMegaLightsViewContext::MarkVSMPages</code> 调用 <code>MegaLights::MarkVSMPages</code>，并在渲染主流程中先执行 page marking，再进入 trace/resolve。这与传统“每盏灯先完整渲阴影图”不同：MegaLights 倾向按本帧实际 samples 标记需要的阴影页。</p>
+
+<h3>4.5 Trace 阶段</h3>
+<p><code>MegaLights::RayTraceLightSamples</code> 是可见性测试核心。源码显示它支持多条路径：</p>
+<ul>
+  <li><strong>Screen-space trace</strong>：先用屏幕深度快速验证短距离遮挡，适合已在屏幕中的 occluder。</li>
+  <li><strong>VSM trace/sample</strong>：当模式使用 VSM 时，从对应虚拟阴影页判断光源可见性。</li>
+  <li><strong>Hardware ray tracing</strong>：支持 inline 和 raygen 两种 dispatch；permutation 包含 material evaluation、continuation/retrace、lighting channels、far field、force two-sided、hair voxel traces、distant screen traces 等。</li>
+  <li><strong>Software ray tracing</strong>：在无硬件 RT 或特定路径下用软件表示测试遮挡。</li>
+  <li><strong>Volume / translucency volume trace</strong>：体积雾和半透明体积有单独 compact 和 trace dispatch。</li>
+  <li><strong>Material retrace</strong>：对于 alpha/masked 或需要材质判定的命中，先快速 trace，再把需要材质求值的样本 compact 出来走 raygen retrace。</li>
+</ul>
+<p>在 trace 前会 compact samples，形成间接 dispatch 参数。这样只有真正需要世界空间测试的样本进入 expensive path；screen trace 已解决或无效的样本不会浪费 RT 调度。</p>
+
+<h3>4.6 Resolve</h3>
+<p><code>FMegaLightsViewContext::Resolve</code> 把 traced light samples 聚合成 lighting texture。屏幕路径输出 resolved diffuse 和 resolved specular；体积路径输出 volume resolved lighting；半透明体积输出 ambient/directional 形式的体积光照。Resolve 阶段需要依据 sample PDF、BRDF、light attenuation、visibility、transmittance 和 shading model 把有限样本变成无偏或低偏估计。</p>
+
+<h3>4.7 Denoising</h3>
+<p><code>MegaLightsDenoising.cpp</code> 先做 temporal accumulation，再做 spatial filter。Temporal pass 输入当前 resolved lighting、moments、visible light hash、depth/normal/shading history，输出累积后的 lighting 和 frame count。它用 neighborhood clamp 限制历史值，防止突然出现/消失的光源或遮挡造成拖影。Spatial pass 再按 depth weight、kernel radius、sample count 和 disocclusion frames 在邻域内扩散。</p>
+<p>这个顺序很重要：先时域积累可以把随机 light sampling 的噪声降下来；再空域滤波用于补剩余噪声和 disocclusion 区域。如果反过来做，空间滤波会先把单帧噪声扩散到邻近表面，历史会更难拒绝。</p>
+
+<h3>4.8 与 Substrate、Hair、Volume、Light Function 的关系</h3>
+<p>MegaLights 的 input type 覆盖 GBuffer、HairStrands、体积和半透明体积。Hair path 有 complex transmittance 和 hair voxel trace permutation；体积 path 以 3D grid 采样，并有独立 temporal jitter；light function atlas 让大量光源的 light function 能以 atlas 方式被采样，而不是每盏灯单独绑定复杂状态。Substrate 随机光照场景下，resolve/denoise 需要处理 closure 或更复杂的材质输出。</p>
+
+<h2 class="pagebreak">5. 三者如何互相影响</h2>
+<h3>5.1 Nanite -> Lumen</h3>
+<p>Nanite 为 Lumen 提供高效 card capture path，也通过 fallback/coarse mesh 影响 RT/SDF/card 构建。Lumen 不直接把 Nanite 全分辨率 cluster DAG 当作 GI 场景，因为 GI 需要低频、可查询、可缓存的表面辐射度；直接查询 Nanite 三角会过贵且难以多 bounce 缓存。因此实际做法是：可见主画面由 Nanite 高精度渲染，GI 场景由 Mesh Cards/Surface Cache/Radiance Cache 表示，两者通过 capture 和 fallback 连接。</p>
+
+<h3>5.2 Nanite -> MegaLights</h3>
+<p>MegaLights 的可见性可以走 VSM 或 RT。Nanite 与 VSM 的集成让高密几何能按虚拟阴影页渲染 shadow depth；RT 路径则可能依赖 Nanite fallback/RT representation。屏幕 trace 中还可能读取 Nanite composite/shading mask 一类资源来处理屏幕可见的 Nanite 表面。</p>
+
+<h3>5.3 Lumen 与 MegaLights</h3>
+<p>Lumen 负责间接光和反射；MegaLights 负责直接光源采样与阴影。Lumen Scene Lighting 可包含直接光照 atlas，场景直接光如何进入 Surface Cache 会影响 GI 的下一跳；MegaLights 如果成为主要直接光照路径，其结果需要在合适阶段与 Lumen 的 diffuse indirect/reflection composite。两者都依赖时域历史，因此 camera cut、光源大幅变化、几何更新时，history invalidation 的质量非常关键。</p>
+
+<h2>6. 从头到尾的一帧执行示意</h2>
+<ol>
+  <li><strong>Scene update</strong>：主线程/渲染线程同步 primitive、light、instance、GPUScene、RayTracingScene、distance field scene、Lumen primitive group。</li>
+  <li><strong>Nanite streaming feedback 消费</strong>：上一帧 GPU feedback 触发 page 请求；已完成 IO 的 page 上传并 fixup。</li>
+  <li><strong>Depth/Nanite visibility</strong>：Nanite primitive filter、instance/cluster cull、main/post raster，写 depth 和 visibility，材质 resolve 生成 GBuffer 或相应 pass 输出。</li>
+  <li><strong>Shadow/VSM</strong>：可由传统 mesh 与 Nanite mesh pass 填充 VSM pages；MegaLights 模式下还可能先根据 samples 标记需要的 VSM pages。</li>
+  <li><strong>Lumen Scene update</strong>：处理 mesh card add/remove/update，分配 Surface Cache physical pages，capture 脏 card 的 albedo/normal/emissive/depth，更新 direct/final lighting atlas。</li>
+  <li><strong>Lumen Radiance Cache</strong>：Screen Probe Gather 和反射/半透明体积等消费者标记 probes，统一 trace/update radiance atlas。</li>
+  <li><strong>Lumen diffuse</strong>：放置 screen probes，生成 BRDF PDF，trace directions，读取 screen/Lumen scene/radiance cache，filter，integrate 到 diffuse indirect/rough specular。</li>
+  <li><strong>Lumen reflections</strong>：生成反射 rays，screen trace，Lumen/RT trace，rough surface 使用 radiance cache，temporal/spatial denoise，composite。</li>
+  <li><strong>MegaLights</strong>：为屏幕/体积/半透明体积生成 light samples，compact traces，mark VSM pages，执行 screen/VSM/RT/software visibility，resolve direct lighting，temporal+spatial denoise。</li>
+  <li><strong>Deferred composite</strong>：直接光、间接光、反射、体积、半透明与后处理汇合成最终颜色。</li>
+</ol>
+
+<h2>7. 设计取舍总结</h2>
+<table>
+  <tr><th>系统</th><th>核心取舍</th><th>为什么这样做</th></tr>
+  <tr><td>Nanite</td><td>用 GPU cluster visibility + page streaming 取代 CPU LOD/draw call 主导。</td><td>把高面数问题转成并行可见性和按需流送问题，材质只对可见像素执行。</td></tr>
+  <tr><td>Lumen</td><td>用多表示组合而非单一 path tracing。</td><td>屏幕信息高频但不完整；Surface Cache 完整但低频；Radiance Cache 稳定但模糊；RT 准确但贵。组合后能在实时预算内覆盖大部分动态 GI/反射需求。</td></tr>
+  <tr><td>MegaLights</td><td>固定样本预算 + 可见性 trace + denoise。</td><td>大量光源时不能逐灯完整 shading/shadow；随机抽样把复杂度从灯数主导变成样本预算主导。</td></tr>
+</table>
+
+<h2>8. 排查与验证思路</h2>
+<p>理解管线后，实际调试应看中间结果而不是只看最终图：</p>
+<ul>
+  <li>Nanite：检查 page residency、candidate clusters、main/post pass 数量、visibility buffer、材质 bin、fallback 是否被误用。</li>
+  <li>Lumen：检查 Mesh Cards 是否生成、Surface Cache atlas 是否有 albedo/normal/emissive、card capture 是否更新、ScreenProbe TraceRadiance 是否非黑、Radiance Cache probe atlas 是否有效、history 是否过度拒绝或过度保留。</li>
+  <li>MegaLights：检查 GenerateLightSamples 输出、visible light hash 稳定性、trace compaction 数量、VSM page 是否被标记、RT/software trace hit 结果、resolve 前后 lighting moments 和 history frame count。</li>
+</ul>
+
+<h2>9. 最小源码阅读路线</h2>
+<ol>
+  <li>Nanite：先看 <code>NaniteBuilder.cpp::FBuilderModule::Build</code>，再看 <code>NaniteEncode.cpp::Encode</code>，最后看 <code>NaniteCullRaster.cpp::FRenderer::Render</code> 附近的 pass 顺序。</li>
+  <li>Lumen：先看 <code>MeshCardRepresentation.cpp</code> 和 <code>LumenScene.cpp</code> 的 atlas/page 管理，再看 <code>LumenSceneCardCapture.cpp</code>，最后读 <code>LumenScreenProbeGather.cpp</code> 从 probe placement 到 integrate 的长函数。</li>
+  <li>MegaLights：先看 <code>MegaLights.cpp::RenderMegaLights</code> 和 <code>RenderMegaLightsViewContext</code>，再看 <code>MegaLightsSampling.cpp</code>、<code>MegaLightsRayTracing.cpp::RayTraceLightSamples</code>、<code>MegaLightsResolve.cpp::Resolve</code>、<code>MegaLightsDenoising.cpp::DenoiseLighting</code>。</li>
+</ol>
+
+<p class="small">生成时间：2026-05-22。报告依据本地 UE 5.7.4 源码路径和实现命名整理，未依赖外部网页内容。</p>
+</main>
+</body>
+</html>

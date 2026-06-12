@@ -20,13 +20,14 @@
 #include "Scene/Scene.h"
 //#include "Mesh.h"
 
-
-class GltfLoading {
+class GltfLoading
+{
 public:
-    static std::unique_ptr<Scene> LoadSceneFromGLTFFile(Device& device, const std::string& path, const SceneLoadingConfig & config = {});
+    static std::unique_ptr<Scene> LoadSceneFromGLTFFile(Device& device, const std::string& path, const SceneLoadingConfig& config = {});
     static void                   SetCamera(Camera* camera);
 
-    enum FileLoadingFlags {
+    enum FileLoadingFlags
+    {
         None                    = 0x00000000,
         PreTransformVertices    = 0x00000001,
         PreMultiplyVertexColors = 0x00000002,
@@ -34,7 +35,8 @@ public:
         DontLoadImages          = 0x00000008
     };
 
-    enum RenderFlags {
+    enum RenderFlags
+    {
         BindImages              = 0x00000001,
         RenderOpaqueNodes       = 0x00000002,
         RenderAlphaMaskedNodes  = 0x00000004,
@@ -43,4 +45,3 @@ public:
 
 protected:
 };
-

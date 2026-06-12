@@ -9,8 +9,10 @@
 #include "RenderGraph/RenderGraph.h"
 #include "RenderPasses/GBufferPass.h"
 
-void AlbedoRenderer::initialize(EditorApplication& editor) {
-    if (mInitialized) {
+void AlbedoRenderer::initialize(EditorApplication& editor)
+{
+    if (mInitialized)
+    {
         return;
     }
 
@@ -25,21 +27,30 @@ void AlbedoRenderer::initialize(EditorApplication& editor) {
     mInitialized = true;
 }
 
-void AlbedoRenderer::onActivated(EditorApplication& editor) {
-    if (editor.getScene() && editor.getScene()->getLoadCompleteInfo().GetSceneLoaded() && editor.getView()) {
+void AlbedoRenderer::onActivated(EditorApplication& editor)
+{
+    if (editor.getScene() && editor.getScene()->getLoadCompleteInfo().GetSceneLoaded() && editor.getView())
+    {
         onSceneLoaded(editor);
     }
 }
 
-void AlbedoRenderer::onSceneLoaded(EditorApplication& editor) {
-    editor.finalizeSceneLoaded();
-    if (mGBufferPass) {
+void AlbedoRenderer::onSceneLoaded(EditorApplication& editor)
+{
+    if (!editor.isSceneFinalized())
+    {
+        editor.finalizeSceneLoaded();
+    }
+    if (mGBufferPass)
+    {
         mGBufferPass->setView(editor.getView());
     }
 }
 
-void AlbedoRenderer::render(EditorApplication& editor, RenderGraph& rg) {
-    if (!mGBufferPass || !editor.getScene() || !editor.getScene()->getLoadCompleteInfo().GetSceneLoaded() || !editor.getView()) {
+void AlbedoRenderer::render(EditorApplication& editor, RenderGraph& rg)
+{
+    if (!mGBufferPass || !editor.getScene() || !editor.getScene()->getLoadCompleteInfo().GetSceneLoaded() || !editor.getView())
+    {
         return;
     }
 
@@ -49,10 +60,11 @@ void AlbedoRenderer::render(EditorApplication& editor, RenderGraph& rg) {
 
     rg.addGraphicPass(
         "DebugAlbedoPass",
-        [&](RenderGraph::Builder& builder, GraphicPassSettings&) {
+        [&](RenderGraph::Builder& builder, GraphicPassSettings&)
+        {
             auto& blackBoard = rg.getBlackBoard();
-            auto diffuse = blackBoard.getHandle("diffuse");
-            auto output = blackBoard.getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
+            auto  diffuse    = blackBoard.getHandle("diffuse");
+            auto  output     = blackBoard.getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
 
             builder.readTexture(diffuse);
             builder.writeTexture(output);
@@ -62,8 +74,9 @@ void AlbedoRenderer::render(EditorApplication& editor, RenderGraph& rg) {
                 .addSubpass({.inputAttachments = {diffuse}, .outputAttachments = {output}, .disableDepthTest = true});
             builder.declare(desc);
         },
-        [&](RenderPassContext& context) {
-            auto& recorder = context.recorder;
+        [&](RenderPassContext& context)
+        {
+            auto& recorder   = context.recorder;
             auto& blackBoard = rg.getBlackBoard();
             recorder.getPipelineState()
                 .setPipelineLayout(*mFullscreenPipelineLayout)
@@ -75,6 +88,7 @@ void AlbedoRenderer::render(EditorApplication& editor, RenderGraph& rg) {
         });
 }
 
-void AlbedoRenderer::updateGui(EditorApplication& editor) {
+void AlbedoRenderer::updateGui(EditorApplication& editor)
+{
     (void)editor;
 }

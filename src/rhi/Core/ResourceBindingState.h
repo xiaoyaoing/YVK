@@ -17,7 +17,8 @@ class Sampler;
 
 struct Accel;
 
-struct ResourceInfo {
+struct ResourceInfo
+{
     bool dirty{false};
 
     const Buffer* buffer{nullptr};
@@ -35,23 +36,38 @@ struct ResourceInfo {
     VkImageLayout layout{VK_IMAGE_LAYOUT_UNDEFINED};
 };
 
-struct ResourceSet {
+struct ResourceSet
+{
 public:
-    void
+    bool
     bindBuffer(const Buffer& buffer, VkDeviceSize offset, VkDeviceSize range, uint32_t binding, uint32_t array_element);
 
-    void bindImage(const ImageView& view, const Sampler& sampler, uint32_t binding, uint32_t array_element);
-    void bindSampler(const Sampler& sampler, uint32_t binding, uint32_t array_element);
-    void bindInput(const ImageView& view, uint32_t binding, uint32_t array_element);
+    bool bindImage(const ImageView& view, const Sampler& sampler, uint32_t binding, uint32_t array_element);
+    bool bindSampler(const Sampler& sampler, uint32_t binding, uint32_t array_element);
+    bool bindInput(const ImageView& view, uint32_t binding, uint32_t array_element);
 
     void clearDirty();
 
     // void bindAccel(const Accel &accel, uint32_t binding, uint32_t array_element);
     //   void bindAccel(const Accel &accel, uint32_t binding, uint32_t array_element);
-    void bindAccel(const Accel& accel, uint32_t binding, uint32_t array_element) {
-        resourceBindings[binding][array_element].dirty = true;
-        resourceBindings[binding][array_element].accel = &accel;
-        dirty                                          = true;
+    bool bindAccel(const Accel& accel, uint32_t binding, uint32_t array_element)
+    {
+        auto& resourceInfo = resourceBindings[binding][array_element];
+        if (resourceInfo.accel == &accel)
+        {
+            return false;
+        }
+
+        resourceInfo.dirty      = true;
+        resourceInfo.buffer     = nullptr;
+        resourceInfo.offset     = 0;
+        resourceInfo.range      = 0;
+        resourceInfo.image_view = nullptr;
+        resourceInfo.sampler    = nullptr;
+        resourceInfo.accel      = &accel;
+        resourceInfo.layout     = VK_IMAGE_LAYOUT_UNDEFINED;
+        dirty                   = true;
+        return true;
     }
 
     const BindingMap<ResourceInfo>& getResourceBindings() const;
@@ -64,7 +80,8 @@ private:
     bool dirty{false};
 };
 
-class ResourceBindingState {
+class ResourceBindingState
+{
 public:
     // void bindBuffer(uint32_t setId, const Buffer& buffer, VkDeviceSize offset, VkDeviceSize range, uint32_t binding, uint32_t array_element);
     //

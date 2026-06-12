@@ -11,7 +11,8 @@
 #include "Core/View.h"
 #include "imgui.h"
 
-void VxgiFeatureSet::initialize() {
+void VxgiFeatureSet::initialize()
+{
     passes.emplace_back(std::make_unique<GBufferPass>());
     passes.emplace_back(std::make_unique<ShadowMapPass>());
     passes.emplace_back(std::make_unique<VoxelizationPass>());
@@ -21,24 +22,30 @@ void VxgiFeatureSet::initialize() {
 
     ClipMapCleaner::init();
 
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->init();
     }
 
     mVisualizeVoxelPass.init();
 }
 
-void VxgiFeatureSet::setView(View* view) {
+void VxgiFeatureSet::setView(View* view)
+{
     mView = view;
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->setView(view);
     }
     mVisualizeVoxelPass.setView(view);
 }
 
-void VxgiFeatureSet::render(RenderGraph& rg, Camera& camera) {
-    if (mView) {
-        for (auto& pass : passes) {
+void VxgiFeatureSet::render(RenderGraph& rg, Camera& camera)
+{
+    if (mView)
+    {
+        for (auto& pass : passes)
+        {
             pass->setView(mView);
         }
         mVisualizeVoxelPass.setView(mView);
@@ -46,7 +53,8 @@ void VxgiFeatureSet::render(RenderGraph& rg, Camera& camera) {
     VxgiContext::OnFrameBegin();
     updateClipRegions(camera);
 
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->render(rg);
     }
 
@@ -54,8 +62,10 @@ void VxgiFeatureSet::render(RenderGraph& rg, Camera& camera) {
     rg.setCutUnUsedResources(false);
 }
 
-void VxgiFeatureSet::updateGui() {
-    for (auto& pass : passes) {
+void VxgiFeatureSet::updateGui()
+{
+    for (auto& pass : passes)
+    {
         pass->updateGui();
     }
 
@@ -76,11 +86,14 @@ void VxgiFeatureSet::updateGui() {
     VxgiContext::Gui();
 }
 
-void VxgiFeatureSet::drawVoxelVisualization(RenderGraph& renderGraph) {
+void VxgiFeatureSet::drawVoxelVisualization(RenderGraph& renderGraph)
+{
     auto& regions = VxgiContext::getClipmapRegions();
     bool  clear   = true;
-    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
-        if (mVisualizeClipRegion[i]) {
+    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+    {
+        if (mVisualizeClipRegion[i])
+        {
             const std::string name = mVisualizeRadiance ? "radiance" : "opacity";
             mVisualizeVoxelPass.visualize3DClipmapGS(renderGraph, renderGraph.getBlackBoard().getHandle(name), regions[i], i, i > 0 ? &regions[i - 1] : nullptr, true, 3, clear);
             clear = false;
@@ -88,19 +101,24 @@ void VxgiFeatureSet::drawVoxelVisualization(RenderGraph& renderGraph) {
     }
 }
 
-BBox VxgiFeatureSet::getBBox(const Camera& camera, uint32_t clipmapLevel) const {
+BBox VxgiFeatureSet::getBBox(const Camera& camera, uint32_t clipmapLevel) const
+{
     const float halfSize = 0.5f * mClipRegionBBoxExtentL0 * std::exp2f(float(clipmapLevel));
     return {camera.getPosition() - halfSize, camera.getPosition() + halfSize};
 }
 
-void VxgiFeatureSet::updateClipRegions(Camera& camera) {
-    if (VxgiContext::getBBoxes().empty()) {
-        for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
+void VxgiFeatureSet::updateClipRegions(Camera& camera)
+{
+    if (VxgiContext::getBBoxes().empty())
+    {
+        for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+        {
             VxgiContext::getBBoxes().push_back(getBBox(camera, i));
         }
     }
 
-    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
+    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+    {
         VxgiContext::getBBoxes()[i] = getBBox(camera, i);
     }
 }

@@ -5,11 +5,13 @@
 #include "Common/VkCommon.h"
 #define PARTICLES_PER_ATTRACTOR 4 * 1024
 
-ComputePipelineTest::ComputePipelineTest() {
+ComputePipelineTest::ComputePipelineTest()
+{
     // addDeviceExtension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
 }
 
-void ComputePipelineTest::prepare() {
+void ComputePipelineTest::prepare()
+{
 
     Application::prepare();
     camera = std::make_shared<Camera>();
@@ -36,15 +38,20 @@ void ComputePipelineTest::prepare() {
     std::default_random_engine      rnd_engine(lock_simulation_speed ? 0 : static_cast<unsigned>(time(nullptr)));
     std::normal_distribution<float> rnd_distribution(0.0f, 1.0f);
 
-    for (uint32_t i = 0; i < static_cast<uint32_t>(attractors.size()); i++) {
-        for (uint32_t j = 0; j < PARTICLES_PER_ATTRACTOR; j++) {
+    for (uint32_t i = 0; i < static_cast<uint32_t>(attractors.size()); i++)
+    {
+        for (uint32_t j = 0; j < PARTICLES_PER_ATTRACTOR; j++)
+        {
             Particle& particle = particle_buffer[i * PARTICLES_PER_ATTRACTOR + j];
 
             // First particle in group as heavy center of gravity
-            if (j == 0) {
+            if (j == 0)
+            {
                 particle.pos = glm::vec4(attractors[i] * 1.5f, 90000.0f);
                 particle.vel = glm::vec4(glm::vec4(0.0f));
-            } else {
+            }
+            else
+            {
                 // Position
                 glm::vec3 position(attractors[i] + glm::vec3(rnd_distribution(rnd_engine), rnd_distribution(rnd_engine), rnd_distribution(rnd_engine)) * 0.75f);
                 float     len = glm::length(glm::normalize(position - attractors[i]));
@@ -78,7 +85,8 @@ void ComputePipelineTest::prepare() {
     uniformBuffer          = std::make_unique<Buffer>(*device, sizeof(ubo), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU);
 }
 
-void ComputePipelineTest::drawFrame(RenderGraph& rg) {
+void ComputePipelineTest::drawFrame(RenderGraph& rg)
+{
     graphics.ubo.projection = camera->proj();
     graphics.ubo.view       = camera->view();
     graphics.ubo.screenDim  = glm::vec2(static_cast<float>(mWidth), static_cast<float>(mHeight));
@@ -100,11 +108,14 @@ void ComputePipelineTest::drawFrame(RenderGraph& rg) {
     };
 
     rg.addComputePass(
-        "Compute Pass", [&](auto& builder, auto& settings) {
-        
+        "Compute Pass", [&](auto& builder, auto& settings)
+        {
+
         auto bufferHandle = rg.importBuffer("storageBuffer",storageBuffer.get());
         builder.writeBuffer(bufferHandle);
-        rg.getBlackBoard().put("storageBuffer",bufferHandle); }, [&](auto& context) {
+        rg.getBlackBoard().put("storageBuffer",bufferHandle); },
+        [&](auto& context)
+        {
         auto &  commandBuffer = context.commandBuffer;
         renderContext->getPipelineState().setPipelineLayout(*computeCalculateLayout);
         renderContext->bindBuffer(0,rg.getBlackBoard().getBuffer("storageBuffer")).bindBuffer(1,*uniformBuffer);
@@ -115,11 +126,12 @@ void ComputePipelineTest::drawFrame(RenderGraph& rg) {
 
     rg.addGraphicPass(
         "Graphics Pass",
-        [&](auto& builder, auto& settings) {
+        [&](auto& builder, auto& settings)
+        {
             auto handle = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
             auto depth  = rg.createTexture(DEPTH_IMAGE_NAME, {.extent = renderContext->getViewPortExtent(), .useage = TextureUsage::SUBPASS_INPUT | TextureUsage::DEPTH_ATTACHMENT
 
-                                                   });
+                                                            });
             builder.writeTexture(handle);
             builder.readBuffer(rg.getBlackBoard().getHandle("storageBuffer"));
             RenderGraphPassDescriptor desc{};
@@ -127,7 +139,8 @@ void ComputePipelineTest::drawFrame(RenderGraph& rg) {
             desc.subpasses = {{.outputAttachments = {handle, depth}}};
             builder.declare(desc);
         },
-        [&](auto& context) {
+        [&](auto& context)
+        {
             auto& commandBuffer = context.commandBuffer;
             renderContext->getPipelineState().setPipelineLayout(*graphics.pipelineLayout).setInputAssemblyState({.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST}).setVertexInputState({.bindings = {vkCommon::initializers::vertexInputBindingDescription(0, sizeof(Particle), VK_VERTEX_INPUT_RATE_VERTEX)}, .attributes = {vkCommon::initializers::vertexInputAttributeDescription(0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Particle, pos)), vkCommon::initializers::vertexInputAttributeDescription(0, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Particle, vel))}}).setDepthStencilState({.depthTestEnable = false}).setRasterizationState({.cullMode = VK_CULL_MODE_NONE}).setColorBlendState({.attachments = {state}});
             renderContext->bindImageSampler(0, graphics.particle->getImage().getVkImageView(), graphics.particle->getSampler())
@@ -142,7 +155,8 @@ void ComputePipelineTest::drawFrame(RenderGraph& rg) {
 }
 
 #ifdef YVK_STANDALONE_APP
-int main(int argc, char* argv[]) {
+int main(int argc, char* argv[])
+{
     ComputePipelineTest example;
     example.prepare();
     example.mainloop();

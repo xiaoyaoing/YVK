@@ -15,7 +15,7 @@ public:
     bool overlaps(const Rect& b) const noexcept;
     bool inside(const glm::vec2& p) const noexcept;
 
-    void expand(float delta) noexcept;
+    void  expand(float delta) noexcept;
     float area() const noexcept;
 
     glm::vec2 center() const noexcept { return m_min * 0.5f + m_max * 0.5f; }

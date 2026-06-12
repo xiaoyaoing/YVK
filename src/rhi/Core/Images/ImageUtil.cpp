@@ -1,8 +1,10 @@
 #include "ImageUtil.h"
 
-VkImageLayout ImageUtil::getVkImageLayout(VulkanLayout layout) {
+VkImageLayout ImageUtil::getVkImageLayout(VulkanLayout layout)
+{
     {
-        switch (layout) {
+        switch (layout)
+        {
             case VulkanLayout::UNDEFINED:
                 return VK_IMAGE_LAYOUT_UNDEFINED;
             case VulkanLayout::READ_WRITE:
@@ -19,7 +21,7 @@ VkImageLayout ImageUtil::getVkImageLayout(VulkanLayout layout) {
                 return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
                 //  return VK_IMAGE_LAYOUT_GENERAL;
             case VulkanLayout::DEPTH_SAMPLER:
-                return VK_IMAGE_LAYOUT_GENERAL;
+                return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
             case VulkanLayout::DEPTH_READ_ONLY:
                 return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
             case VulkanLayout::PRESENT:
@@ -33,16 +35,19 @@ VkImageLayout ImageUtil::getVkImageLayout(VulkanLayout layout) {
     return VK_IMAGE_LAYOUT_UNDEFINED;
 }
 
-VulkanLayout ImageUtil::chooseVulkanLayout(VulkanLayout layout, VulkanLayout defaultLayout) {
+VulkanLayout ImageUtil::chooseVulkanLayout(VulkanLayout layout, VulkanLayout defaultLayout)
+{
     return layout == VulkanLayout::UNDEFINED ? defaultLayout : layout;
 }
 
 std::tuple<VkAccessFlags2, VkAccessFlags2, VkPipelineStageFlags2, VkPipelineStageFlags2, VkImageLayout, VkImageLayout>
-ImageUtil::getVkTransition(VulkanLayout oldLayout, VulkanLayout newLayout) {
+ImageUtil::getVkTransition(VulkanLayout oldLayout, VulkanLayout newLayout)
+{
     VkAccessFlags2        srcAccessMask, dstAccessMask;
     VkPipelineStageFlags2 srcStage, dstStage;
 
-    switch (oldLayout) {
+    switch (oldLayout)
+    {
         case VulkanLayout::UNDEFINED:
             srcAccessMask = 0;
             srcStage      = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
@@ -90,7 +95,8 @@ ImageUtil::getVkTransition(VulkanLayout oldLayout, VulkanLayout newLayout) {
             break;
     }
 
-    switch (newLayout) {
+    switch (newLayout)
+    {
         case VulkanLayout::COLOR_ATTACHMENT:
             dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
             dstStage      = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -121,8 +127,8 @@ ImageUtil::getVkTransition(VulkanLayout oldLayout, VulkanLayout newLayout) {
             dstStage      = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT;
             break;
         case VulkanLayout::DEPTH_SAMPLER:
-            dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-            dstStage      = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT;
+            dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT;
+            dstStage      = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
             break;
         case VulkanLayout::PRESENT:
         case VulkanLayout::COLOR_ATTACHMENT_RESOLVE:
@@ -131,8 +137,6 @@ ImageUtil::getVkTransition(VulkanLayout oldLayout, VulkanLayout newLayout) {
             dstStage      = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT;
             break;
     }
-
-
 
     return std::make_tuple(srcAccessMask, dstAccessMask, srcStage, dstStage, getVkImageLayout(oldLayout), getVkImageLayout(newLayout));
 }

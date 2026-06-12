@@ -4,7 +4,8 @@
 #include <vec3.hpp>
 #include <gtc/quaternion.hpp>
 
-struct DDGIConfig {
+struct DDGIConfig
+{
     float      hysteresis         = 0.98f;
     int        rays_per_probe     = 256;
     float      depth_sharpness    = 50.0f;
@@ -23,14 +24,16 @@ struct DDGIConfig {
     bool       use_rt_gbuffer;
 };
 
-struct PathTracingConfig {
+struct PathTracingConfig
+{
     int  min_depth    = 0;
     int  max_depth    = 2;
     bool sample_bsdf  = true;
     bool sample_light = true;
 };
 
-enum EIntegraotrType {
+enum EIntegraotrType
+{
     ePathTracing,
     eDDGI,
     eRestirDI,
@@ -38,7 +41,8 @@ enum EIntegraotrType {
 
 std::string to_string(EIntegraotrType type);
 
-class RTConfing {
+class RTConfing
+{
 public:
     RTConfing() = default;
     DDGIConfig        getDDGIConfig() const;

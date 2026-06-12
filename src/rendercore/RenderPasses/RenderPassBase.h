@@ -5,7 +5,8 @@
 
 class View;
 class RenderGraph;
-class PassBase {
+class PassBase
+{
 public:
     virtual void render(RenderGraph& rg) = 0;
     virtual void init() {}
@@ -16,8 +17,10 @@ public:
     void setView(View* ptr) { mView = ptr; }
 
 protected:
-    View& requireView() const {
-        if (!mView) {
+    View& requireView() const
+    {
+        if (!mView)
+        {
             LOGE("Pass requires View but none was set");
         }
         return *mView;

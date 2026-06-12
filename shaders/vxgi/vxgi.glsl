@@ -7,7 +7,7 @@ layout(std140, set = 3, binding = 5) uniform VoxelizationDesc {
 
     vec3 clipmap_min_world_pos;
     int clip_map_resoultion;
-    vec3 clipmap_max_world_pos;                     
+    vec3 clipmap_max_world_pos;
     float max_extent_world;
 
     vec3 regionMin;

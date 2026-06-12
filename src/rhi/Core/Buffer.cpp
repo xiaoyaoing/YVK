@@ -1,23 +1,36 @@
 #include "Buffer.h"
+#include "Common/DebugUtils.h"
 #include "Core/Device/Device.h"
 
-void Buffer::unmap() {
+#include <atomic>
+#include <format>
+
+namespace
+{
+    std::atomic<uint64_t> gBufferDebugId{0};
+}
+
+void Buffer::unmap()
+{
     vmaUnmapMemory(_allocator, _bufferAllocation);
 }
 
-void* Buffer::map() {
+void* Buffer::map()
+{
     void* dstData{nullptr};
     vmaMapMemory(_allocator, _bufferAllocation, &dstData);
     return dstData;
 }
 
-VkDeviceSize Buffer::getDeviceAddress() const {
+VkDeviceSize Buffer::getDeviceAddress() const
+{
     VkBufferDeviceAddressInfo info = {VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
     info.buffer                    = _buffer;
     return vkGetBufferDeviceAddress(device.getHandle(), &info);
 }
 
-void Buffer::uploadData(const void* srcData, uint64_t size, uint64_t offset) {
+void Buffer::uploadData(const void* srcData, uint64_t size, uint64_t offset)
+{
     if (size == -1)
         size = _allocatedSize;
     assert(srcData != nullptr);// snowapril : source data must not be invalid
@@ -27,7 +40,8 @@ void Buffer::uploadData(const void* srcData, uint64_t size, uint64_t offset) {
 }
 
 Buffer::Buffer(Device& device, uint64_t bufferSize, VkBufferUsageFlags bufferUsage, VmaMemoryUsage memoryUsage, const void* data)
-    : device(device) {
+    : device(device)
+{
 
     if (bufferSize == 0)
         LOGE("Trying to create a buffer with size 0")
@@ -45,8 +59,14 @@ Buffer::Buffer(Device& device, uint64_t bufferSize, VkBufferUsageFlags bufferUsa
     bufferAllocInfo.usage                   = memoryUsage;
 
     VK_CHECK_RESULT(vmaCreateBuffer(_allocator, &bufferInfo, &bufferAllocInfo, &_buffer, &_bufferAllocation, nullptr))
+    const auto debugId = gBufferDebugId.fetch_add(1, std::memory_order_relaxed);
+    DebugUtils::SetObjectName(device.getHandle(),
+                              reinterpret_cast<uint64_t>(_buffer),
+                              VK_OBJECT_TYPE_BUFFER,
+                              std::format("Buffer{}_Usage{}_Size{}", debugId, bufferUsage, bufferSize));
 
-    if (data) {
+    if (data)
+    {
         uploadData(data, bufferSize);
     }
     _usageFlags  = bufferUsage;
@@ -56,18 +76,23 @@ Buffer::Buffer(Device& device, uint64_t bufferSize, VkBufferUsageFlags bufferUsa
 
 Buffer::Buffer(Buffer&& buffer) : _buffer(buffer._buffer), _allocatedSize(buffer._allocatedSize),
                                   _allocator(buffer._allocator), _bufferAllocation(buffer._bufferAllocation),
-                                  device(buffer.device) {
+                                  device(buffer.device)
+{
     buffer._buffer = VK_NULL_HANDLE;
 }
 
-Buffer::~Buffer() {
-    if (_buffer != VK_NULL_HANDLE) {
+Buffer::~Buffer()
+{
+    if (_buffer != VK_NULL_HANDLE)
+    {
         vmaDestroyBuffer(_allocator, _buffer, _bufferAllocation);
     }
 }
-std::unique_ptr<Buffer> Buffer::FromBuffer(Device& device, CommandBuffer& commandBuffer, const Buffer& srcBuffer, VkBufferUsageFlags usageFlags, VkDeviceSize offset,VkDeviceSize size) {
-    std::unique_ptr<Buffer> dstBuffer = std::make_unique<Buffer>(device,  size == -1?srcBuffer.getSize():size, usageFlags | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VMA_MEMORY_USAGE_GPU_ONLY);
-    VkBufferCopy            copy{.srcOffset = offset, .size = srcBuffer.getSize()};
+std::unique_ptr<Buffer> Buffer::FromBuffer(Device& device, CommandBuffer& commandBuffer, const Buffer& srcBuffer, VkBufferUsageFlags usageFlags, VkDeviceSize offset, VkDeviceSize size)
+{
+    const VkDeviceSize      copySize  = size == VK_WHOLE_SIZE || size == static_cast<VkDeviceSize>(-1) ? srcBuffer.getSize() - offset : size;
+    std::unique_ptr<Buffer> dstBuffer = std::make_unique<Buffer>(device, copySize, usageFlags | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VMA_MEMORY_USAGE_GPU_ONLY);
+    VkBufferCopy            copy{.srcOffset = offset, .dstOffset = 0, .size = copySize};
     vkCmdCopyBuffer(commandBuffer.getHandle(), srcBuffer.getHandle(), dstBuffer->getHandle(), 1, &copy);
     return dstBuffer;
 }

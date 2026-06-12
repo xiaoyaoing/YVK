@@ -19,43 +19,52 @@ class GltfLoading;
 class Jsonloader;
 class RuntimeSceneManager;
 
-enum class BufferRate {
+enum class BufferRate
+{
     PER_PRIMITIVE,
     PER_SCENE
 };
 
 using LoadCallback = std::function<void()>;
 
-
-class SceneLoadCompleteInfo {
+class SceneLoadCompleteInfo
+{
 protected:
-    bool sceneGeometryLoaded{false};
-    bool sceneTexturesLoaded{false};
-    LoadCallback * callback{nullptr};
+    bool          sceneGeometryLoaded{false};
+    bool          sceneTexturesLoaded{false};
+    LoadCallback* callback{nullptr};
+
 public:
-    bool GetSceneLoaded() const {
+    bool GetSceneLoaded() const
+    {
         return sceneGeometryLoaded && sceneTexturesLoaded;
     }
-    void SetTextureLoaded() {
+    void SetTextureLoaded()
+    {
         sceneTexturesLoaded = true;
-        if (GetSceneLoaded() && callback) {
+        if (GetSceneLoaded() && callback)
+        {
             callback->operator()();
             callback = nullptr;
         }
     }
-    void SetGeometryLoaded() {
+    void SetGeometryLoaded()
+    {
         sceneGeometryLoaded = true;
-        if (GetSceneLoaded() && callback) {
+        if (GetSceneLoaded() && callback)
+        {
             callback->operator()();
             callback = nullptr;
         }
     }
-    void SetCallback(LoadCallback * callback) {
+    void SetCallback(LoadCallback* callback)
+    {
         this->callback = callback;
     }
 };
 
-class Scene {
+class Scene
+{
 public:
     Scene();
     using PrimitiveCallBack = std::function<void(const Primitive& primitive)>;
@@ -65,18 +74,18 @@ public:
     // Scene(std::vector<std::unique_ptr<Primitive>>&& primitives, std::vector<std::unique_ptr<Texture>>&& textures, std::vector<Material>&& materials, std::vector<SgLight>&& lights, std::vector<std::shared_ptr<Camera>>&& cameras);
     // Scene(std::vector<std::unique_ptr<Primitive>>&& primitives, std::vector<std::unique_ptr<Texture>>&& textures, std::vector<GltfMaterial>&& materials, std::vector<SgLight>&& lights, std::vector<std::shared_ptr<Camera>>&& cameras);
 
-    void addLight(const SgLight& light);
-    void addTexture(std::unique_ptr<Texture> texture);
-    void addDirectionalLight(vec3 direction, vec3 color, float intensity);
-    void addDirectionalLight(vec3 direction, vec3 color, float intensity, vec3 position);
-    SgLight* getFirstLightByType(LIGHT_TYPE type);
+    void           addLight(const SgLight& light);
+    void           addTexture(std::unique_ptr<Texture> texture);
+    void           addDirectionalLight(vec3 direction, vec3 color, float intensity);
+    void           addDirectionalLight(vec3 direction, vec3 color, float intensity, vec3 position);
+    SgLight*       getFirstLightByType(LIGHT_TYPE type);
     const SgLight* getFirstLightByType(LIGHT_TYPE type) const;
 
     const std::vector<SgLight>& getLights() const;
-    std::vector<SgLight>& getLights();
+    std::vector<SgLight>&       getLights();
 
-    BBox getSceneBBox() const;
-    void setSceneBBox(const BBox& bbox);
+    BBox                                           getSceneBBox() const;
+    void                                           setSceneBBox(const BBox& bbox);
     const std::vector<std::unique_ptr<Primitive>>& getPrimitives() const;
     const std::vector<std::unique_ptr<Texture>>&   getTextures() const;
     const std::vector<GltfMaterial>&               getGltfMaterials() const;
@@ -94,15 +103,15 @@ public:
     void                                           updateScenePrimitiveIdBuffer();
     void                                           setBufferRate(BufferRate rate);
     BufferRate                                     getBufferRate() const;
-    void setTextures(std::vector<std::unique_ptr<Texture>>&& textures);
-    bool getMergeDrawCall() const;
-    void setMergeDrawCall(bool mergeDrawCall);
+    void                                           setTextures(std::vector<std::unique_ptr<Texture>>&& textures);
+    bool                                           getMergeDrawCall() const;
+    void                                           setMergeDrawCall(bool mergeDrawCall);
 
-    void addPrimitive(std::unique_ptr<Primitive> primitive);
-    void addPrimitives(std::vector<std::unique_ptr<Primitive>>&& primitives);
-    void setName(const std::string& name);
-    const std::string& getName() const;
-    void setPath(const std::filesystem::path& path);
+    void                         addPrimitive(std::unique_ptr<Primitive> primitive);
+    void                         addPrimitives(std::vector<std::unique_ptr<Primitive>>&& primitives);
+    void                         setName(const std::string& name);
+    const std::string&           getName() const;
+    void                         setPath(const std::filesystem::path& path);
     const std::filesystem::path& getPath() const;
 
     SceneLoadCompleteInfo& getLoadCompleteInfo() const;
@@ -111,12 +120,12 @@ protected:
     friend GltfLoading;
     friend Jsonloader;
     friend RuntimeSceneManager;
-    bool mergeDrawCall = false;
-    std::string mName;
-    std::filesystem::path mPath;
+    bool                      mergeDrawCall = false;
+    std::string               mName;
+    std::filesystem::path     mPath;
     std::vector<GltfMaterial> materials;
     std::vector<RTMaterial>   rtMaterials;
-    BBox sceneBBox;
+    BBox                      sceneBBox;
 
     std::vector<SgLight> lights;
 
@@ -127,9 +136,9 @@ protected:
     std::unordered_map<std::string, VertexAttribute>         vertexAttributes;
     std::unordered_map<std::string, std::unique_ptr<Buffer>> sceneVertexBuffer;
     std::unique_ptr<Buffer>                                  sceneIndexBuffer{nullptr};
-   std::unique_ptr<Buffer>                                  sceneUniformBuffer{nullptr};
+    std::unique_ptr<Buffer>                                  sceneUniformBuffer{nullptr};
     // std::vector<std::unique_ptr<Buffer>>                                  sceneUniformBuffer{};
-    VkIndexType                                              indexType{VK_INDEX_TYPE_UINT16};
+    VkIndexType indexType{VK_INDEX_TYPE_UINT16};
 
     std::unique_ptr<Buffer> primitiveIdBuffer{};
     bool                    usePrimitiveId{true};

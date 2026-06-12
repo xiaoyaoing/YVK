@@ -13,18 +13,23 @@
 #define TINYDDSLOADER_IMPLEMENTATION
 #include "tinyddsloader.h"
 
-#define TINYEXR_USE_MINIZ 0
+#define TINYEXR_USE_MINIZ    0
 #define TINYEXR_USE_NANOZLIB 1
 #define TINYEXR_IMPLEMENTATION
 #include <ext/tinyexr/tinyexr.h>
 
-namespace tinyddsloader {
-    VkFormat ConvertFormatFromDxgiFormat(DDSFile::DXGIFormat format) {
-        switch (format) {
-            case DDSFile::DXGIFormat::BC1_UNorm: {
+namespace tinyddsloader
+{
+    VkFormat ConvertFormatFromDxgiFormat(DDSFile::DXGIFormat format)
+    {
+        switch (format)
+        {
+            case DDSFile::DXGIFormat::BC1_UNorm:
+            {
                 return VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
             }
-            case DDSFile::DXGIFormat::BC1_UNorm_SRGB: {
+            case DDSFile::DXGIFormat::BC1_UNorm_SRGB:
+            {
                 return VK_FORMAT_BC1_RGB_SRGB_BLOCK;
             }
 
@@ -174,22 +179,27 @@ namespace tinyddsloader {
     }
 }// namespace tinyddsloader
 
-ImageIO::ImageDesc ImageIO::loadImage(const std::string& path) {
+ImageIO::ImageDesc ImageIO::loadImage(const std::string& path)
+{
     auto ext = FileUtils::getFileExt(path);
-    if (ext == "dds") {
+    if (ext == "dds")
+    {
         // LOGI("Loading DDS image from {}", path.c_str());
         ImageDesc desc;
 
         tinyddsloader::DDSFile dds;
         auto                   ret = dds.Load(path.c_str());
-        if (tinyddsloader::Result::Success != ret) {
+        if (tinyddsloader::Result::Success != ret)
+        {
             LOGE("Failed to load dds file: {}", path.c_str());
         }
 
         int datasize = 0;
         desc.mipmaps.resize(dds.GetMipCount() * dds.GetArraySize());
-        for (uint32_t arrayIdx = 0; arrayIdx < dds.GetArraySize(); arrayIdx++) {
-            for (uint32_t mipIdx = 0; mipIdx < dds.GetMipCount(); mipIdx++) {
+        for (uint32_t arrayIdx = 0; arrayIdx < dds.GetArraySize(); arrayIdx++)
+        {
+            for (uint32_t mipIdx = 0; mipIdx < dds.GetMipCount(); mipIdx++)
+            {
                 const auto* imageData                                             = dds.GetImageData(mipIdx, arrayIdx);
                 desc.mipmaps[arrayIdx * dds.GetMipCount() + mipIdx].level         = mipIdx;
                 desc.mipmaps[arrayIdx * dds.GetMipCount() + mipIdx].extent.width  = imageData->m_width;
@@ -199,8 +209,10 @@ ImageIO::ImageDesc ImageIO::loadImage(const std::string& path) {
             }
         }
         desc.data.resize(datasize);
-        for (uint32_t arrayIdx = 0; arrayIdx < dds.GetArraySize(); arrayIdx++) {
-            for (uint32_t mipIdx = 0; mipIdx < dds.GetMipCount(); mipIdx++) {
+        for (uint32_t arrayIdx = 0; arrayIdx < dds.GetArraySize(); arrayIdx++)
+        {
+            for (uint32_t mipIdx = 0; mipIdx < dds.GetMipCount(); mipIdx++)
+            {
                 const auto* imageData = dds.GetImageData(mipIdx, arrayIdx);
                 memcpy(desc.data.data() + desc.mipmaps[arrayIdx * dds.GetMipCount() + mipIdx].offset, imageData->m_mem, imageData->m_memSlicePitch);
             }
@@ -211,42 +223,47 @@ ImageIO::ImageDesc ImageIO::loadImage(const std::string& path) {
         return desc;
     }
 }
-void ImageIO::saveImage(const std::string& path, std::shared_ptr<std::vector<uint8_t>> data, int width, int height, int channels, bool ldr, bool hdr) {
+void ImageIO::saveImage(const std::string& path, std::shared_ptr<std::vector<uint8_t>> data, int width, int height, int channels, bool ldr, bool hdr)
+{
 
     ctpl::thread_pool pool(1);
 
-    std::future<void> future = pool.push([path, ldr, hdr, width, height, channels, data](int id) {
+    std::future<void> future = pool.push([path, ldr, hdr, width, height, channels, data](int id)
+                                         {
         if (ldr)
             ImageIO::saveLdr(path, data->data(), width, height, channels);
         if (hdr)
-            ImageIO::saveHdr(path, data->data(), width, height, channels);
-    });
+            ImageIO::saveHdr(path, data->data(), width, height, channels); });
 }
-void ImageIO::saveLdr(const std::string& path, void* data, int width, int height, int channels) {
+void ImageIO::saveLdr(const std::string& path, void* data, int width, int height, int channels)
+{
     auto                 path_not_overwrite = FileUtils::getFilePath(path, "png", false);
     std::vector<uint8_t> image_data;
     image_data.resize(width * height * channels);
     memcpy(image_data.data(), data, image_data.size());
-    std::ranges::transform(image_data.begin(), image_data.end(), image_data.begin(), [](uint8_t value) -> uint8_t {
-        return static_cast<uint8_t>(std::pow(value / 255.0, 1.0 / 2.2) * 255);
-    });
+    std::ranges::transform(image_data.begin(), image_data.end(), image_data.begin(), [](uint8_t value) -> uint8_t
+                           { return static_cast<uint8_t>(std::pow(value / 255.0, 1.0 / 2.2) * 255); });
     LOGI("Saving image to {}", path_not_overwrite.c_str());
     stbi_write_png(path_not_overwrite.c_str(), width, height, channels, image_data.data(), width * channels);
 }
 
-void ImageIO::saveHdr(const std::string& path, void* data, int width, int height, int channels) {
-    if (!data || width <= 0 || height <= 0 || channels <= 0) {
+void ImageIO::saveHdr(const std::string& path, void* data, int width, int height, int channels)
+{
+    if (!data || width <= 0 || height <= 0 || channels <= 0)
+    {
         LOGE("saveHdr invalid input");
         return;
     }
 
-    auto path_not_overwrite = FileUtils::getFilePath(path, "exr", false);
-    const float* float_data = reinterpret_cast<const float*>(data);
-    const char* err         = nullptr;
-    int ret                 = SaveEXR(float_data, width, height, channels, 0, path_not_overwrite.c_str(), &err);
-    if (ret != TINYEXR_SUCCESS) {
+    auto         path_not_overwrite = FileUtils::getFilePath(path, "exr", false);
+    const float* float_data         = reinterpret_cast<const float*>(data);
+    const char*  err                = nullptr;
+    int          ret                = SaveEXR(float_data, width, height, channels, 0, path_not_overwrite.c_str(), &err);
+    if (ret != TINYEXR_SUCCESS)
+    {
         LOGE("Failed to save EXR {}: {}", path_not_overwrite, err ? err : "unknown");
-        if (err) {
+        if (err)
+        {
             FreeEXRErrorMessage(err);
         }
         return;

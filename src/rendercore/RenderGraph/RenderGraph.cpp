@@ -9,36 +9,45 @@
 #include <chrono>
 #include <stack>
 
-namespace {
-TextureAccess getDefaultTextureReadAccess(TextureAccess usage) {
-    if (usage == TextureAccess::NONE) {
-        return TextureAccess::READ_ONLY;
+namespace
+{
+    TextureAccess getDefaultTextureReadAccess(TextureAccess usage)
+    {
+        if (usage == TextureAccess::NONE)
+        {
+            return TextureAccess::READ_ONLY;
+        }
+        return usage;
     }
-    return usage;
-}
 
-TextureAccess getDefaultTextureWriteAccess(TextureAccess usage) {
-    if (usage == TextureAccess::NONE) {
-        return TextureAccess::COLOR_ATTACHMENT;
+    TextureAccess getDefaultTextureWriteAccess(TextureAccess usage)
+    {
+        if (usage == TextureAccess::NONE)
+        {
+            return TextureAccess::COLOR_ATTACHMENT;
+        }
+        return usage;
     }
-    return usage;
-}
 
-BufferAccess getDefaultBufferReadAccess(BufferAccess usage) {
-    if (usage == BufferAccess::NONE) {
-        return BufferAccess::READ;
+    BufferAccess getDefaultBufferReadAccess(BufferAccess usage)
+    {
+        if (usage == BufferAccess::NONE)
+        {
+            return BufferAccess::READ;
+        }
+        return usage;
     }
-    return usage;
-}
 
-BufferAccess getDefaultBufferWriteAccess(BufferAccess usage) {
-    if (usage == BufferAccess::NONE) {
-        return BufferAccess::STORAGE;
+    BufferAccess getDefaultBufferWriteAccess(BufferAccess usage)
+    {
+        if (usage == BufferAccess::NONE)
+        {
+            return BufferAccess::STORAGE;
+        }
+        return usage;
     }
-    return usage;
-}
 
-}
+}// namespace
 
 // void RenderGraph::Builder::read(VirtualResource* resource, PassNode* node)
 // {
@@ -48,25 +57,31 @@ BufferAccess getDefaultBufferWriteAccess(BufferAccess usage) {
 // {
 // }
 
-void RenderGraph::Builder::declare(const RenderGraphPassDescriptor& desc) {
+void RenderGraph::Builder::declare(const RenderGraphPassDescriptor& desc)
+{
     auto rNode = static_cast<GraphicsPassNode*>(node);
     rNode->declareRenderPass(desc);
 
-    for (const auto& subpass : desc.subpasses) {
-        for (auto inputAtt : subpass.inputAttachments) {
+    for (const auto& subpass : desc.subpasses)
+    {
+        for (auto inputAtt : subpass.inputAttachments)
+        {
             readTexture(inputAtt);
         }
-        for (auto outputAtt : subpass.outputAttachments) {
+        for (auto outputAtt : subpass.outputAttachments)
+        {
             writeTexture(outputAtt);
         }
     }
 }
 
-RenderGraph::RenderGraph(Device& device) : device(device) {
+RenderGraph::RenderGraph(Device& device) : device(device)
+{
     mBlackBoard = std::make_unique<Blackboard>(*this);
 }
 
-RenderGraph::Builder& RenderGraph::Builder::readTexture(RenderGraphHandle input, RenderGraphTexture::Usage usage) {
+RenderGraph::Builder& RenderGraph::Builder::readTexture(RenderGraphHandle input, RenderGraphTexture::Usage usage)
+{
     auto texture = renderGraph.getTexture(input);
     if (usage == RenderGraphTexture::Usage::NONE)
         usage = texture->isDepthStencilTexture() ? RenderGraphTexture::Usage::DEPTH_READ_ONLY : RenderGraphTexture::Usage::READ_ONLY;
@@ -75,7 +90,8 @@ RenderGraph::Builder& RenderGraph::Builder::readTexture(RenderGraphHandle input,
     return *this;
 }
 
-RenderGraph::Builder& RenderGraph::Builder::writeTexture(RenderGraphHandle output, RenderGraphTexture::Usage usage) {
+RenderGraph::Builder& RenderGraph::Builder::writeTexture(RenderGraphHandle output, RenderGraphTexture::Usage usage)
+{
     auto texture = renderGraph.getTexture(output);
     if (usage == RenderGraphTexture::Usage::NONE)
         usage = texture->isDepthStencilTexture() ? RenderGraphTexture::Usage::DEPTH_ATTACHMENT : RenderGraphTexture::Usage::COLOR_ATTACHMENT;
@@ -83,68 +99,82 @@ RenderGraph::Builder& RenderGraph::Builder::writeTexture(RenderGraphHandle outpu
     renderGraph.edges.emplace_back(Edge{.pass = node, .resource = texture, .usage = static_cast<uint16_t>(usage), .read = false});
     return *this;
 }
-RenderGraph::Builder& RenderGraph::Builder::writeTexture(const std::string& name, RenderGraphTexture::Usage usage) {
+RenderGraph::Builder& RenderGraph::Builder::writeTexture(const std::string& name, RenderGraphTexture::Usage usage)
+{
     auto handle = renderGraph.getBlackBoard().getHandle(name);
     return writeTexture(handle, usage);
 }
-RenderGraph::Builder& RenderGraph::Builder::readTexture(const std::string& name, RenderGraphTexture::Usage usage) {
+RenderGraph::Builder& RenderGraph::Builder::readTexture(const std::string& name, RenderGraphTexture::Usage usage)
+{
     auto handle = renderGraph.getBlackBoard().getHandle(name);
     return readTexture(handle, usage);
 }
-RenderGraph::Builder& RenderGraph::Builder::readAndWriteTexture(RenderGraphHandle input, RenderGraphTexture::Usage usage) {
+RenderGraph::Builder& RenderGraph::Builder::readAndWriteTexture(RenderGraphHandle input, RenderGraphTexture::Usage usage)
+{
     readTexture(input, usage);
     writeTexture(input, usage);
     return *this;
 }
-RenderGraph::Builder& RenderGraph::Builder::readTextures(const std::vector<RenderGraphHandle>& inputs, RenderGraphTexture::Usage usage) {
-    for (auto& input : inputs) {
+RenderGraph::Builder& RenderGraph::Builder::readTextures(const std::vector<RenderGraphHandle>& inputs, RenderGraphTexture::Usage usage)
+{
+    for (auto& input : inputs)
+    {
         readTexture(input, usage);
     }
     return *this;
 }
-RenderGraph::Builder& RenderGraph::Builder::writeTextures(const std::vector<RenderGraphHandle>& output, RenderGraphTexture::Usage usage) {
-    for (auto& out : output) {
+RenderGraph::Builder& RenderGraph::Builder::writeTextures(const std::vector<RenderGraphHandle>& output, RenderGraphTexture::Usage usage)
+{
+    for (auto& out : output)
+    {
         writeTexture(out, usage);
     }
     return *this;
 }
 
-RenderGraphHandle RenderGraph::Builder::readBuffer(RenderGraphHandle input, RenderGraphBuffer::Usage usage) {
+RenderGraphHandle RenderGraph::Builder::readBuffer(RenderGraphHandle input, RenderGraphBuffer::Usage usage)
+{
     auto buffer = renderGraph.getBuffer(input);
-    usage = getDefaultBufferReadAccess(usage);
+    usage       = getDefaultBufferReadAccess(usage);
     renderGraph.edges.emplace_back(Edge{.pass = node, .resource = buffer, .usage = static_cast<uint16_t>(usage), .read = true});
     return input;
 }
-RenderGraphHandle RenderGraph::Builder::writeBuffer(RenderGraphHandle output, RenderGraphBuffer::Usage usage) {
+RenderGraphHandle RenderGraph::Builder::writeBuffer(RenderGraphHandle output, RenderGraphBuffer::Usage usage)
+{
     auto buffer = renderGraph.getBuffer(output);
-    usage = getDefaultBufferWriteAccess(usage);
+    usage       = getDefaultBufferWriteAccess(usage);
     renderGraph.edges.emplace_back(Edge{.pass = node, .resource = buffer, .usage = static_cast<uint16_t>(usage), .read = false});
     return output;
 }
 
-RenderGraphHandle RenderGraph::createBuffer(const std::string& name, const RenderGraphBuffer::Descriptor& desc) {
+RenderGraphHandle RenderGraph::createBuffer(const std::string& name, const RenderGraphBuffer::Descriptor& desc)
+{
     auto buffer = new RenderGraphBuffer(name, desc);
     return addBuffer(buffer);
 }
 
-RenderGraphHandle RenderGraph::importBuffer(const std::string& name, Buffer* hwBuffer) {
+RenderGraphHandle RenderGraph::importBuffer(const std::string& name, Buffer* hwBuffer)
+{
     auto buffer = new RenderGraphBuffer(name, hwBuffer);
     return addBuffer(buffer);
 }
 
-RenderGraphTexture* RenderGraph::getTexture(RenderGraphHandle handle) const {
+RenderGraphTexture* RenderGraph::getTexture(RenderGraphHandle handle) const
+{
     auto resource = getResource(handle);
     CHECK_RESULT(resource->getType() == RenderResourceType::ETexture);
     return static_cast<RenderGraphTexture*>(resource);
 }
 
-RenderGraphBuffer* RenderGraph::getBuffer(RenderGraphHandle handle) const {
+RenderGraphBuffer* RenderGraph::getBuffer(RenderGraphHandle handle) const
+{
     auto resource = getResource(handle);
     CHECK_RESULT(resource->getType() == RenderResourceType::EBuffer);
     return static_cast<RenderGraphBuffer*>(resource);
 }
 
-RenderGraphHandle RenderGraph::addBuffer(RenderGraphBuffer* buffer) {
+RenderGraphHandle RenderGraph::addBuffer(RenderGraphBuffer* buffer)
+{
     const RenderGraphHandle handle(mResources.size());
     buffer->handle = handle;
     mResources.push_back(buffer);
@@ -152,8 +182,10 @@ RenderGraphHandle RenderGraph::addBuffer(RenderGraphBuffer* buffer) {
     return handle;
 }
 
-RenderGraphHandle RenderGraph::createTexture(const std::string& name, const RenderGraphTexture::Descriptor& desc) {
-    if (mBlackBoard->contains(name)) {
+RenderGraphHandle RenderGraph::createTexture(const std::string& name, const RenderGraphTexture::Descriptor& desc)
+{
+    if (mBlackBoard->contains(name))
+    {
         LOGI("Texture with name {} already exists in render graph", name);
         return mBlackBoard->getHandle(name);
     }
@@ -161,61 +193,72 @@ RenderGraphHandle RenderGraph::createTexture(const std::string& name, const Rend
     return addTexture(texture);
 }
 
-std::vector<RenderGraphNode*> RenderGraph::getInComingNodes(RenderGraphNode* node) const {
-    if (auto resource = dynamic_cast<ResourceNode*>(node)) {
+std::vector<RenderGraphNode*> RenderGraph::getInComingNodes(RenderGraphNode* node) const
+{
+    if (auto resource = dynamic_cast<ResourceNode*>(node))
+    {
         std::vector<Edge> inComingEdges{};
-        std::ranges::copy_if(edges.begin(), edges.end(), std::back_insert_iterator(inComingEdges), [resource](const Edge& edge) { return edge.inComing(resource); });
+        std::ranges::copy_if(edges.begin(), edges.end(), std::back_insert_iterator(inComingEdges), [resource](const Edge& edge)
+                             { return edge.inComing(resource); });
         std::vector<RenderGraphNode*> results{};
-        std::ranges::transform(inComingEdges.begin(), inComingEdges.end(), std::back_insert_iterator(results), [](const Edge& edge) {
-            return edge.pass;
-        });
+        std::ranges::transform(inComingEdges.begin(), inComingEdges.end(), std::back_insert_iterator(results), [](const Edge& edge)
+                               { return edge.pass; });
         return results;
     }
-    if (auto pass = dynamic_cast<PassNode*>(node)) {
+    if (auto pass = dynamic_cast<PassNode*>(node))
+    {
         std::vector<Edge> inComingEdges{};
-        std::ranges::copy_if(edges.begin(), edges.end(), std::back_insert_iterator(inComingEdges), [pass](const Edge& edge) { return edge.inComing(pass); });
+        std::ranges::copy_if(edges.begin(), edges.end(), std::back_insert_iterator(inComingEdges), [pass](const Edge& edge)
+                             { return edge.inComing(pass); });
         std::vector<RenderGraphNode*> results{};
-        std::ranges::transform(inComingEdges.begin(), inComingEdges.end(), std::back_insert_iterator(results), [](const Edge& edge) {
-            return edge.resource;
-        });
+        std::ranges::transform(inComingEdges.begin(), inComingEdges.end(), std::back_insert_iterator(results), [](const Edge& edge)
+                               { return edge.resource; });
         return results;
     }
     LOGE("Node Invalid")
 }
 
-std::vector<RenderGraphNode*> RenderGraph::getOutComingNodes(RenderGraphNode* node) const {
-    if (auto resource = dynamic_cast<ResourceNode*>(node)) {
+std::vector<RenderGraphNode*> RenderGraph::getOutComingNodes(RenderGraphNode* node) const
+{
+    if (auto resource = dynamic_cast<ResourceNode*>(node))
+    {
         std::vector<Edge> outComingEdges{};
-        std::ranges::copy_if(edges.begin(), edges.end(), std::back_insert_iterator(outComingEdges), [resource](const Edge& edge) { return edge.outComing(resource); });
+        std::ranges::copy_if(edges.begin(), edges.end(), std::back_insert_iterator(outComingEdges), [resource](const Edge& edge)
+                             { return edge.outComing(resource); });
         std::vector<RenderGraphNode*> results{};
-        std::ranges::transform(outComingEdges.begin(), outComingEdges.end(), std::back_insert_iterator(results), [](const Edge& edge) {
-            return edge.pass;
-        });
+        std::ranges::transform(outComingEdges.begin(), outComingEdges.end(), std::back_insert_iterator(results), [](const Edge& edge)
+                               { return edge.pass; });
         return results;
     }
-    if (auto pass = dynamic_cast<PassNode*>(node)) {
+    if (auto pass = dynamic_cast<PassNode*>(node))
+    {
         std::vector<Edge> outComingEdges{};
-        std::ranges::copy_if(edges.begin(), edges.end(), std::back_insert_iterator(outComingEdges), [pass](const Edge& edge) { return edge.outComing(pass); });
+        std::ranges::copy_if(edges.begin(), edges.end(), std::back_insert_iterator(outComingEdges), [pass](const Edge& edge)
+                             { return edge.outComing(pass); });
         std::vector<RenderGraphNode*> results{};
-        std::ranges::transform(outComingEdges.begin(), outComingEdges.end(), std::back_insert_iterator(results), [](const Edge& edge) {
-            return edge.resource;
-        });
+        std::ranges::transform(outComingEdges.begin(), outComingEdges.end(), std::back_insert_iterator(results), [](const Edge& edge)
+                               { return edge.resource; });
         return results;
     }
     LOGE("Node Invalid")
 }
 
-std::vector<const RenderGraph::Edge*> RenderGraph::getEdges(RenderGraphNode* node) const {
+std::vector<const RenderGraph::Edge*> RenderGraph::getEdges(RenderGraphNode* node) const
+{
     std::vector<const Edge*> results{};
 
-    if (auto resource = dynamic_cast<ResourceNode*>(node)) {
-        for (const auto& edge : edges) {
+    if (auto resource = dynamic_cast<ResourceNode*>(node))
+    {
+        for (const auto& edge : edges)
+        {
             if (edge.resource == resource)
                 results.push_back(&edge);
         }
     }
-    if (auto pass = dynamic_cast<PassNode*>(node)) {
-        for (const auto& edge : edges) {
+    if (auto pass = dynamic_cast<PassNode*>(node))
+    {
+        for (const auto& edge : edges)
+        {
             if (edge.pass == pass)
                 results.push_back(&edge);
         }
@@ -223,14 +266,18 @@ std::vector<const RenderGraph::Edge*> RenderGraph::getEdges(RenderGraphNode* nod
     return results;
 }
 
-bool RenderGraph::getCutUnUsedResources() const {
+bool RenderGraph::getCutUnUsedResources() const
+{
     return cutUnUsedResources;
 }
-void RenderGraph::setCutUnUsedResources(const bool cut_un_used_resources) {
+void RenderGraph::setCutUnUsedResources(const bool cut_un_used_resources)
+{
     cutUnUsedResources = cut_un_used_resources;
 }
-RenderGraphHandle RenderGraph::addTexture(RenderGraphTexture* texture) {
-    if (mBlackBoard->contains(texture->getName())) {
+RenderGraphHandle RenderGraph::addTexture(RenderGraphTexture* texture)
+{
+    if (mBlackBoard->contains(texture->getName()))
+    {
         LOGE("Texture with name %s already exists in render graph", texture->getName());
     }
     const RenderGraphHandle handle(mResources.size());
@@ -242,9 +289,12 @@ RenderGraphHandle RenderGraph::addTexture(RenderGraphTexture* texture) {
     return handle;
 }
 
-bool RenderGraph::isWrite(RenderGraphHandle handle, const GraphicsPassNode* passNode) const {
-    for (const auto& edge : edges) {
-        if (edge.pass == passNode && edge.resource == getResource(handle)) {
+bool RenderGraph::isWrite(RenderGraphHandle handle, const GraphicsPassNode* passNode) const
+{
+    for (const auto& edge : edges)
+    {
+        if (edge.pass == passNode && edge.resource == getResource(handle))
+        {
             if (!edge.read)
                 return true;
         }
@@ -252,9 +302,12 @@ bool RenderGraph::isWrite(RenderGraphHandle handle, const GraphicsPassNode* pass
     return false;
 }
 
-bool RenderGraph::isRead(RenderGraphHandle handle, const GraphicsPassNode* passNode) const {
-    for (const auto& edge : edges) {
-        if (edge.pass == passNode && edge.resource == getResource(handle)) {
+bool RenderGraph::isRead(RenderGraphHandle handle, const GraphicsPassNode* passNode) const
+{
+    for (const auto& edge : edges)
+    {
+        if (edge.pass == passNode && edge.resource == getResource(handle))
+        {
             if (edge.read)
                 return true;
         }
@@ -262,22 +315,27 @@ bool RenderGraph::isRead(RenderGraphHandle handle, const GraphicsPassNode* passN
     return false;
 }
 
-void RenderGraph::setUp() {
+void RenderGraph::setUp()
+{
 }
 
-ResourceNode* RenderGraph::getResource(RenderGraphHandle handle) const {
-    if (!handle.isInitialized()) {
+ResourceNode* RenderGraph::getResource(RenderGraphHandle handle) const
+{
+    if (!handle.isInitialized())
+    {
         LOGE("RenderGraph::getResource called with uninitialized handle");
         CHECK_RESULT(false);
     }
-    if (handle.index >= mResources.size()) {
+    if (handle.index >= mResources.size())
+    {
         LOGE("RenderGraph::getResource handle out of range: index={}, resource_count={}", handle.index, mResources.size());
         CHECK_RESULT(false);
     }
     return mResources[handle.index];
 }
 
-void RenderGraph::addGraphicPass(const std::string& name, const GraphicSetup& setup, GraphicsExecute&& execute) {
+void RenderGraph::addGraphicPass(const std::string& name, const GraphicSetup& setup, GraphicsExecute&& execute)
+{
 
     GraphicRenderGraphPass* pass = new GraphicRenderGraphPass(std::move(execute));
     auto                    node = new GraphicsPassNode(*this, name, pass);
@@ -286,7 +344,8 @@ void RenderGraph::addGraphicPass(const std::string& name, const GraphicSetup& se
     setup(builder, pass->getData());
 }
 
-void RenderGraph::addComputePass(const std::string& name, const ComputeSetUp& setup, ComputeExecute&& execute) {
+void RenderGraph::addComputePass(const std::string& name, const ComputeSetUp& setup, ComputeExecute&& execute)
+{
     ComputeRenderGraphPass* pass = new ComputeRenderGraphPass(std::move(execute));
     auto                    node = new ComputePassNode(*this, name, pass);
     mPassNodes.emplace_back(node);
@@ -294,7 +353,8 @@ void RenderGraph::addComputePass(const std::string& name, const ComputeSetUp& se
     setup(builder, pass->getData());
 }
 
-void RenderGraph::addRaytracingPass(const std::string& name, const RayTracingSetup& setup, RaytracingExecute&& execute) {
+void RenderGraph::addRaytracingPass(const std::string& name, const RayTracingSetup& setup, RaytracingExecute&& execute)
+{
     RaytracingRenderGraphPass* pass = new RaytracingRenderGraphPass(std::move(execute));
     auto                       node = new RayTracingPassNode(*this, name, pass);
     mPassNodes.emplace_back(node);
@@ -303,7 +363,8 @@ void RenderGraph::addRaytracingPass(const std::string& name, const RayTracingSet
     setup(builder, pass->getData());
 }
 
-void RenderGraph::addImageCopyPass(RenderGraphHandle src, RenderGraphHandle dst) {
+void RenderGraph::addImageCopyPass(RenderGraphHandle src, RenderGraphHandle dst)
+{
     if (src == dst)
         return;
     auto node = new ImageCopyPassNode(src, dst);
@@ -312,21 +373,25 @@ void RenderGraph::addImageCopyPass(RenderGraphHandle src, RenderGraphHandle dst)
     builder.readTexture(src, RenderGraphTexture::Usage::TRANSFER_SRC);
     builder.writeTexture(dst, RenderGraphTexture::Usage::TRANSFER_DST);
 }
-void RenderGraph::setOutput(RenderGraphHandle resource) {
+void RenderGraph::setOutput(RenderGraphHandle resource)
+{
     getResource(resource)->addRef();
 }
 
-void RenderGraph::compile() {
+void RenderGraph::compile()
+{
     //first cull Graph
 
-    for (auto edge : edges) {
+    for (auto edge : edges)
+    {
         if (edge.read)
             edge.resource->addRef();
         else
             edge.pass->addRef();
     }
 
-    if (cutUnUsedResources) {
+    if (cutUnUsedResources)
+    {
         std::stack<RenderGraphNode*> stack;
         for (const auto& node : mResources)
             if (needToCutResource(node))
@@ -334,40 +399,45 @@ void RenderGraph::compile() {
         for (const auto& node : mPassNodes)
             if (node->getRefCount() == 0 || !node->active())
                 stack.push(node);
-        while (!stack.empty()) {
+        while (!stack.empty())
+        {
             const auto node = stack.top();
             stack.pop();
-            for (auto inComingNode : getInComingNodes(node)) {
+            for (auto inComingNode : getInComingNodes(node))
+            {
                 if (--inComingNode->refCount == 0)
                     stack.push(inComingNode);
             }
         }
     }
 
-    mActivePassNodesEnd = std::stable_partition(this->mPassNodes.begin(), mPassNodes.end(), [](const auto& passNode) {
-        return passNode->active();
-    });
+    mActivePassNodesEnd = std::stable_partition(this->mPassNodes.begin(), mPassNodes.end(), [](const auto& passNode)
+                                                { return passNode->active(); });
 
-    for (auto pass = mActivePassNodesEnd; pass != mPassNodes.end(); pass++) {
+    for (auto pass = mActivePassNodesEnd; pass != mPassNodes.end(); pass++)
+    {
         LOGI("Pass {0} is not active", (*pass)->getName())
     }
 
     auto       first = mPassNodes.begin();
     const auto last  = mActivePassNodesEnd;
-    while (first != last) {
+    while (first != last)
+    {
         PassNode* const passNode = *first;
         first++;
         auto inResources  = getInComingNodes(passNode);
         auto outResources = getOutComingNodes(passNode);
 
-        for (const auto inResource : inResources) {
+        for (const auto inResource : inResources)
+        {
             const auto resource = dynamic_cast<ResourceNode*>(inResource);
             assert(resource);
             resource->first = resource->first ? resource->first : passNode;
             resource->last  = passNode;
             //   passNode->addTextureUsage(static_cast<const RenderGraphTexture*>(inResource), );
         }
-        for (const auto outResource : outResources) {
+        for (const auto outResource : outResources)
+        {
             const auto resource = dynamic_cast<ResourceNode*>(outResource);
             assert(resource);
             resource->first = resource->first ? resource->first : passNode;
@@ -375,85 +445,104 @@ void RenderGraph::compile() {
             //passNode->addTextureUsage(static_cast<const RenderGraphTexture*>(inResource), texture->usage);
         }
 
-        for (const auto edge : getEdges(passNode)) {
+        for (const auto edge : getEdges(passNode))
+        {
             passNode->addResourceUsage(edge->resource->handle, edge->usage);
         }
     }
 
-    for (const auto& resource : mResources) {
-        if (!needToCutResource(resource)) {
+    for (const auto& resource : mResources)
+    {
+        if (!needToCutResource(resource))
+        {
             if (resource->first)
                 resource->first->devirtualize.push_back(resource);
             if (resource->last)
                 resource->last->destroy.push_back(resource);
-        } else {
+        }
+        else
+        {
             auto incoming  = getInComingNodes(resource);
             auto outComing = getOutComingNodes(resource);
             LOGI("Resource {0} is not used", resource->getName());
         }
     }
 
-    for (const auto& edge : edges) {
+    for (const auto& edge : edges)
+    {
         edge.resource->resourceUsage = edge.resource->resourceUsage | edge.usage;
     }
 
     // Do not destroy resource nodes here. Compile/execute still keep handles and pointers
     // into mResources; node lifetime is owned by RenderGraph and released in its destructor.
 }
-void RenderGraph::clearPass() {
+void RenderGraph::clearPass()
+{
     for (const auto& passNode : mPassNodes)
         passNode->setActive(false);
 }
 
-Device& RenderGraph::getDevice() const {
+Device& RenderGraph::getDevice() const
+{
     return device;
 }
-std::vector<std::string> RenderGraph::getResourceNames(RenderResourceType type) const {
+std::vector<std::string> RenderGraph::getResourceNames(RenderResourceType type) const
+{
     std::vector<std::string> names{};
-    for (const auto& resource : mResources) {
+    for (const auto& resource : mResources)
+    {
         if (any(resource->getType() & type))
             names.push_back(resource->getName());
     }
     return names;
 }
 
-std::vector<std::string> RenderGraph::getPasseNames(RenderPassType type) const {
+std::vector<std::string> RenderGraph::getPasseNames(RenderPassType type) const
+{
 
     std::vector<std::string> names{};
-    for (const auto& passNode : mPassNodes) {
+    for (const auto& passNode : mPassNodes)
+    {
         if (any(passNode->getType() & type))
             names.push_back(passNode->getName());
     }
     return names;
 }
-bool RenderGraph::needToCutResource(ResourceNode* resourceNode) const {
+bool RenderGraph::needToCutResource(ResourceNode* resourceNode) const
+{
     return resourceNode->getRefCount() == 0 && cutUnUsedResources;
 }
 
-void RenderGraph::execute(CommandBuffer& commandBuffer) {
+void RenderGraph::execute(CommandBuffer& commandBuffer)
+{
     FrameGraphExecutor::execute(*this, commandBuffer);
 }
 
-Blackboard& RenderGraph::getBlackBoard() const {
+Blackboard& RenderGraph::getBlackBoard() const
+{
     return *mBlackBoard;
 }
 
-RenderGraphHandle RenderGraph::importTexture(const std::string& name, SgImage* hwTexture, bool addRef) {
+RenderGraphHandle RenderGraph::importTexture(const std::string& name, SgImage* hwTexture, bool addRef)
+{
     auto texture = new RenderGraphTexture(name, hwTexture);
-    DebugUtils::SetObjectName(device.getHandle(),reinterpret_cast<uint64_t>(texture->getHwTexture()->getVkImage().getHandle()),VK_OBJECT_TYPE_IMAGE,name);
+    DebugUtils::SetObjectName(device.getHandle(), reinterpret_cast<uint64_t>(texture->getHwTexture()->getVkImage().getHandle()), VK_OBJECT_TYPE_IMAGE, name);
     if (addRef) texture->addRef();
     return addTexture(texture);
 }
 
-void RenderGraph::setProfilingEnabled(bool enabled) {
+void RenderGraph::setProfilingEnabled(bool enabled)
+{
     mProfilingEnabled = enabled;
 }
 
-bool RenderGraph::isProfilingEnabled() const {
+bool RenderGraph::isProfilingEnabled() const
+{
     return mProfilingEnabled;
 }
 
-const RenderGraph::FrameProfile& RenderGraph::getFrameProfile() const {
+const RenderGraph::FrameProfile& RenderGraph::getFrameProfile() const
+{
     return mFrameProfile;
 }
 

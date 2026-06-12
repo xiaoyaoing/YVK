@@ -6,13 +6,15 @@
 
 class RenderPass;
 
-struct VertexInputState {
+struct VertexInputState
+{
     std::vector<VkVertexInputBindingDescription> bindings;
 
     std::vector<VkVertexInputAttributeDescription> attributes;
 };
 
-class SpecializationConstantState {
+class SpecializationConstantState
+{
 public:
     void reset();
 
@@ -21,7 +23,8 @@ public:
     void clearDirty();
 
     template<class T>
-    void setConstant(uint32_t constantId, const T& data) {
+    void setConstant(uint32_t constantId, const T& data)
+    {
         setConstant(constantId, toUint32(static_cast<std::uint32_t>(data)));
     }
 
@@ -37,13 +40,15 @@ private:
     std::map<uint32_t, std::vector<uint8_t>> specializationConstantState;
 };
 
-struct InputAssemblyState {
+struct InputAssemblyState
+{
     VkPrimitiveTopology topology{VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST};
 
     VkBool32 primitiveRestartEnable{VK_FALSE};
 };
 
-struct RasterizationState {
+struct RasterizationState
+{
     VkBool32 depthClampEnable{VK_FALSE};
 
     VkBool32 rasterizerDiscardEnable{VK_FALSE};
@@ -60,13 +65,15 @@ struct RasterizationState {
     const void* pNext{nullptr};
 };
 
-struct ViewportState {
+struct ViewportState
+{
     uint32_t viewportCount{1};
 
     uint32_t scissorCount{1};
 };
 
-struct MultisampleState {
+struct MultisampleState
+{
     VkSampleCountFlagBits rasterizationSamples{VK_SAMPLE_COUNT_1_BIT};
 
     VkBool32 sampleShadingEnable{VK_FALSE};
@@ -80,7 +87,8 @@ struct MultisampleState {
     VkBool32 alphaToOneEnable{VK_FALSE};
 };
 
-struct StencilOpState {
+struct StencilOpState
+{
     VkStencilOp failOp{VK_STENCIL_OP_REPLACE};
 
     VkStencilOp passOp{VK_STENCIL_OP_REPLACE};
@@ -90,7 +98,8 @@ struct StencilOpState {
     VkCompareOp compareOp{VK_COMPARE_OP_LESS_OR_EQUAL};
 };
 
-struct DepthStencilState {
+struct DepthStencilState
+{
     VkBool32 depthTestEnable{VK_TRUE};
 
     VkBool32 depthWriteEnable{VK_TRUE};
@@ -107,7 +116,8 @@ struct DepthStencilState {
     StencilOpState back{};
 };
 
-struct ColorBlendAttachmentState {
+struct ColorBlendAttachmentState
+{
     VkBool32 blendEnable{VK_FALSE};
 
     VkBlendFactor srcColorBlendFactor{VK_BLEND_FACTOR_ONE};
@@ -126,14 +136,16 @@ struct ColorBlendAttachmentState {
         VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT};
 };
 
-struct RTPipelineSettings {
+struct RTPipelineSettings
+{
     std::vector<Shader>        shaders;
     VkAccelerationStructureKHR accel;
     uint32_t                   maxDepth;
     VkExtent3D                 dims;
 };
 
-struct ColorBlendState {
+struct ColorBlendState
+{
     VkBool32 logicOpEnable{VK_FALSE};
 
     VkLogicOp logicOp{VK_LOGIC_OP_CLEAR};
@@ -141,13 +153,15 @@ struct ColorBlendState {
     std::vector<ColorBlendAttachmentState> attachments;
 };
 
-enum class PIPELINE_TYPE : uint8_t {
+enum class PIPELINE_TYPE : uint8_t
+{
     E_GRAPHICS,
     E_COMPUTE,
     E_RAY_TRACING
 };
 
-struct PipelineState {
+struct PipelineState
+{
 public:
     void reset();
 

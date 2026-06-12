@@ -1,6 +1,6 @@
 #version 460 core
 
-#extension GL_GOOGLE_include_directive : enable 
+#extension GL_GOOGLE_include_directive : enable
 #extension GL_EXT_debug_printf : enable
 #extension GL_EXT_nonuniform_qualifier : enable
 
@@ -47,9 +47,12 @@ layout(input_attachment_index = 1, binding = 1, set=2) uniform subpassInput gbuf
 layout(input_attachment_index = 2, binding = 2, set=2) uniform subpassInput gbuffer_emission;
 layout(input_attachment_index = 3, binding = 3, set=2) uniform subpassInput gbuffer_depth;
 
+#ifdef ENABLE_IBL
 layout(binding = 2, set=1) uniform sampler2D brdf_lut;
 layout(binding = 0, set=1) uniform samplerCube irradiance_map;
 layout(binding = 1, set=1) uniform samplerCube prefilter_map;
+layout(binding = 3, set=1) uniform samplerCube skybox_map;
+#endif
 
 layout(push_constant) uniform Params
 {
@@ -91,6 +94,7 @@ vec4 SRGBtoLINEAR(vec4 srgbIn)
 
 vec3 ibl_fragment_shader(const in PBRInfo pbr_info, vec3 n, vec3 reflection)
 {
+#ifdef ENABLE_IBL
     vec3 rotatedN = normalize((iblRotation * vec4(n, 0.0)).xyz);
     vec3 rotatedReflection = normalize((iblRotation * vec4(reflection, 0.0)).xyz);
     float lod = (pbr_info.perceptualRoughness * prefilteredCubeMipLevels);
@@ -105,7 +109,7 @@ vec3 ibl_fragment_shader(const in PBRInfo pbr_info, vec3 n, vec3 reflection)
     // return vec3(brdf.y);
     // For presentation, this allows us to disable IBL terms
     // For presentation, this allows us to disable IBL terms
-    
+
     diffuse *= scaleIBLAmbient;
     specular *= scaleIBLAmbient;
 
@@ -114,6 +118,28 @@ vec3 ibl_fragment_shader(const in PBRInfo pbr_info, vec3 n, vec3 reflection)
     if(debugMode == DEBUG_MODEL_SPECULAR)
         return specular;
     return diffuse + specular;
+#else
+    return vec3(0.0);
+#endif
+}
+
+vec3 getBackgroundDirection(vec2 uv)
+{
+    vec4 clipPos = vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    vec4 viewPos = per_frame.inv_proj * clipPos;
+    vec3 viewDir = normalize(viewPos.xyz / viewPos.w);
+    vec3 worldDir = normalize((per_frame.inv_view * vec4(viewDir, 0.0)).xyz);
+    worldDir.y = -worldDir.y;
+    return normalize((iblRotation * vec4(worldDir, 0.0)).xyz);
+}
+
+vec3 sampleSkyboxBackground(vec2 uv)
+{
+#ifdef ENABLE_IBL
+    return SRGBtoLINEAR(tonemap(textureLod(skybox_map, getBackgroundDirection(uv), 1.5))).rgb;
+#else
+    return vec3(0.0);
+#endif
 }
 
 
@@ -128,9 +154,17 @@ void main(){
     vec3  emission = subpassLoad(gbuffer_emission).rgb;
     float depth    = subpassLoad(gbuffer_depth).x;
 
-    if (depth == 1.0){
-        discard;
+#if defined(ENABLE_GI_LIGHTING)
+    if (depth >= 1.0){
+        out_color = vec4(sampleSkyboxBackground(in_uv), 1.0);
+        return;
     }
+#else
+    if (depth >= 1.0){
+        out_color = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+#endif
 
     vec3 world_pos = worldPosFromDepth(vec2(in_uv.x,in_uv.y), depth);
 
@@ -145,21 +179,24 @@ void main(){
     bool has_emission = any(greaterThan(emission, vec3(1e-6)));
     if (has_emission)
     {
+#if defined(ENABLE_GI_LIGHTING)
         color+= emission;
+#endif
     }
 
+#if defined(ENABLE_IBL) && defined(ENABLE_GI_LIGHTING)
     {
         // calculate Microfacet BRDF model
         // Roughness is authored as perceptual roughness; as is convention
         // convert to material roughness by squaring the perceptual roughness [2].
-        // for 
+        // for
 
         vec3 view_dir = normalize(per_frame.camera_pos - world_pos);
         vec3 R = normalize(reflect(-view_dir, normal));
         R.y = -R.y;
         PBRInfo pbr_info;
         pbr_info.NdotV = clamp(dot(normal, view_dir), 0.001, 1.0);
-                            
+
         pbr_info.F0 = mix(vec3(0.04), diffuse_color, metallic);
         pbr_info.F90 = vec3(1.0);
         pbr_info.alphaRoughness = perceptual_roughness * perceptual_roughness;
@@ -168,7 +205,9 @@ void main(){
 
          color += ibl_fragment_shader(pbr_info, normal, R);
     }
+#endif
 
+#if defined(ENABLE_DIRECT_LIGHTING)
     {
         // calculate Microfacet BRDF model
         // Roughness is authored as perceptual roughness; as is convention
@@ -185,10 +224,11 @@ void main(){
             updatePBRAngles(pbr_info, normal, view_dir, light_dir);
 
             vec3 light_contribution = microfacetBRDF(pbr_info) * apply_light(lights_info.lights[i], world_pos, normal) * calcute_shadow(lights_info.lights[i], world_pos);
-            
+
             color += light_contribution;
         }
     }
+#endif
 
     if (debugMode == DEBUG_MODEL_NORMAL)
     {
@@ -222,15 +262,28 @@ void main(){
     }
     if (debugMode == DEBUG_MODEL_IRRADIANCE)
     {
+#ifdef ENABLE_IBL
+        vec3 rotatedN = normalize((iblRotation * vec4(normal, 0.0)).xyz);
+        out_color = vec4(texture(irradiance_map, rotatedN).rgb, 1);
+#else
         out_color = vec4(vec3(1.0), 1);
+#endif
         return;
     }
     if (debugMode == DEBUG_MODEL_PREFILTER)
     {
+#ifdef ENABLE_IBL
+        vec3 view_dir = normalize(per_frame.camera_pos - world_pos);
+        vec3 R = normalize(reflect(-view_dir, normal));
+        R.y = -R.y;
+        vec3 rotatedReflection = normalize((iblRotation * vec4(R, 0.0)).xyz);
+        out_color = vec4(textureLod(prefilter_map, rotatedReflection, perceptual_roughness * prefilteredCubeMipLevels).rgb, 1);
+#else
         out_color = vec4(vec3(1.0), 1);
+#endif
         return;
     }
-    
+
     //color = world_pos / 100.f;
     out_color = vec4(color, 1);
 }

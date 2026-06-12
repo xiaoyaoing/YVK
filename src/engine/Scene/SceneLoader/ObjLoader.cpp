@@ -3,7 +3,8 @@
 #include "Core/math.h"
 // #include <>
 template<glm::length_t size>
-glm::vec<size, float, glm::defaultp> loadVector(const char* s) {
+glm::vec<size, float, glm::defaultp> loadVector(const char* s)
+{
     std::istringstream                   ss(s);
     glm::vec<size, float, glm::defaultp> result;
     for (unsigned i = 0; i < size && !ss.eof() && !ss.fail(); ++i)
@@ -11,19 +12,24 @@ glm::vec<size, float, glm::defaultp> loadVector(const char* s) {
     return result;
 }
 
-struct uvec3Hash {
-    size_t operator()(const glm::uvec3& v) const {
+struct uvec3Hash
+{
+    size_t operator()(const glm::uvec3& v) const
+    {
         return std::hash<int>()(v.x) ^ std::hash<int>()(v.y) ^ std::hash<int>()(v.z);
     }
-    size_t operator()(const glm::ivec3& v) const {
+    size_t operator()(const glm::ivec3& v) const
+    {
         return std::hash<int>()(v.x) ^ std::hash<int>()(v.y) ^ std::hash<int>()(v.z);
     }
-    size_t operator()(const glm::vec3& v) const {
+    size_t operator()(const glm::vec3& v) const
+    {
         return std::hash<float>()(v.x) ^ std::hash<float>()(v.y) ^ std::hash<float>()(v.z);
     }
 };
 
-class ObjLoader {
+class ObjLoader
+{
 public:
     ObjLoader(std::ifstream& stream);
     void loadFile(std::ifstream& stream);
@@ -42,14 +48,17 @@ public:
     bool                                                hasPrefix(const char* s, const char* pre);
 };
 
-void ObjLoader::loadFace(const char* line) {
+void ObjLoader::loadFace(const char* line)
+{
     uint32_t first = 0, current = 0;
     int      vertexCount = 0;
 
     std::istringstream ss(line);
-    while (!ss.fail() && !ss.eof()) {
+    while (!ss.fail() && !ss.eof())
+    {
         uint32_t indices[] = {0, 0, 0};
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 3; ++i)
+        {
             if (ss.peek() != '/')
                 ss >> indices[i];
             if (ss.peek() == '/')
@@ -62,26 +71,31 @@ void ObjLoader::loadFace(const char* line) {
 
         uint32_t vert = fetchVertex(indices[0], indices[2], indices[1]);
 
-        if (++vertexCount >= 3) {
+        if (++vertexCount >= 3)
+        {
             indexs.push_back(first);
             indexs.push_back(current);
             indexs.push_back(vert);
-        } else
+        }
+        else
             first = current;
         current = vert;
     }
 }
 
-ObjLoader::ObjLoader(std::ifstream& stream) {
+ObjLoader::ObjLoader(std::ifstream& stream)
+{
     loadFile(stream);
 }
 
-void ObjLoader::skipWhitespace(const char*& s) {
+void ObjLoader::skipWhitespace(const char*& s)
+{
     while (std::isspace(*s))
         s++;
 }
 
-bool ObjLoader::hasPrefix(const char* s, const char* pre) {
+bool ObjLoader::hasPrefix(const char* s, const char* pre)
+{
     do {
         if (tolower(*pre) != tolower(*s))
             return false;
@@ -89,15 +103,18 @@ bool ObjLoader::hasPrefix(const char* s, const char* pre) {
     return *pre == '\0' && (isspace(*s) || *s == '\0');
 }
 
-void ObjLoader::loadFile(std::ifstream& stream) {
+void ObjLoader::loadFile(std::ifstream& stream)
+{
     std::string meshLine;
-    while (!stream.eof() && !stream.fail()) {
+    while (!stream.eof() && !stream.fail())
+    {
         std::getline(stream, meshLine);
         loadLine(meshLine.c_str());
     }
 }
 
-void ObjLoader::loadLine(const char* line) {
+void ObjLoader::loadLine(const char* line)
+{
     skipWhitespace(line);
     if (hasPrefix(line, "v"))
         objPos.push_back(loadVector<3>(line + 2));
@@ -109,7 +126,8 @@ void ObjLoader::loadLine(const char* line) {
         loadFace(line + 2);
 }
 
-uint32_t ObjLoader::fetchVertex(uint32_t pos, uint32_t normal, uint32_t uv) {
+uint32_t ObjLoader::fetchVertex(uint32_t pos, uint32_t normal, uint32_t uv)
+{
     if (pos < 0)
         pos += objPos.size() + 1;
     if (normal < 0)
@@ -117,9 +135,12 @@ uint32_t ObjLoader::fetchVertex(uint32_t pos, uint32_t normal, uint32_t uv) {
     if (uv < 0)
         uv += objUV.size() + 1;
     auto iter = _indices.find(glm::uvec3(pos, normal, uv));
-    if (iter != _indices.end()) {
+    if (iter != _indices.end())
+    {
         return iter->second;
-    } else {
+    }
+    else
+    {
         glm::vec3 p(0.0f), n(0.0f, 1.0f, 0.0f);
         glm::vec2 u(0.0f);
 
@@ -140,9 +161,12 @@ uint32_t ObjLoader::fetchVertex(uint32_t pos, uint32_t normal, uint32_t uv) {
     }
 }
 
-struct TriangleI {
-    union {
-        struct {
+struct TriangleI
+{
+    union
+    {
+        struct
+        {
             uint32_t v0, v1, v2;
         };
         uint32_t vs[3];
@@ -152,7 +176,8 @@ struct TriangleI {
     TriangleI() = default;
 };
 
-struct Vertex {
+struct Vertex
+{
     glm::vec3 _pos, _normal;
     glm::vec2 _uv;
 
@@ -160,34 +185,41 @@ struct Vertex {
     Vertex(const glm::vec3& pos, const glm::vec2& uv) : _pos(pos), _normal(0.0f, 1.0f, 0.0f), _uv(uv) {}
     Vertex(const glm::vec3& pos) : _pos(pos), _normal(0.0f, 1.0f, 0.0f), _uv(0.0f) {}
     Vertex() = default;
-    const glm::vec3& normal() const {
+    const glm::vec3& normal() const
+    {
         return _normal;
     }
 
-    const glm::vec3& pos() const {
+    const glm::vec3& pos() const
+    {
         return _pos;
     }
 
-    const glm::vec2& uv() const {
+    const glm::vec2& uv() const
+    {
         return _uv;
     }
 
-    glm::vec3& normal() {
+    glm::vec3& normal()
+    {
         return _normal;
     }
 
-    glm::vec3& pos() {
+    glm::vec3& pos()
+    {
         return _pos;
     }
 
-    glm::vec2& uv() {
+    glm::vec2& uv()
+    {
         return _uv;
     }
 };
 
 using VertAndIndex = std::pair<std::vector<Vertex>, std::vector<TriangleI>>;
 
-std::unique_ptr<PrimitiveData> vertexIndex2PrimitiveData(const std::vector<Vertex>& verts, const std::vector<TriangleI>& tris) {
+std::unique_ptr<PrimitiveData> vertexIndex2PrimitiveData(const std::vector<Vertex>& verts, const std::vector<TriangleI>& tris)
+{
     auto primitiveData                              = std::make_unique<PrimitiveData>();
     primitiveData->buffers[POSITION_ATTRIBUTE_NAME] = {};
     primitiveData->buffers[NORMAL_ATTRIBUTE_NAME]   = {};
@@ -199,25 +231,28 @@ std::unique_ptr<PrimitiveData> vertexIndex2PrimitiveData(const std::vector<Verte
     primitiveData->buffers[TEXCOORD_ATTRIBUTE_NAME].reserve(verts.size() * sizeof(glm::vec2));
     primitiveData->indexs.reserve(tris.size() * 3 * sizeof(uint32_t));
 
-    for (int i = 0; i < verts.size(); i++) {
+    for (int i = 0; i < verts.size(); i++)
+    {
         primitiveData->buffers[POSITION_ATTRIBUTE_NAME].insert(primitiveData->buffers[POSITION_ATTRIBUTE_NAME].end(), (uint8_t*)&verts[i]._pos, (uint8_t*)&verts[i]._pos + sizeof(glm::vec3));
         primitiveData->buffers[NORMAL_ATTRIBUTE_NAME].insert(primitiveData->buffers[NORMAL_ATTRIBUTE_NAME].end(), (uint8_t*)&verts[i]._normal, (uint8_t*)&verts[i]._normal + sizeof(glm::vec3));
         primitiveData->buffers[TEXCOORD_ATTRIBUTE_NAME].insert(primitiveData->buffers[TEXCOORD_ATTRIBUTE_NAME].end(), (uint8_t*)&verts[i]._uv, (uint8_t*)&verts[i]._uv + sizeof(glm::vec2));
     }
 
-    for (int i = 0; i < tris.size(); i++) {
+    for (int i = 0; i < tris.size(); i++)
+    {
         primitiveData->indexs.insert(primitiveData->indexs.end(), (uint8_t*)&tris[i], (uint8_t*)&tris[i] + 3 * sizeof(uint32_t));
     }
     primitiveData->vertexAttributes[POSITION_ATTRIBUTE_NAME] = VertexAttribute{VK_FORMAT_R32G32B32_SFLOAT, sizeof(glm::vec3)};
     primitiveData->vertexAttributes[NORMAL_ATTRIBUTE_NAME]   = VertexAttribute{VK_FORMAT_R32G32B32_SFLOAT, sizeof(glm::vec3)};
     primitiveData->vertexAttributes[TEXCOORD_ATTRIBUTE_NAME] = VertexAttribute{VK_FORMAT_R32G32_SFLOAT, sizeof(glm::vec2)};
-    auto & bounds = primitiveData->bbox;
+    auto& bounds                                             = primitiveData->bbox;
     for (auto& vert : verts)
         bounds.unite(vert._pos);
     return primitiveData;
 }
 
-std::unique_ptr<PrimitiveData> loadObj(std::ifstream& stream) {
+std::unique_ptr<PrimitiveData> loadObj(std::ifstream& stream)
+{
     ObjLoader objLoader(stream);
     auto      primitiveData = std::make_unique<PrimitiveData>();
     primitiveData->buffers[POSITION_ATTRIBUTE_NAME].resize(objLoader.primPos.size() * sizeof(glm::vec3));
@@ -231,13 +266,14 @@ std::unique_ptr<PrimitiveData> loadObj(std::ifstream& stream) {
     primitiveData->vertexAttributes[POSITION_ATTRIBUTE_NAME] = VertexAttribute{VK_FORMAT_R32G32B32_SFLOAT, sizeof(glm::vec3)};
     primitiveData->vertexAttributes[NORMAL_ATTRIBUTE_NAME]   = VertexAttribute{VK_FORMAT_R32G32B32_SFLOAT, sizeof(glm::vec3)};
     primitiveData->vertexAttributes[TEXCOORD_ATTRIBUTE_NAME] = VertexAttribute{VK_FORMAT_R32G32_SFLOAT, sizeof(glm::vec2)};
-    BBox & bounds = primitiveData->bbox;
+    BBox& bounds                                             = primitiveData->bbox;
     for (auto& pos : objLoader.primPos)
         bounds.unite(pos);
     return primitiveData;
 }
 
-std::unique_ptr<PrimitiveData> loadWo3(std::ifstream& stream) {
+std::unique_ptr<PrimitiveData> loadWo3(std::ifstream& stream)
+{
     std::vector<Vertex>    vertexs;
     std::vector<TriangleI> tris;
     uint64_t               numVerts, numTris;
@@ -250,24 +286,30 @@ std::unique_ptr<PrimitiveData> loadWo3(std::ifstream& stream) {
     return vertexIndex2PrimitiveData(vertexs, tris);
 }
 
-std::unique_ptr<PrimitiveData> PrimitiveLoader::loadPrimitive(const std::filesystem::path& path) {
+std::unique_ptr<PrimitiveData> PrimitiveLoader::loadPrimitive(const std::filesystem::path& path)
+{
     std::ifstream stream(path.c_str(), std::ios::binary);
     auto          s = path.string();
-    if (!stream.is_open()) {
+    if (!stream.is_open())
+    {
         LOGE("Failed to open file: {}", path.string());
         return {};
     }
     std::string ext = FileUtils::getFileExt(path.string());
-    if (ext == "wo3") {
+    if (ext == "wo3")
+    {
         return loadWo3(stream);
-    } else if (ext == "obj") {
+    }
+    else if (ext == "obj")
+    {
         return loadObj(stream);
     }
     LOGE("Unsupported file format: %s", ext.c_str());
     return {};
 }
 
-VertAndIndex makeCube() {
+VertAndIndex makeCube()
+{
 
     std::vector<Vertex>    _verts;
     std::vector<TriangleI> _tris;
@@ -282,7 +324,8 @@ VertAndIndex makeCube() {
     };
     const glm::vec2 uvs[] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
 
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 6; ++i)
+    {
         int idx = _verts.size();
         _tris.emplace_back(idx, idx + 2, idx + 1);
         _tris.emplace_back(idx, idx + 3, idx + 2);
@@ -294,23 +337,29 @@ VertAndIndex makeCube() {
     return {_verts, _tris};
 }
 
-VertAndIndex makeSphere() {
+VertAndIndex makeSphere()
+{
     const float            radius = 1.f;
     std::vector<Vertex>    _verts;
     std::vector<TriangleI> _tris;
     int                    SubDiv = 10;
     int                    Skip   = SubDiv * 2 + 1;
-    for (int f = 0, idx = _verts.size(); f < 3; ++f) {
-        for (int s = -1; s <= 1; s += 2) {
-            for (int u = -SubDiv; u <= SubDiv; ++u) {
-                for (int v = -SubDiv; v <= SubDiv; ++v, ++idx) {
+    for (int f = 0, idx = _verts.size(); f < 3; ++f)
+    {
+        for (int s = -1; s <= 1; s += 2)
+        {
+            for (int u = -SubDiv; u <= SubDiv; ++u)
+            {
+                for (int v = -SubDiv; v <= SubDiv; ++v, ++idx)
+                {
                     glm::vec3 p(0.0f);
                     p[f]           = s;
                     p[(f + 1) % 3] = u * (1.0f / SubDiv) * s;
                     p[(f + 2) % 3] = v * (1.0f / SubDiv);
                     _verts.emplace_back(glm::normalize(p) * radius);
 
-                    if (v > -SubDiv && u > -SubDiv) {
+                    if (v > -SubDiv && u > -SubDiv)
+                    {
                         _tris.emplace_back(idx - Skip - 1, idx, idx - Skip);
                         _tris.emplace_back(idx - Skip - 1, idx - 1, idx);
                     }
@@ -321,7 +370,8 @@ VertAndIndex makeSphere() {
     return {_verts, _tris};
 }
 
-VertAndIndex makeCylinder() {
+VertAndIndex makeCylinder()
+{
     const float            radius = 1.f;
     const float            height = 1.f;
     std::vector<Vertex>    _verts;
@@ -330,7 +380,8 @@ VertAndIndex makeCylinder() {
     int                    base   = _verts.size();
     _verts.emplace_back(glm::vec3(0.0f, -height, 0.0f));
     _verts.emplace_back(glm::vec3(0.0f, height, 0.0f));
-    for (int i = 0; i < SubDiv; ++i) {
+    for (int i = 0; i < SubDiv; ++i)
+    {
         float a = i * math::TWO_PI / SubDiv;
         _verts.emplace_back(glm::vec3(std::cos(a) * radius, -height, std::sin(a) * radius));
         _verts.emplace_back(glm::vec3(std::cos(a) * radius, height, std::sin(a) * radius));
@@ -343,7 +394,8 @@ VertAndIndex makeCylinder() {
     return {_verts, _tris};
 }
 
-VertAndIndex makeCone() {
+VertAndIndex makeCone()
+{
     const float            radius = 1.f;
     const float            height = 1.f;
     std::vector<Vertex>    _verts;
@@ -351,7 +403,8 @@ VertAndIndex makeCone() {
     const int              SubDiv = 36;
     int                    base   = _verts.size();
     _verts.emplace_back(glm::vec3(0.0f));
-    for (int i = 0; i < SubDiv; ++i) {
+    for (int i = 0; i < SubDiv; ++i)
+    {
         float a = i * math::TWO_PI / SubDiv;
         _verts.emplace_back(glm::vec3(std::cos(a) * radius, height, std::sin(a) * radius));
         _tris.emplace_back(base, base + i + 1, base + ((i + 1) % SubDiv) + 1);
@@ -359,7 +412,8 @@ VertAndIndex makeCone() {
     return {_verts, _tris};
 }
 
-VertAndIndex makeQuad() {
+VertAndIndex makeQuad()
+{
     std::vector<Vertex>    _verts;
     std::vector<TriangleI> _tris;
     _verts.emplace_back(glm::vec3(-0.5f, 0.0f, -0.5f), glm::vec2(0.0f, 0.0f));
@@ -372,19 +426,22 @@ VertAndIndex makeQuad() {
 }
 
 //From Tungsten Render
-void recomputeNormals(std::vector<Vertex>& verts, std::vector<TriangleI>& tris) {
+void recomputeNormals(std::vector<Vertex>& verts, std::vector<TriangleI>& tris)
+{
     static const float SplitLimit = std::cos(math::PI * 0.15f);
     //static CONSTEXPR float SplitLimit = -1.0f;
 
     std::vector<glm::vec3>                                geometricN(verts.size(), glm::vec3(0.0f));
     std::unordered_multimap<glm::vec3, uint32, uvec3Hash> posToVert;
 
-    for (uint32 i = 0; i < verts.size(); ++i) {
+    for (uint32 i = 0; i < verts.size(); ++i)
+    {
         verts[i].normal() = glm::vec3(0.0f);
         posToVert.insert(std::make_pair(verts[i].pos(), i));
     }
 
-    for (TriangleI& t : tris) {
+    for (TriangleI& t : tris)
+    {
         const glm::vec3& p0     = verts[t.v0].pos();
         const glm::vec3& p1     = verts[t.v1].pos();
         const glm::vec3& p2     = verts[t.v2].pos();
@@ -394,11 +451,15 @@ void recomputeNormals(std::vector<Vertex>& verts, std::vector<TriangleI>& tris) 
         else
             normal = glm::normalize(normal);
 
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 3; ++i)
+        {
             glm::vec3& n = geometricN[t.vs[i]];
-            if (n == glm::vec3(0.0f)) {
+            if (n == glm::vec3(0.0f))
+            {
                 n = normal;
-            } else if (dot(n, normal) < SplitLimit) {
+            }
+            else if (dot(n, normal) < SplitLimit)
+            {
                 verts.push_back(verts[t.vs[i]]);
                 geometricN.push_back(normal);
                 t.vs[i] = verts.size() - 1;
@@ -406,14 +467,16 @@ void recomputeNormals(std::vector<Vertex>& verts, std::vector<TriangleI>& tris) 
         }
     }
 
-    for (TriangleI& t : tris) {
+    for (TriangleI& t : tris)
+    {
         const glm::vec3& p0     = verts[t.v0].pos();
         const glm::vec3& p1     = verts[t.v1].pos();
         const glm::vec3& p2     = verts[t.v2].pos();
         glm::vec3        normal = cross(p1 - p0, p2 - p0);
         glm::vec3        nN     = glm::normalize(normal);
 
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 3; ++i)
+        {
             auto iters = posToVert.equal_range(verts[t.vs[i]].pos());
 
             for (auto t = iters.first; t != iters.second; ++t)
@@ -422,7 +485,8 @@ void recomputeNormals(std::vector<Vertex>& verts, std::vector<TriangleI>& tris) 
         }
     }
 
-    for (uint32 i = 0; i < verts.size(); ++i) {
+    for (uint32 i = 0; i < verts.size(); ++i)
+    {
         if (verts[i].normal() == glm::vec3(0.0f))
             verts[i].normal() = geometricN[i];
         else
@@ -437,8 +501,10 @@ static std::unordered_map<std::string, std::function<VertAndIndex()>> primitiveM
     {"quad", makeQuad},
     {"cone", makeCone}};
 
-std::unique_ptr<PrimitiveData> PrimitiveLoader::loadPrimitiveFromType(const std::string& type) {
-    if (!primitiveMap.contains(type)) {
+std::unique_ptr<PrimitiveData> PrimitiveLoader::loadPrimitiveFromType(const std::string& type)
+{
+    if (!primitiveMap.contains(type))
+    {
         LOGW("Primitive type not found: {}", type);
         return {};
     }

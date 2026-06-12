@@ -10,9 +10,13 @@
 #include "spdlog/fmt/bundled/os.h"
 #include "Core/Shader/SpirvShaderReflection.h"
 
+#include <regex>
+#include <sstream>
 #include <stack>
+#include <unordered_set>
 
-Shader::SHADER_LOAD_MODE getShaderMode(const std::string& ext) {
+Shader::SHADER_LOAD_MODE getShaderMode(const std::string& ext)
+{
     if (ext == "spv")
         return Shader::SPV;
     if (ext == "hlsl")
@@ -20,48 +24,79 @@ Shader::SHADER_LOAD_MODE getShaderMode(const std::string& ext) {
     return Shader::GLSL;
 }
 
-size_t Shader::getId() const {
+size_t Shader::getId() const
+{
     return id;
 }
 
-VkShaderStageFlagBits Shader::getStage() const {
+VkShaderStageFlagBits Shader::getStage() const
+{
     return stage;
 }
-Shader Shader::operator=(const Shader& other) {
+Shader Shader::operator=(const Shader& other)
+{
     return *this;
 }
 // Shader& Shader::operator=(const Shader& other) {
 //     return *this;
 // }
 
-VkShaderStageFlagBits find_shader_stage(const std::string& ext) {
-    if (ext == "vert") {
+VkShaderStageFlagBits find_shader_stage(const std::string& ext)
+{
+    if (ext == "vert")
+    {
         return VK_SHADER_STAGE_VERTEX_BIT;
-    } else if (ext == "frag") {
+    }
+    else if (ext == "frag")
+    {
         return VK_SHADER_STAGE_FRAGMENT_BIT;
-    } else if (ext == "comp") {
+    }
+    else if (ext == "comp")
+    {
         return VK_SHADER_STAGE_COMPUTE_BIT;
-    } else if (ext == "geom") {
+    }
+    else if (ext == "geom")
+    {
         return VK_SHADER_STAGE_GEOMETRY_BIT;
-    } else if (ext == "tesc") {
+    }
+    else if (ext == "tesc")
+    {
         return VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
-    } else if (ext == "tese") {
+    }
+    else if (ext == "tese")
+    {
         return VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
-    } else if (ext == "rgen") {
+    }
+    else if (ext == "rgen")
+    {
         return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
-    } else if (ext == "rahit") {
+    }
+    else if (ext == "rahit")
+    {
         return VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
-    } else if (ext == "rchit") {
+    }
+    else if (ext == "rchit")
+    {
         return VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
-    } else if (ext == "rmiss") {
+    }
+    else if (ext == "rmiss")
+    {
         return VK_SHADER_STAGE_MISS_BIT_KHR;
-    } else if (ext == "rint") {
+    }
+    else if (ext == "rint")
+    {
         return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
-    } else if (ext == "rcall") {
+    }
+    else if (ext == "rcall")
+    {
         return VK_SHADER_STAGE_CALLABLE_BIT_KHR;
-    } else if (ext == "mesh") {
+    }
+    else if (ext == "mesh")
+    {
         return VK_SHADER_STAGE_MESH_BIT_EXT;
-    } else if (ext == "task") {
+    }
+    else if (ext == "task")
+    {
         return VK_SHADER_STAGE_TASK_BIT_EXT;
     }
 
@@ -70,27 +105,100 @@ VkShaderStageFlagBits find_shader_stage(const std::string& ext) {
 
 static std::string SPV_CACHED_PATH = "spvcachedFiles/";
 
-static std::string GetSpvPathFromShaderPath(const std::string& path, const std::string& shaderDefinitions) {
+static std::string GetShaderVariantCacheSuffix(const std::string& shaderDefinitions)
+{
+    if (shaderDefinitions.empty())
+    {
+        return {};
+    }
+
+    std::stringstream stream;
+    stream << ".variant_" << std::hex << std::hash<std::string>{}(shaderDefinitions);
+    return stream.str();
+}
+
+static std::string GetSpvPathFromShaderPath(const std::string& path, const std::string& shaderDefinitions)
+{
     static std::string shaderFolder = "shaders/";
     size_t             idx          = path.find(shaderFolder);
-    if (idx == std::string::npos) {
+    if (idx == std::string::npos)
+    {
         LOGE("Failed to find shaders folder in shader path: {}", path.c_str());
     }
     idx += shaderFolder.size();
-    return path.substr(0, idx) + SPV_CACHED_PATH + path.substr(idx) + shaderDefinitions + ".spv";
+    return path.substr(0, idx) + SPV_CACHED_PATH + path.substr(idx) + GetShaderVariantCacheSuffix(shaderDefinitions) + ".spv";
 }
 
-static std::ofstream OpenOrCreateFile(const std::string& path) {
+static std::filesystem::file_time_type GetLatestShaderSourceWriteTime(const std::filesystem::path& shaderPath, std::unordered_set<std::string>& visited)
+{
+    std::error_code errorCode;
+    auto            normalizedPath = std::filesystem::weakly_canonical(shaderPath, errorCode);
+    if (errorCode)
+    {
+        normalizedPath = shaderPath.lexically_normal();
+    }
+
+    const auto key = normalizedPath.string();
+    if (visited.contains(key))
+    {
+        return (std::filesystem::file_time_type::min)();
+    }
+    visited.insert(key);
+
+    auto latestWriteTime = std::filesystem::last_write_time(normalizedPath, errorCode);
+    if (errorCode)
+    {
+        return (std::filesystem::file_time_type::min)();
+    }
+
+    std::ifstream file(normalizedPath);
+    if (!file)
+    {
+        return latestWriteTime;
+    }
+
+    static const std::regex includeRegex("^\\s*#\\s*include\\s+\"([^\"]+)\"");
+    std::string             line;
+    while (std::getline(file, line))
+    {
+        std::smatch match;
+        if (!std::regex_search(line, match, includeRegex))
+        {
+            continue;
+        }
+
+        const auto includePath      = normalizedPath.parent_path() / match[1].str();
+        const auto includeWriteTime = GetLatestShaderSourceWriteTime(includePath, visited);
+        if (includeWriteTime > latestWriteTime)
+        {
+            latestWriteTime = includeWriteTime;
+        }
+    }
+
+    return latestWriteTime;
+}
+
+static std::filesystem::file_time_type GetLatestShaderSourceWriteTime(const std::filesystem::path& shaderPath)
+{
+    std::unordered_set<std::string> visited;
+    return GetLatestShaderSourceWriteTime(shaderPath, visited);
+}
+
+static std::ofstream OpenOrCreateFile(const std::string& path)
+{
     std::filesystem::path             folder = std::filesystem::path(path).parent_path();
     std::stack<std::filesystem::path> folderToCreate;
-    while (true) {
-        if (std::filesystem::exists(folder)) {
+    while (true)
+    {
+        if (std::filesystem::exists(folder))
+        {
             break;
         }
         folderToCreate.push(folder);
         folder = folder.parent_path();
     }
-    while (!folderToCreate.empty()) {
+    while (!folderToCreate.empty())
+    {
         std::filesystem::create_directory(folderToCreate.top());
         folderToCreate.pop();
     }
@@ -98,28 +206,34 @@ static std::ofstream OpenOrCreateFile(const std::string& path) {
 }
 
 ShaderVariant::ShaderVariant(std::string&& preamble, std::vector<std::string>&& processes) : preamble{std::move(preamble)},
-                                                                                             processes{std::move(processes)} {
+                                                                                             processes{std::move(processes)}
+{
     update_id();
 }
 
-size_t ShaderVariant::get_id() const {
+size_t ShaderVariant::get_id() const
+{
     return id;
 }
 
-void ShaderVariant::add_definitions(const std::vector<std::string>& definitions) {
-    for (auto& definition : definitions) {
+void ShaderVariant::add_definitions(const std::vector<std::string>& definitions)
+{
+    for (auto& definition : definitions)
+    {
         add_define(definition);
     }
 }
 
-void ShaderVariant::add_define(const std::string& def) {
+void ShaderVariant::add_define(const std::string& def)
+{
     processes.push_back("D" + def);
 
     std::string tmp_def = def;
 
     // The "=" needs to turn into a space
     size_t pos_equal = tmp_def.find_first_of("=");
-    if (pos_equal != std::string::npos) {
+    if (pos_equal != std::string::npos)
+    {
         tmp_def[pos_equal] = ' ';
     }
 
@@ -128,7 +242,8 @@ void ShaderVariant::add_define(const std::string& def) {
     update_id();
 }
 
-void ShaderVariant::add_undefine(const std::string& undef) {
+void ShaderVariant::add_undefine(const std::string& undef)
+{
     processes.push_back("U" + undef);
 
     preamble.append("#undef " + undef + "\n");
@@ -136,45 +251,54 @@ void ShaderVariant::add_undefine(const std::string& undef) {
     update_id();
 }
 
-void ShaderVariant::add_runtime_array_size(const std::string& runtime_array_name, size_t size) {
-    if (runtime_array_sizes.find(runtime_array_name) == runtime_array_sizes.end()) {
+void ShaderVariant::add_runtime_array_size(const std::string& runtime_array_name, size_t size)
+{
+    if (runtime_array_sizes.find(runtime_array_name) == runtime_array_sizes.end())
+    {
         runtime_array_sizes.insert({runtime_array_name, size});
-    } else {
+    }
+    else
+    {
         runtime_array_sizes[runtime_array_name] = size;
     }
 }
 
-void ShaderVariant::set_runtime_array_sizes(const std::unordered_map<std::string, size_t>& sizes) {
+void ShaderVariant::set_runtime_array_sizes(const std::unordered_map<std::string, size_t>& sizes)
+{
     this->runtime_array_sizes = sizes;
 }
 
-const std::string& ShaderVariant::get_preamble() const {
+const std::string& ShaderVariant::get_preamble() const
+{
     return preamble;
 }
 
-const std::vector<std::string>& ShaderVariant::get_processes() const {
+const std::vector<std::string>& ShaderVariant::get_processes() const
+{
     return processes;
 }
 
-const std::unordered_map<std::string, size_t>& ShaderVariant::get_runtime_array_sizes() const {
+const std::unordered_map<std::string, size_t>& ShaderVariant::get_runtime_array_sizes() const
+{
     return runtime_array_sizes;
 }
 
-void ShaderVariant::clear() {
+void ShaderVariant::clear()
+{
     preamble.clear();
     processes.clear();
     runtime_array_sizes.clear();
     update_id();
 }
 
-void ShaderVariant::update_id() {
+void ShaderVariant::update_id()
+{
     std::hash<std::string> hasher{};
     id = hasher(preamble);
 }
 
-
-
-Shader::Shader(Device& device, const ShaderKey& key, VkShaderStageFlagBits spv_stage) : device(device) {
+Shader::Shader(Device& device, const ShaderKey& key, VkShaderStageFlagBits spv_stage) : device(device)
+{
     std::string           shaderFilePath = FileUtils::getShaderPath(key.path);
     auto                  shaderExt      = FileUtils::getFileExt(shaderFilePath);
     auto                  mode           = getShaderMode(shaderExt);
@@ -182,55 +306,73 @@ Shader::Shader(Device& device, const ShaderKey& key, VkShaderStageFlagBits spv_s
 
     auto defineString = key.variant.get_preamble();
 
-    if (shaderFilePath.ends_with(".spv")) {
+    if (shaderFilePath.ends_with(".spv"))
+    {
         mode  = SPV;
         stage = spv_stage;
-    } else {
+    }
+    else
+    {
         if (mode == GLSL)
             stage = find_shader_stage(FileUtils::getFileExt(shaderFilePath));
         else
             stage = key.stage;
         std::string spvPath = GetSpvPathFromShaderPath(shaderFilePath, defineString);
-        if (std::filesystem::exists(spvPath)) {
+        if (std::filesystem::exists(spvPath))
+        {
             auto spvUpdateTime    = std::filesystem::last_write_time(spvPath);
-            auto shaderUpdateTime = std::filesystem::last_write_time(shaderFilePath);
-            if (spvUpdateTime > shaderUpdateTime && !GlslCompiler::forceRecompile && !HlslCompiler::forceRecompile) {
+            auto shaderUpdateTime = mode == GLSL ? GetLatestShaderSourceWriteTime(shaderFilePath) : std::filesystem::last_write_time(shaderFilePath);
+            if (spvUpdateTime > shaderUpdateTime && !GlslCompiler::forceRecompile && !HlslCompiler::forceRecompile)
+            {
                 mode           = SPV;
                 shaderFilePath = spvPath;
             }
         }
     }
 
-    if (mode == SHADER_LOAD_MODE::SPV) {
+    if (mode == SHADER_LOAD_MODE::SPV)
+    {
         auto shaderSource = FileUtils::readShaderBinary(shaderFilePath);
-        if (shaderSource.empty()) {
+        if (shaderSource.empty())
+        {
             mode = getShaderMode(shaderExt);
         }
         spirvCode.assign(reinterpret_cast<const uint32_t*>(shaderSource.data()),
                          reinterpret_cast<const uint32_t*>(shaderSource.data() + shaderSource.size()));
     }
 
-    if (mode != SHADER_LOAD_MODE::SPV) {
+    if (mode != SHADER_LOAD_MODE::SPV)
+    {
         std::string shaderLog;
         auto        shaderBuffer   = FileUtils::readShaderBinary(shaderFilePath);
         bool        compileSuccess = false;
 
-        if (mode == SHADER_LOAD_MODE::HLSL) {
+        if (mode == SHADER_LOAD_MODE::HLSL)
+        {
             compileSuccess = HlslCompiler::compileToSpirv(stage, shaderBuffer, "main", spirvCode, shaderLog, shaderFilePath, key);
-            if (!compileSuccess) {
+            if (!compileSuccess)
+            {
                 LOGE("Failed to compile HLSL shader {}, Error: {}", shaderFilePath, shaderLog.c_str());
-            } else {
+            }
+            else
+            {
                 LOGI("HLSL shader compiled successfully {}", shaderFilePath.c_str());
             }
-        } else {
+        }
+        else
+        {
             compileSuccess = GlslCompiler::compileToSpirv(stage, shaderBuffer, key.entryPoint, spirvCode, shaderLog, shaderFilePath, key);
-            if (!compileSuccess) {
+            if (!compileSuccess)
+            {
                 LOGE("Failed to compile GLSL shader {}, Error: {}", shaderFilePath, shaderLog.c_str());
-            } else {
+            }
+            else
+            {
             }
         }
 
-        if (compileSuccess) {
+        if (compileSuccess)
+        {
             std::string   spvPath = GetSpvPathFromShaderPath(shaderFilePath, defineString);
             std::ofstream file    = OpenOrCreateFile(spvPath);
             file.write(reinterpret_cast<const char*>(spirvCode.data()), spirvCode.size() * sizeof(uint32_t));
@@ -249,17 +391,20 @@ Shader::Shader(Device& device, const ShaderKey& key, VkShaderStageFlagBits spv_s
     id = hasher(std::string(reinterpret_cast<const char*>(spirvCode.data()),
                             reinterpret_cast<const char*>(spirvCode.data() + spirvCode.size())));
 
-    if (!SpirvShaderReflection::reflectShaderResources(spirvCode, stage, resources)) {
+    if (!SpirvShaderReflection::reflectShaderResources(spirvCode, stage, resources))
+    {
         LOGE("Failed to reflect shader resources,Shader path: {}", shaderFilePath.c_str())
     }
 }
 
-Shader::~Shader() {
+Shader::~Shader()
+{
 
     // vkDestroyShaderModule(device.getHandle(), shader, nullptr);
 }
 
-VkPipelineShaderStageCreateInfo Shader::PipelineShaderStageCreateInfo() const {
+VkPipelineShaderStageCreateInfo Shader::PipelineShaderStageCreateInfo() const
+{
     VkPipelineShaderStageCreateInfo info{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
     info.stage  = stage;
     info.module = shader;

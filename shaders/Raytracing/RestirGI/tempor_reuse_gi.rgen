@@ -87,8 +87,8 @@ void main() {
     bool selected_history_sample      = false;
     bool found_history_surface        = false;
     float selected_target_pdf         = 0.0;
-    
-    
+
+
 
     if (current_reservoir.reservoirWeight > 0 &&
         current_reservoir.M > 0 &&

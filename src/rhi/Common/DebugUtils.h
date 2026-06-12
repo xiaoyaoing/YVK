@@ -6,21 +6,24 @@
 #define VK_CHECK_RESULT(f)                                                                                                                    \
     {                                                                                                                                         \
         VkResult res = (f);                                                                                                                   \
-        if (res != VK_SUCCESS) {                                                                                                              \
+        if (res != VK_SUCCESS)                                                                                                                \
+        {                                                                                                                                     \
             std::cout << "Fatal : VkResult is \"" << DebugUtils::errorString(res) << "\" in " << __FILE__ << " at line " << __LINE__ << "\n"; \
         }                                                                                                                                     \
     }
 
 #define CHECK_RESULT(f)                                                           \
     {                                                                             \
-        if (!(f)) {                                                               \
+        if (!(f))                                                                 \
+        {                                                                         \
             std::cout << "Fatal \""                                               \
                       << "\" in " << __FILE__ << " at line " << __LINE__ << "\n"; \
-            throw std::runtime_error("Fatal error");                    \
+            throw std::runtime_error("Fatal error");                              \
         }                                                                         \
     }
 
-class DebugUtils {
+class DebugUtils
+{
 public:
     static std::string errorString(VkResult errorCode);
 
@@ -39,7 +42,8 @@ public:
         VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
         VkDebugUtilsMessageTypeFlagsEXT             messageType,
         const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
-        void*                                       pUserData) {
+        void*                                       pUserData)
+    {
         return VK_FALSE;
     }
 

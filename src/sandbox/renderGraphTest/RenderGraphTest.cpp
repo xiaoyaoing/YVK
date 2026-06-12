@@ -16,9 +16,11 @@
 #include "Scene/SceneLoader/SceneLoaderInterface.h"
 #include "Scene/SceneLoader/gltfloader.h"
 
-void RenderGraphTest::drawFrame(RenderGraph& rg) {
+void RenderGraphTest::drawFrame(RenderGraph& rg)
+{
     rg.setCutUnUsedResources(false);
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->render(rg);
     }
 
@@ -29,7 +31,8 @@ void RenderGraphTest::drawFrame(RenderGraph& rg) {
     auto& blackBoard = rg.getBlackBoard();
 
     //ON PASS TWO SUBPASS
-    struct OnePassTwoSubPassDeferedShadingData {
+    struct OnePassTwoSubPassDeferedShadingData
+    {
 
         RenderGraphHandle albedo;
 
@@ -42,34 +45,36 @@ void RenderGraphTest::drawFrame(RenderGraph& rg) {
         RenderPassType type = RenderPassType::GRAPHICS;
     };
 
-    if (useSubpass) {
+    if (useSubpass)
+    {
 
         rg.addGraphicPass(
-            "gbuffer", [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
+            "gbuffer", [&](RenderGraph::Builder& builder, GraphicPassSettings& settings)
+            {
             auto albedo = rg.createTexture("albedo",
                                                      {
                                                              .extent = renderContext->getViewPortExtent(),
                                                              .useage = TextureUsage::SUBPASS_INPUT |
                                                                        TextureUsage::COLOR_ATTACHMENT
                                                      });
-    
+
             auto normal = rg.createTexture("normal",
                                                      {
                                                              .extent = renderContext->getViewPortExtent(),
                                                              .useage = TextureUsage::SUBPASS_INPUT |
                                                                        TextureUsage::COLOR_ATTACHMENT
-    
+
                                                      });
-    
+
             auto depth = rg.createTexture(DEPTH_IMAGE_NAME, {
                            .extent = renderContext->getViewPortExtent(),
                            .useage = TextureUsage::SUBPASS_INPUT |
                                      TextureUsage::DEPTH_ATTACHMENT
-    
+
                    });
-                    
+
              auto output = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
-    
+
             RenderGraphPassDescriptor desc;
             desc.setTextures({output, depth, albedo,normal}).addSubpass({.outputAttachments = {albedo, normal, depth}}).addSubpass({
                                             .inputAttachments = {
@@ -82,23 +87,25 @@ void RenderGraphTest::drawFrame(RenderGraph& rg) {
             blackBoard.put("albedo", albedo);
             blackBoard.put("normal", normal);
             blackBoard.put(DEPTH_IMAGE_NAME, depth);
-            blackBoard.put(RENDER_VIEW_PORT_IMAGE_NAME, output); }, [&](RenderPassContext& context) {
-    
+            blackBoard.put(RENDER_VIEW_PORT_IMAGE_NAME, output); },
+            [&](RenderPassContext& context)
+            {
+
             view->bindViewBuffer().bindViewShading();
-    
+
             renderContext->bindScene(commandBuffer,*scene).getPipelineState().setPipelineLayout(*pipelineLayouts.gBuffer).setDepthStencilState({.depthCompareOp =  VK_COMPARE_OP_GREATER});
-    
-            uint32_t instance_count= 0;    
+
+            uint32_t instance_count= 0;
             for(const auto & primitive : view->getMVisiblePrimitives()) {
                 renderContext->flushAndDrawIndexed(commandBuffer, primitive->indexCount, 1, primitive->firstIndex, primitive->firstVertex,instance_count++);
-            }              
+            }
             renderContext->nextSubpass(commandBuffer);
             renderContext->getPipelineState().setPipelineLayout(*pipelineLayouts.lighting);
             renderContext->getPipelineState().setDepthStencilState({.depthTestEnable = false});
-    
-                
+
+
             renderContext->bindImage(0, blackBoard.getImageView("albedo")).bindImage(1, blackBoard.getImageView(DEPTH_IMAGE_NAME)).bindImage(2, blackBoard.getImageView("normal"));
-                
+
             renderContext->getPipelineState().setRasterizationState({
                                                                             .cullMode = VK_CULL_MODE_NONE
                                                                     });
@@ -106,38 +113,45 @@ void RenderGraphTest::drawFrame(RenderGraph& rg) {
     }
 }
 
-void RenderGraphTest::prepare() {
+void RenderGraphTest::prepare()
+{
     GlslCompiler::setForceRecompile(false);
     Application::prepare();
     passes.emplace_back(std::make_unique<GBufferPass>());
     passes.emplace_back(std::make_unique<ShadowMapPass>());
-    passes.emplace_back(std::make_unique<LightingPass>());
+    passes.emplace_back(std::make_unique<RasterLightingPass>());
     passes.emplace_back(std::make_unique<SSGIPass>());
 
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->init();
     }
     sceneLoadingConfig.indexType = VK_INDEX_TYPE_UINT32;
     loadScene(config.getScenePath());
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->setView(view.get());
     }
 }
 
-RenderGraphTest::RenderGraphTest() : Application("Defered Rendering Sponza", FileUtils::getResourcePath("render.json")) {
+RenderGraphTest::RenderGraphTest() : Application("Defered Rendering Sponza", FileUtils::getResourcePath("render.json"))
+{
     addDeviceExtension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
     GlslCompiler::setForceRecompile(false);
 }
 
-void RenderGraphTest::onUpdateGUI() {
+void RenderGraphTest::onUpdateGUI()
+{
     gui->checkBox("Use subpasses", &useSubpass);
-    for (auto& pass : passes) {
+    for (auto& pass : passes)
+    {
         pass->updateGui();
     }
 }
 
 #ifdef YVK_STANDALONE_APP
-int main() {
+int main()
+{
     auto example = new RenderGraphTest();
     example->prepare();
     example->mainloop();

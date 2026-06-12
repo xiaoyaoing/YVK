@@ -2,7 +2,8 @@
 #include "VxgiCommon.h"
 #include "Core/Images/Sampler.h"
 #include "RenderPasses/RenderPassBase.h"
-class CopyAlphaPass : public PassBase {
+class CopyAlphaPass : public PassBase
+{
 public:
     void render(RenderGraph& rg) override;
     void init() override;

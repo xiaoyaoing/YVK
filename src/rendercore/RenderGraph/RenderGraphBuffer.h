@@ -4,12 +4,12 @@
 #include "Common/Enums.h"
 #include "Core/Device/Device.h"
 
-
-
-class RenderGraphBuffer : public ResourceNode {
+class RenderGraphBuffer : public ResourceNode
+{
 public:
     using Usage = BufferAccess;
-    struct Descriptor {
+    struct Descriptor
+    {
         VkDeviceSize   size{};
         BufferUsage    usage;
         VmaMemoryUsage memoryUsage{VMA_MEMORY_USAGE_GPU_ONLY};

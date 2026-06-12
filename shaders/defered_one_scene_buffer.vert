@@ -24,7 +24,7 @@ void main(void)
     mat4  matrix = primitive_infos[primitive_id].model;
     mat4  matrixIT = primitive_infos[primitive_id].modelIT;
     vec4 pos = matrix  * vec4(position, 1.0f);
-    
+
     o_uv = texcoord_0;
 
     o_normal = normalize((matrixIT * vec4(normal, 0.0f)).xyz);

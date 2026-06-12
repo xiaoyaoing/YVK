@@ -3,13 +3,16 @@
 #include "RenderTarget.h"
 #include "Images/ImageUtil.h"
 
-struct AttachmentReference {
+struct AttachmentReference
+{
     uint32_t     attachment;
     VulkanLayout layout;
 };
 
-VulkanLayout getVulkanLayout(VkImageLayout layout, VkFormat format) {
-    switch (layout) {
+VulkanLayout getVulkanLayout(VkImageLayout layout, VkFormat format)
+{
+    switch (layout)
+    {
         case VK_IMAGE_LAYOUT_UNDEFINED:
             return VulkanLayout::UNDEFINED;
         case VK_IMAGE_LAYOUT_GENERAL:
@@ -35,65 +38,86 @@ VulkanLayout getVulkanLayout(VkImageLayout layout, VkFormat format) {
 }
 
 void setAttachmentLayouts(std::vector<VkSubpassDescription>     subpassDescs,
-                          std::vector<VkAttachmentDescription>& attachments) {
-    for (const auto& subpass : subpassDescs) {
-        for (int i = 0; i < subpass.colorAttachmentCount; i++) {
+                          std::vector<VkAttachmentDescription>& attachments)
+{
+    for (const auto& subpass : subpassDescs)
+    {
+        for (int i = 0; i < subpass.colorAttachmentCount; i++)
+        {
             auto& reference = subpass.pColorAttachments[i];
-            if (attachments[reference.attachment].initialLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED)) {
+            if (attachments[reference.attachment].initialLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED))
+            {
                 attachments[reference.attachment].initialLayout = reference.layout;
             }
         }
 
-        for (int i = 0; i < subpass.inputAttachmentCount; i++) {
+        for (int i = 0; i < subpass.inputAttachmentCount; i++)
+        {
             auto& reference = subpass.pInputAttachments[i];
-            if (attachments[reference.attachment].initialLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED)) {
+            if (attachments[reference.attachment].initialLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED))
+            {
                 attachments[reference.attachment].initialLayout = reference.layout;
             }
         }
 
-        if (subpass.pDepthStencilAttachment) {
+        if (subpass.pDepthStencilAttachment)
+        {
             auto& reference = *subpass.pDepthStencilAttachment;
-            if (attachments[reference.attachment].initialLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED)) {
+            if (attachments[reference.attachment].initialLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED))
+            {
                 attachments[reference.attachment].initialLayout = reference.layout;
             }
         }
 
-        if (subpass.pResolveAttachments) {
-            for (int i = 0; i < subpass.colorAttachmentCount; i++) {
+        if (subpass.pResolveAttachments)
+        {
+            for (int i = 0; i < subpass.colorAttachmentCount; i++)
+            {
                 auto& reference = subpass.pResolveAttachments[i];
-                if (attachments[reference.attachment].initialLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED)) {
+                if (attachments[reference.attachment].initialLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED))
+                {
                     attachments[reference.attachment].initialLayout = reference.layout;
                 }
             }
         }
     }
 
-    for (const auto& subpass : subpassDescs) {
-        for (int i = 0; i < subpass.colorAttachmentCount; i++) {
+    for (const auto& subpass : subpassDescs)
+    {
+        for (int i = 0; i < subpass.colorAttachmentCount; i++)
+        {
             auto& reference = subpass.pColorAttachments[i];
-            if (attachments[reference.attachment].finalLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED)) {
+            if (attachments[reference.attachment].finalLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED))
+            {
                 attachments[reference.attachment].finalLayout = reference.layout;
             }
         }
 
-        for (int i = 0; i < subpass.inputAttachmentCount; i++) {
+        for (int i = 0; i < subpass.inputAttachmentCount; i++)
+        {
             auto& reference = subpass.pInputAttachments[i];
-            if (attachments[reference.attachment].finalLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED)) {
+            if (attachments[reference.attachment].finalLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED))
+            {
                 attachments[reference.attachment].finalLayout = reference.layout;
             }
         }
 
-        if (subpass.pDepthStencilAttachment) {
+        if (subpass.pDepthStencilAttachment)
+        {
             auto& reference = *subpass.pDepthStencilAttachment;
-            if (attachments[reference.attachment].finalLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED)) {
+            if (attachments[reference.attachment].finalLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED))
+            {
                 attachments[reference.attachment].finalLayout = reference.layout;
             }
         }
 
-        if (subpass.pResolveAttachments) {
-            for (int i = 0; i < subpass.colorAttachmentCount; i++) {
+        if (subpass.pResolveAttachments)
+        {
+            for (int i = 0; i < subpass.colorAttachmentCount; i++)
+            {
                 auto& reference = subpass.pResolveAttachments[i];
-                if (attachments[reference.attachment].finalLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED)) {
+                if (attachments[reference.attachment].finalLayout == ImageUtil::getVkImageLayout(VulkanLayout::UNDEFINED))
+                {
                     attachments[reference.attachment].finalLayout = reference.layout;
                 }
             }
@@ -103,27 +127,33 @@ void setAttachmentLayouts(std::vector<VkSubpassDescription>     subpassDescs,
     {
         auto& subpass = subpassDescs.back();
 
-        for (size_t k = 0U; k < subpass.colorAttachmentCount; ++k) {
+        for (size_t k = 0U; k < subpass.colorAttachmentCount; ++k)
+        {
             const auto& reference                         = subpass.pColorAttachments[k];
             attachments[reference.attachment].finalLayout = reference.layout;
         }
 
-        for (size_t k = 0U; k < subpass.inputAttachmentCount; ++k) {
+        for (size_t k = 0U; k < subpass.inputAttachmentCount; ++k)
+        {
             const auto& reference                         = subpass.pInputAttachments[k];
             attachments[reference.attachment].finalLayout = reference.layout;
 
-            if (isDepthOrStencilFormat(attachments[reference.attachment].format)) {
+            if (isDepthOrStencilFormat(attachments[reference.attachment].format))
+            {
                 subpass.pDepthStencilAttachment = nullptr;
             }
         }
 
-        if (subpass.pDepthStencilAttachment) {
+        if (subpass.pDepthStencilAttachment)
+        {
             const auto& reference                         = *subpass.pDepthStencilAttachment;
             attachments[reference.attachment].finalLayout = reference.layout;
         }
 
-        if (subpass.pResolveAttachments) {
-            for (size_t k = 0U; k < subpass.colorAttachmentCount; ++k) {
+        if (subpass.pResolveAttachments)
+        {
+            for (size_t k = 0U; k < subpass.colorAttachmentCount; ++k)
+            {
                 const auto& reference                         = subpass.pResolveAttachments[k];
                 attachments[reference.attachment].finalLayout = reference.layout;
             }
@@ -131,11 +161,14 @@ void setAttachmentLayouts(std::vector<VkSubpassDescription>     subpassDescs,
     }
 }
 
-std::vector<VkSubpassDependency> getSubpassDependency(const size_t subpassCount) {
+std::vector<VkSubpassDependency> getSubpassDependency(const size_t subpassCount)
+{
     std::vector<VkSubpassDependency> dependencies(subpassCount - 1);
 
-    if (subpassCount > 1) {
-        for (uint32_t i = 0; i < (dependencies.size()); ++i) {
+    if (subpassCount > 1)
+    {
+        for (uint32_t i = 0; i < (dependencies.size()); ++i)
+        {
             // Transition input attachments from color attachment to shader read
             dependencies[i].srcSubpass      = i;
             dependencies[i].dstSubpass      = i + 1;
@@ -150,22 +183,26 @@ std::vector<VkSubpassDependency> getSubpassDependency(const size_t subpassCount)
     return dependencies;
 }
 
-RenderPass::~RenderPass() {
+RenderPass::~RenderPass()
+{
     vkDestroyRenderPass(device.getHandle(), _pass, nullptr);
 }
 
 RenderPass::RenderPass(RenderPass&& other) : _pass(other._pass), device(other.device),
                                              colorOutputCount(other.colorOutputCount),
                                              subpassInputLayouts(other.subpassInputLayouts),
-                                             attachmentFinalLayouts(other.attachmentFinalLayouts) {
+                                             attachmentFinalLayouts(other.attachmentFinalLayouts)
+{
     other._pass = VK_NULL_HANDLE;
 }
 
 RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachments, const std::vector<SubpassInfo>& subpasses)
-    : device(device) {
+    : device(device)
+{
     std::vector<VkAttachmentDescription> attachmentDescriptions;
     //对于一个渲染pass来说 attachment说明了这个渲染过程中需要用的image资源
-    for (int i = 0; i < attachments.size(); i++) {
+    for (int i = 0; i < attachments.size(); i++)
+    {
         VkAttachmentDescription attachmentDescription{};
         attachmentDescription.format        = attachments[i].format;
         attachmentDescription.samples       = attachments[i].samples;
@@ -193,14 +230,18 @@ RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachment
     std::vector<std::vector<VkAttachmentReference>> depthResolveAttachments{subpass_count};
     std::vector<VkSubpassDescription>               subpassDescriptions;
     subpassDescriptions.reserve(subpass_count);
-    if (subpasses.empty()) {
+    if (subpasses.empty())
+    {
         VkSubpassDescription subpass_description{};
         subpass_description.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
         uint32_t default_depth_stencilAttachment{VK_ATTACHMENT_UNUSED};
 
-        for (uint32_t k = 0U; k < (attachmentDescriptions.size()); ++k) {
-            if (isDepthOrStencilFormat(attachments[k].format)) {
-                if (default_depth_stencilAttachment == VK_ATTACHMENT_UNUSED) {
+        for (uint32_t k = 0U; k < (attachmentDescriptions.size()); ++k)
+        {
+            if (isDepthOrStencilFormat(attachments[k].format))
+            {
+                if (default_depth_stencilAttachment == VK_ATTACHMENT_UNUSED)
+                {
                     default_depth_stencilAttachment = k;
                 }
                 continue;
@@ -212,7 +253,8 @@ RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachment
         subpass_description.pColorAttachments    = colorAttachments[0].data();
         subpass_description.colorAttachmentCount = toUint32(colorAttachments[0].size());
 
-        if (default_depth_stencilAttachment != VK_ATTACHMENT_UNUSED) {
+        if (default_depth_stencilAttachment != VK_ATTACHMENT_UNUSED)
+        {
             VkAttachmentReference reference{default_depth_stencilAttachment, ImageUtil::getVkImageLayout(VulkanLayout::DEPTH_ATTACHMENT)};
 
             depthStencilAttachments[0].push_back(reference);
@@ -221,10 +263,14 @@ RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachment
         }
 
         subpassDescriptions.push_back(subpass_description);
-    } else {
-        for (int i = 0; i < subpasses.size(); i++) {
+    }
+    else
+    {
+        for (int i = 0; i < subpasses.size(); i++)
+        {
             auto& subPass = subpasses[i];
-            for (auto& inputAttachment : subPass.inputAttachments) {
+            for (auto& inputAttachment : subPass.inputAttachments)
+            {
                 auto defaultLayout = isDepthOrStencilFormat(attachmentDescriptions[inputAttachment].format) ? VulkanLayout::DEPTH_READ_ONLY : VulkanLayout::READ_ONLY;
                 // : VK_IMAGE_LAYOUT_GENERAL;
                 // auto initialLayout = ImageUtil::getVkImageLayout()
@@ -236,24 +282,28 @@ RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachment
                 subpassInputLayouts[i].emplace_back(std::pair{inputAttachment, defaultLayout});
             }
 
-            for (auto& outputAttachment : subPass.outputAttachments) {
-                if (!isDepthOrStencilFormat(attachmentDescriptions[outputAttachment].format)) {
+            for (auto& outputAttachment : subPass.outputAttachments)
+            {
+                if (!isDepthOrStencilFormat(attachmentDescriptions[outputAttachment].format))
+                {
                     auto                  initialLayout = ImageUtil::getVkImageLayout(ImageUtil::chooseVulkanLayout(attachments[outputAttachment].initial_layout, VulkanLayout::COLOR_ATTACHMENT));
                     VkAttachmentReference ref{outputAttachment, initialLayout};
                     colorAttachments[i].push_back(ref);
                 }
             }
 
-            for (auto& colorResolveAttachment : subPass.colorResolveAttachments) {
+            for (auto& colorResolveAttachment : subPass.colorResolveAttachments)
+            {
                 VkAttachmentReference ref{colorResolveAttachment, ImageUtil::getVkImageLayout(attachments[colorResolveAttachment].initial_layout)};
                 colorResolveAttachments[i].push_back(ref);
             }
             // 如果有深度测试
-            if (!subPass.disableDepthStencilAttachment) {
-                auto it = std::find_if(attachments.begin(), attachments.end(), [](const Attachment attachment) {
-                    return isDepthOrStencilFormat(attachment.format);
-                });
-                if (it != attachments.end()) {
+            if (!subPass.disableDepthStencilAttachment)
+            {
+                auto it = std::find_if(attachments.begin(), attachments.end(), [](const Attachment attachment)
+                                       { return isDepthOrStencilFormat(attachment.format); });
+                if (it != attachments.end())
+                {
 
                     uint32_t iDepthStencil = std::distance(attachments.begin(), it);
 
@@ -278,7 +328,8 @@ RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachment
 
             subpassDescription.pDepthStencilAttachment = nullptr;
 
-            if (!depthStencilAttachments[i].empty()) {
+            if (!depthStencilAttachments[i].empty())
+            {
                 subpassDescription.pDepthStencilAttachment = depthStencilAttachments[i].data();
             }
 
@@ -287,7 +338,8 @@ RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachment
     }
     setAttachmentLayouts(subpassDescriptions, attachmentDescriptions);
 
-    for (int i = 0; i < subpass_count; i++) {
+    for (int i = 0; i < subpass_count; i++)
+    {
         VkSubpassDescription subpassDescription{};
         subpassDescription.pipelineBindPoint    = VK_PIPELINE_BIND_POINT_GRAPHICS;
         subpassDescription.inputAttachmentCount = inputAttachments[i].size();
@@ -295,7 +347,8 @@ RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachment
     }
 
     colorOutputCount.reserve(subpass_count);
-    for (size_t i = 0; i < subpass_count; i++) {
+    for (size_t i = 0; i < subpass_count; i++)
+    {
         colorOutputCount.push_back(toUint32(colorAttachments[i].size()));
     }
 
@@ -310,14 +363,16 @@ RenderPass::RenderPass(Device& device, const std::vector<Attachment>& attachment
     renderPassInfo.dependencyCount = subpassDependencies.size();
     renderPassInfo.pDependencies   = subpassDependencies.data();
 
-    for (const auto& attachmentDesc : attachmentDescriptions) {
+    for (const auto& attachmentDesc : attachmentDescriptions)
+    {
         attachmentFinalLayouts.push_back(getVulkanLayout(attachmentDesc.finalLayout, attachmentDesc.format));
     }
 
     VK_CHECK_RESULT(vkCreateRenderPass(device.getHandle(), &renderPassInfo, nullptr, &_pass))
 }
 
-const uint32_t RenderPass::getColorOutputCount(uint32_t subpass_index) const {
+const uint32_t RenderPass::getColorOutputCount(uint32_t subpass_index) const
+{
     return colorOutputCount[subpass_index];
 }
 

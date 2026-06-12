@@ -4,7 +4,8 @@
 #include <map>
 class DescriptorLayout;
 
-class PipelineLayout {
+class PipelineLayout
+{
 public:
     PipelineLayout(Device& device, const ShaderPipelineKey& shaderPaths);
 
@@ -12,7 +13,7 @@ public:
 
     VkPipelineLayout getHandle() const;
 
-    const std::vector<const Shader *>& getShaders() const;
+    const std::vector<const Shader*>& getShaders() const;
 
     const Shader& getShader(VkShaderStageFlagBits stage) const;
 
@@ -33,6 +34,6 @@ private:
     VkPipelineLayout                                     layout;
     Device&                                              device;
     std::map<uint32_t, DescriptorLayout*>                descriptorLayouts;
-    std::vector<const Shader *>                                  shaders;
+    std::vector<const Shader*>                           shaders;
     std::map<std::uint32_t, std::vector<ShaderResource>> shaderSets;
 };

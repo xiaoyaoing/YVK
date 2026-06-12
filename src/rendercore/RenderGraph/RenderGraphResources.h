@@ -2,7 +2,6 @@
 
 #include "RenderGraphTexture.h"
 
-
 class RenderGraph;
 
 class PassNode;

@@ -9,16 +9,19 @@
 #include <mutex>
 #include <unordered_set>
 
-namespace {
-constexpr bool kEnableDestroyImageView = true;
-std::mutex imageViewLifetimeMutex;
-std::unordered_set<VkImageView> destroyedImageViews;
-}
+namespace
+{
+    constexpr bool                  kEnableDestroyImageView = true;
+    std::mutex                      imageViewLifetimeMutex;
+    std::unordered_set<VkImageView> destroyedImageViews;
+}// namespace
 
 ImageView::ImageView(Image& image, VkImageViewType view_type, VkFormat format, uint32_t mip_level, uint32_t base_array_layer, uint32_t n_mip_levels, uint32_t n_array_layers) : image(image),
                                                                                                                                                                                 _device(image.getDevice()),
-                                                                                                                                                                                _format{format} {
-    if (format == VK_FORMAT_UNDEFINED) {
+                                                                                                                                                                                _format{format}
+{
+    if (format == VK_FORMAT_UNDEFINED)
+    {
         _format = format;
     }
     //
@@ -29,9 +32,12 @@ ImageView::ImageView(Image& image, VkImageViewType view_type, VkFormat format, u
     subResourceRange.levelCount     = n_mip_levels == 0 ? image.getSubresource().mipLevel : n_mip_levels;
     subResourceRange.layerCount     = n_array_layers == 0 ? image.getSubresource().arrayLayer : n_array_layers;
 
-    if (isDepthOnlyFormat(format)) {
+    if (isDepthOnlyFormat(format))
+    {
         subResourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-    } else {
+    }
+    else
+    {
         subResourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     }
 
@@ -42,7 +48,8 @@ ImageView::ImageView(Image& image, VkImageViewType view_type, VkFormat format, u
     imageViewInfo.format           = format;
     imageViewInfo.subresourceRange = subResourceRange;
 
-    if(view_type == VK_IMAGE_VIEW_TYPE_1D) {
+    if (view_type == VK_IMAGE_VIEW_TYPE_1D)
+    {
         // DebugBreak();
     }
     VK_CHECK_RESULT(vkCreateImageView(_device.getHandle(), &imageViewInfo, nullptr, &_view));
@@ -53,32 +60,39 @@ ImageView::ImageView(Image& image, VkImageViewType view_type, VkFormat format, u
     image.addView(this);
 }
 
-VkFormat ImageView::getFormat() const {
+VkFormat ImageView::getFormat() const
+{
     return _format;
 }
 
-const VkImageSubresourceRange& ImageView::getSubResourceRange() const {
+const VkImageSubresourceRange& ImageView::getSubResourceRange() const
+{
     return subResourceRange;
 }
 
-ImageView::~ImageView() {
-    if (_view != VK_NULL_HANDLE) {
+ImageView::~ImageView()
+{
+    if (_view != VK_NULL_HANDLE)
+    {
         {
             std::lock_guard<std::mutex> lock(imageViewLifetimeMutex);
             destroyedImageViews.insert(_view);
         }
-        if (kEnableDestroyImageView) {
+        if (kEnableDestroyImageView)
+        {
             vkDestroyImageView(_device.getHandle(), _view, nullptr);
         }
     }
 }
 
 ImageView::ImageView(ImageView&& other) : image(other.image), _device(other._device), _format(other._format),
-                                          subResourceRange(other.subResourceRange) {
+                                          subResourceRange(other.subResourceRange)
+{
     other._view = VK_NULL_HANDLE;
 }
 
-bool ImageView::wasDestroyed(VkImageView handle) {
+bool ImageView::wasDestroyed(VkImageView handle)
+{
     std::lock_guard<std::mutex> lock(imageViewLifetimeMutex);
     return destroyedImageViews.contains(handle);
 }

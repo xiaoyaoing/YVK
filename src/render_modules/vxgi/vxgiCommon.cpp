@@ -10,69 +10,81 @@
 #include <ext/matrix_clip_space.hpp>
 #include <ext/matrix_transform.hpp>
 
-struct VxgiContext::VxgiContextImpl {
-    Scene*              scene;
-    std::vector<BBox>   bboxes;
-    std::vector<ClipmapRegion> * clipmapRegions = nullptr;
-    ClipmapUpdatePolicy clipmapUpdatePolicy;
-    bool useConservativeRasterization;
-    VxgiConfig config;
-    
+struct VxgiContext::VxgiContextImpl
+{
+    Scene*                      scene;
+    std::vector<BBox>           bboxes;
+    std::vector<ClipmapRegion>* clipmapRegions = nullptr;
+    ClipmapUpdatePolicy         clipmapUpdatePolicy;
+    bool                        useConservativeRasterization;
+    VxgiConfig                  config;
+
     std::vector<std::unique_ptr<Buffer>> voxelProjectionBuffers;
-    std::vector<bool> curFrameBufferUpdated;
+    std::vector<bool>                    curFrameBufferUpdated;
 };
 
-VxgiContext::VxgiContext() {
+VxgiContext::VxgiContext()
+{
     mImpl = new VxgiContextImpl();
     // mImpl->voxelProjectionBuffers.resize(CLIP_MAP_LEVEL_COUNT,nullptr);
-    mImpl->curFrameBufferUpdated.resize(CLIP_MAP_LEVEL_COUNT,false);
+    mImpl->curFrameBufferUpdated.resize(CLIP_MAP_LEVEL_COUNT, false);
 }
 
-VxgiContext& VxgiContext::getInstance() {
+VxgiContext& VxgiContext::getInstance()
+{
     static VxgiContext instance;
     return instance;
 }
 
-std::vector<BBox>& VxgiContext::getBBoxes() {
+std::vector<BBox>& VxgiContext::getBBoxes()
+{
     return getInstance().mImpl->bboxes;
 }
-bool VxgiContext::UseConservativeRasterization() {
+bool VxgiContext::UseConservativeRasterization()
+{
     return getInstance().mImpl->useConservativeRasterization;
 }
-VxgiConfig& VxgiContext::getConfig() {
+VxgiConfig& VxgiContext::getConfig()
+{
     return getInstance().mImpl->config;
 }
 
-void VxgiContext::Gui() {
+void VxgiContext::Gui()
+{
     ImGui::Checkbox("Use Conservative Rasterization", &VxgiContext::getConfig().useConservativeRasterization);
     ImGui::Checkbox("Use Down Sample", &VxgiContext::getConfig().useDownSample);
     ImGui::Checkbox("Use MSAA", &VxgiContext::getConfig().useMsaa);
 }
 
-
-std::vector<ClipmapRegion>& VxgiContext::getClipmapRegions() {
-    if (getInstance().mImpl->clipmapRegions == nullptr) {
-       LOGE("Clipmap regions are not set")
+std::vector<ClipmapRegion>& VxgiContext::getClipmapRegions()
+{
+    if (getInstance().mImpl->clipmapRegions == nullptr)
+    {
+        LOGE("Clipmap regions are not set")
     }
     return *getInstance().mImpl->clipmapRegions;
 }
-void VxgiContext::setClipmapRegions(std::vector<ClipmapRegion>& regions) {
+void VxgiContext::setClipmapRegions(std::vector<ClipmapRegion>& regions)
+{
     getInstance().mImpl->clipmapRegions = &regions;
 }
 
-ClipmapUpdatePolicy& VxgiContext::getClipmapUpdatePolicy() {
+ClipmapUpdatePolicy& VxgiContext::getClipmapUpdatePolicy()
+{
     return getInstance().mImpl->clipmapUpdatePolicy;
 }
 
-struct ViewPortMatrix {
+struct ViewPortMatrix
+{
     glm::mat4 uViewProj[3];
     glm::mat4 uViewProjIt[3];
 };
 
-
- Buffer* VxgiContext::GetVoxelProjectionBuffer(int clipmapLevel) {
-    if (getInstance().mImpl->curFrameBufferUpdated[clipmapLevel]) {
-       return getInstance().mImpl->voxelProjectionBuffers[clipmapLevel].get();
+Buffer* VxgiContext::GetVoxelProjectionBuffer(int clipmapLevel)
+{
+    if (getInstance().mImpl->curFrameBufferUpdated[clipmapLevel])
+    {
+        return getInstance().mImpl->voxelProjectionBuffers[clipmapLevel].get();
     }
     ViewPortMatrix viewProj;
 
@@ -86,66 +98,73 @@ struct ViewPortMatrix {
 
     // Project along +X, rasterizing YZ onto the viewport.
     {
-        glm::vec3 dir = glm::vec3(1.0f, 0.0f, 0.0f);
-        glm::vec3 eye = center - dir * (halfExtent.x + kEpsilon);
-        glm::mat4 view = glm::lookAtLH(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
-        glm::mat4 proj = glm::orthoLH_ZO(-halfExtent.z, halfExtent.z, -halfExtent.y, halfExtent.y, 0.0f, regionSize.x + 2.0f * kEpsilon);
+        glm::vec3 dir         = glm::vec3(1.0f, 0.0f, 0.0f);
+        glm::vec3 eye         = center - dir * (halfExtent.x + kEpsilon);
+        glm::mat4 view        = glm::lookAtLH(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 proj        = glm::orthoLH_ZO(-halfExtent.z, halfExtent.z, -halfExtent.y, halfExtent.y, 0.0f, regionSize.x + 2.0f * kEpsilon);
         viewProj.uViewProj[0] = proj * view;
     }
 
     // Project along +Y, rasterizing XZ onto the viewport.
     {
-        glm::vec3 dir = glm::vec3(0.0f, 1.0f, 0.0f);
-        glm::vec3 eye = center - dir * (halfExtent.y + kEpsilon);
-        glm::mat4 view = glm::lookAtLH(eye, center, glm::vec3(0.0f, 0.0f, -1.0f));
-        glm::mat4 proj = glm::orthoLH_ZO(-halfExtent.x, halfExtent.x, -halfExtent.z, halfExtent.z, 0.0f, regionSize.y + 2.0f * kEpsilon);
+        glm::vec3 dir         = glm::vec3(0.0f, 1.0f, 0.0f);
+        glm::vec3 eye         = center - dir * (halfExtent.y + kEpsilon);
+        glm::mat4 view        = glm::lookAtLH(eye, center, glm::vec3(0.0f, 0.0f, -1.0f));
+        glm::mat4 proj        = glm::orthoLH_ZO(-halfExtent.x, halfExtent.x, -halfExtent.z, halfExtent.z, 0.0f, regionSize.y + 2.0f * kEpsilon);
         viewProj.uViewProj[1] = proj * view;
     }
 
     // Project along +Z, rasterizing XY onto the viewport.
     {
-        glm::vec3 dir = glm::vec3(0.0f, 0.0f, 1.0f);
-        glm::vec3 eye = center - dir * (halfExtent.z + kEpsilon);
-        glm::mat4 view = glm::lookAtLH(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
-        glm::mat4 proj = glm::orthoLH_ZO(-halfExtent.x, halfExtent.x, -halfExtent.y, halfExtent.y, 0.0f, regionSize.z + 2.0f * kEpsilon);
+        glm::vec3 dir         = glm::vec3(0.0f, 0.0f, 1.0f);
+        glm::vec3 eye         = center - dir * (halfExtent.z + kEpsilon);
+        glm::mat4 view        = glm::lookAtLH(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 proj        = glm::orthoLH_ZO(-halfExtent.x, halfExtent.x, -halfExtent.y, halfExtent.y, 0.0f, regionSize.z + 2.0f * kEpsilon);
         viewProj.uViewProj[2] = proj * view;
     }
 
-    for (int i = 0; i < 3; i++) {
-       // viewProj.uViewProj[i]   = proj[i] * viewProj.uViewProj[i];
-       viewProj.uViewProjIt[i] = glm::inverse(viewProj.uViewProj[i]);
+    for (int i = 0; i < 3; i++)
+    {
+        // viewProj.uViewProj[i]   = proj[i] * viewProj.uViewProj[i];
+        viewProj.uViewProjIt[i] = glm::inverse(viewProj.uViewProj[i]);
     }
-    if (getInstance().mImpl->voxelProjectionBuffers.empty()) {
-       for (int i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
-           getInstance().mImpl->voxelProjectionBuffers.push_back(std::make_unique<Buffer>(g_context->getDevice(), sizeof(ViewPortMatrix), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU));
-       }
+    if (getInstance().mImpl->voxelProjectionBuffers.empty())
+    {
+        for (int i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+        {
+            getInstance().mImpl->voxelProjectionBuffers.push_back(std::make_unique<Buffer>(g_context->getDevice(), sizeof(ViewPortMatrix), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU));
+        }
     }
     getInstance().mImpl->voxelProjectionBuffers[clipmapLevel]->uploadData(&viewProj, sizeof(ViewPortMatrix));
     getInstance().mImpl->curFrameBufferUpdated[clipmapLevel] = true;
     return getInstance().mImpl->voxelProjectionBuffers[clipmapLevel].get();
 }
-void VxgiContext::SetVoxelzationViewPortPipelineState(CommandRecorder& recorder, glm::uvec3 viewportSize) {
-     auto& commandBuffer = recorder.getCommandBuffer();
-     recorder.getPipelineState().setViewportState({.viewportCount = 3, .scissorCount = 3});
-     recorder.getPipelineState().setDepthStencilState({.depthTestEnable = false, .depthWriteEnable = false});
-     recorder.getPipelineState().setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
-     std::vector<VkViewport> viewports{
-         vkCommon::initializers::viewport(float(viewportSize.x), float(viewportSize.y), 0.0f, 1.0f, false),
-         vkCommon::initializers::viewport(float(viewportSize.z), float(viewportSize.x), 0.0f, 1.0f, false),
-         vkCommon::initializers::viewport(float(viewportSize.x), float(viewportSize.y), 0.0f, 1.0f, false)};
-     std::vector<VkRect2D> scissors{
-            {{0, 0}, {viewportSize.z, viewportSize.y}},
-            {{0, 0}, {viewportSize.x, viewportSize.z}},
-            {{0, 0}, {viewportSize.x, viewportSize.y}}};
-     commandBuffer.setViewport(0, viewports);
-     commandBuffer.setScissor(0, scissors);
-     if (VxgiContext::getConfig().useConservativeRasterization) {
-         recorder.getPipelineState().enableConservativeRasterization(g_context->getDevice().getPhysicalDevice());
-     }
-     if (VxgiContext::getConfig().useMsaa) {
-         recorder.getPipelineState().setMultisampleState({.rasterizationSamples = VK_SAMPLE_COUNT_8_BIT});
-     }
+void VxgiContext::SetVoxelzationViewPortPipelineState(CommandRecorder& recorder, glm::uvec3 viewportSize)
+{
+    auto& commandBuffer = recorder.getCommandBuffer();
+    recorder.getPipelineState().setViewportState({.viewportCount = 3, .scissorCount = 3});
+    recorder.getPipelineState().setDepthStencilState({.depthTestEnable = false, .depthWriteEnable = false});
+    recorder.getPipelineState().setRasterizationState({.cullMode = VK_CULL_MODE_NONE});
+    std::vector<VkViewport> viewports{
+        vkCommon::initializers::viewport(float(viewportSize.x), float(viewportSize.y), 0.0f, 1.0f, false),
+        vkCommon::initializers::viewport(float(viewportSize.z), float(viewportSize.x), 0.0f, 1.0f, false),
+        vkCommon::initializers::viewport(float(viewportSize.x), float(viewportSize.y), 0.0f, 1.0f, false)};
+    std::vector<VkRect2D> scissors{
+        {{0, 0}, {viewportSize.z, viewportSize.y}},
+        {{0, 0}, {viewportSize.x, viewportSize.z}},
+        {{0, 0}, {viewportSize.x, viewportSize.y}}};
+    commandBuffer.setViewport(0, viewports);
+    commandBuffer.setScissor(0, scissors);
+    if (VxgiContext::getConfig().useConservativeRasterization)
+    {
+        recorder.getPipelineState().enableConservativeRasterization(g_context->getDevice().getPhysicalDevice());
+    }
+    if (VxgiContext::getConfig().useMsaa)
+    {
+        recorder.getPipelineState().setMultisampleState({.rasterizationSamples = VK_SAMPLE_COUNT_8_BIT});
+    }
 }
-void VxgiContext::OnFrameBegin() {
-     std::fill(getInstance().mImpl->curFrameBufferUpdated.begin(), getInstance().mImpl->curFrameBufferUpdated.end(), false);
+void VxgiContext::OnFrameBegin()
+{
+    std::fill(getInstance().mImpl->curFrameBufferUpdated.begin(), getInstance().mImpl->curFrameBufferUpdated.end(), false);
 }

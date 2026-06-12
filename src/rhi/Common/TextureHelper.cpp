@@ -5,9 +5,11 @@
 
 extern float samplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_1spp(int pixel_i, int pixel_j, int sampleIndex, int sampleDimension);
 
-namespace TextureHelper {
+namespace TextureHelper
+{
 
-    enum HELPERTEXTURE_COUNT {
+    enum HELPERTEXTURE_COUNT
+    {
         HELPERTEXTURE_LOGO,
         HELPERTEXTURE_BLUENOISE,
         HELPERTEXTURE_PERLINNOISE,
@@ -16,14 +18,17 @@ namespace TextureHelper {
 
     std::unique_ptr<SgImage> helperTextures[HELPERTEXTURE_COUNT];
 
-    void Initialize() {
+    void Initialize()
+    {
 
         //init blud noise
         {
             std::vector<uint8_t> data;
             data.resize(128 * 128 * 4);
-            for (int y = 0; y < 128; ++y) {
-                for (int x = 0; x < 128; ++x) {
+            for (int y = 0; y < 128; ++y)
+            {
+                for (int x = 0; x < 128; ++x)
+                {
                     const float f0 = samplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_1spp(x, y, 0, 0);
                     const float f1 = samplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_1spp(x, y, 0, 1);
                     const float f2 = samplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_1spp(x, y, 0, 2);
@@ -63,7 +68,7 @@ namespace TextureHelper {
             commandBuffer.copyBufferToImage(imageBuffer, blueNoise->getVkImage(), {imageCopy});
 
             blueNoise->getVkImage().transitionLayout(commandBuffer, VulkanLayout::READ_ONLY, subresourceRange);
-            g_context->submit(commandBuffer,true,VK_QUEUE_TRANSFER_BIT);
+            g_context->submit(commandBuffer, true, VK_QUEUE_TRANSFER_BIT);
             helperTextures[HELPERTEXTURE_BLUENOISE] = std::move(blueNoise);
         }
 
@@ -71,15 +76,18 @@ namespace TextureHelper {
         }
     }
 
-    void Deinitialize() {
-        for (int i = 0 ;i< HELPERTEXTURE_COUNT;i++)
+    void Deinitialize()
+    {
+        for (int i = 0; i < HELPERTEXTURE_COUNT; i++)
             helperTextures[i].reset();
     }
 
-    const SgImage* GetLogo() {
+    const SgImage* GetLogo()
+    {
         return helperTextures[HELPERTEXTURE_LOGO].get();
     }
-    const SgImage* GetBlueNoise() {
+    const SgImage* GetBlueNoise()
+    {
         return helperTextures[HELPERTEXTURE_BLUENOISE].get();
     }
-}
+}// namespace TextureHelper

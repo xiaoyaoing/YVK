@@ -27,27 +27,27 @@ layout(std140, set = 0, binding = 3) uniform ClipMapUniforms {
     int u_clipmapLevel;
     int u_clipmapResolution;
     int u_clipmapResolutionWithBorder;
-    float dummy1;// ¶ÔÆëÌî³ä
+    float dummy1;// å¯¹é½å¡«å……
 
     vec3 u_regionMin;
-    float dummy2;// ¶ÔÆëÌî³ä
+    float dummy2;// å¯¹é½å¡«å……
     vec3 u_regionMax;
-    float dummy3;// ¶ÔÆëÌî³ä
+    float dummy3;// å¯¹é½å¡«å……
     vec3 u_prevRegionMin;
-    float dummy4;// ¶ÔÆëÌî³ä
+    float dummy4;// å¯¹é½å¡«å……
     vec3 u_prevRegionMax;
-    float dummy5;// ¶ÔÆëÌî³ä
+    float dummy5;// å¯¹é½å¡«å……
     float u_downsampleTransitionRegionSize;
     float u_maxExtent;
     float u_voxelSize;
-    float dummy6;// ¶ÔÆëÌî³ä
+    float dummy6;// å¯¹é½å¡«å……
 };
 
 
 //layout(r32ui) uniform volatile coherent uimage3D u_voxelAlbedo;
 
-// Computation of an extended triangle in clip space based on 
-// "Conservative Rasterization", GPU Gems 2 Chapter 42 by Jon Hasselgren, Tomas Akenine-Möller and Lennart Ohlsson:
+// Computation of an extended triangle in clip space based on
+// "Conservative Rasterization", GPU Gems 2 Chapter 42 by Jon Hasselgren, Tomas Akenine-Mé°ˆler and Lennart Ohlsson:
 // http://http.developer.nvidia.com/GPUGems2/gpugems2_chapter42.html
 void computeExtendedTriangle(vec2 halfPixelSize, vec3 triangleNormalClip, inout vec4 trianglePositionsClip[3], out vec4 triangleAABBClip)
 {
@@ -138,7 +138,7 @@ void storeVoxelColorRGBA8(layout(rgba8) writeonly image3D image, vec3 posW, vec4
     imageStore(image, imageCoords + ivec3(u_clipmapResolutionWithBorder * i, 0, 0), color);
 }
 
-void storeVoxelColorAtomicRGBA8Avg(layout(r32ui) volatile uimage3D image, vec3 posW, vec4 color, ivec3 faceIndices, vec3 weight)// layout(r32ui) volatile coherent 
+void storeVoxelColorAtomicRGBA8Avg(layout(r32ui) volatile uimage3D image, vec3 posW, vec4 color, ivec3 faceIndices, vec3 weight)// layout(r32ui) volatile coherent
 {
     ivec3 imageCoords = computeImageCoords(posW);
 
@@ -147,10 +147,10 @@ void storeVoxelColorAtomicRGBA8Avg(layout(r32ui) volatile uimage3D image, vec3 p
     imageAtomicRGBA8Avg(image, imageCoords + ivec3(faceIndices.z * u_clipmapResolutionWithBorder, 0, 0), vec4(color.rgb * weight.z, 1.0));
 }
 
-//void storeVoxelColorRGBA8(uimage3D image, vec3 posW, vec4 color) // layout(rgba8ui) volatile coherent 
+//void storeVoxelColorRGBA8(uimage3D image, vec3 posW, vec4 color) // layout(rgba8ui) volatile coherent
 //{
 //	ivec3 imageCoords = computeImageCoords(posW);
-//	
+//
 //	for (int i = 0; i < 6; ++i)
 //		imageStore(image, imageCoords + ivec3(u_clipmapResolutionWithBorder * i, 0, 0), uvec4(color * 255));
 //}

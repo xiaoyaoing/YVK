@@ -1,8 +1,10 @@
 #include "DescriptorLayout.h"
 #include "Core/Device/Device.h"
 
-inline VkDescriptorType find_descriptor_type(ShaderResourceType resourceType, bool dynamic) {
-    switch (resourceType) {
+inline VkDescriptorType find_descriptor_type(ShaderResourceType resourceType, bool dynamic)
+{
+    switch (resourceType)
+    {
         case ShaderResourceType::InputAttachment:
             return VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
             break;
@@ -19,16 +21,22 @@ inline VkDescriptorType find_descriptor_type(ShaderResourceType resourceType, bo
             return VK_DESCRIPTOR_TYPE_SAMPLER;
             break;
         case ShaderResourceType::BufferUniform:
-            if (dynamic) {
+            if (dynamic)
+            {
                 return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
-            } else {
+            }
+            else
+            {
                 return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
             }
             break;
         case ShaderResourceType::BufferStorage:
-            if (dynamic) {
+            if (dynamic)
+            {
                 return VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
-            } else {
+            }
+            else
+            {
                 return VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             }
             break;
@@ -40,27 +48,33 @@ inline VkDescriptorType find_descriptor_type(ShaderResourceType resourceType, bo
     }
 }
 
-DescriptorLayout::DescriptorLayout(Device& device) : _deivce(device) {
+DescriptorLayout::DescriptorLayout(Device& device) : _deivce(device)
+{
 }
 
-DescriptorLayout::DescriptorLayout(Device& device, std::vector<Shader>& shaders) : _deivce(device) {
+DescriptorLayout::DescriptorLayout(Device& device, std::vector<Shader>& shaders) : _deivce(device)
+{
     VkDescriptorSetLayoutCreateInfo       createInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     std::vector<VkDescriptorBindingFlags> bindingFlags;
 
     std::unordered_map<uint32_t, VkDescriptorSetLayoutBinding> bindingInfoMap{};
 
-    for (auto& shader : shaders) {
-        for (const auto& resource : shader.getShaderResources()) {
+    for (auto& shader : shaders)
+    {
+        for (const auto& resource : shader.getShaderResources())
+        {
             // Skip shader resources whitout a binding point
             if (resource.type == ShaderResourceType::Input ||
                 resource.type == ShaderResourceType::Output ||
                 resource.type == ShaderResourceType::PushConstant ||
-                resource.type == ShaderResourceType::SpecializationConstant) {
+                resource.type == ShaderResourceType::SpecializationConstant)
+            {
                 continue;
             }
             auto binding   = resource.binding;
             auto desc_type = find_descriptor_type(resource.type, false);
-            if (bindingInfoMap.contains(binding)) {
+            if (bindingInfoMap.contains(binding))
+            {
                 CHECK_RESULT(bindingInfoMap[binding].descriptorType == desc_type)
                 bindingInfoMap[binding].stageFlags |= resource.stages;
                 continue;
@@ -69,7 +83,8 @@ DescriptorLayout::DescriptorLayout(Device& device, std::vector<Shader>& shaders)
             bindingInfo.stageFlags      = resource.stages;
             bindingInfo.binding         = resource.binding;
             bindingInfo.descriptorCount = resource.arraySize;
-            if (bindingInfo.descriptorCount == 0) {
+            if (bindingInfo.descriptorCount == 0)
+            {
                 LOGI("Descriptor count is 0 for {} set 64", resource.name);
                 bindingInfo.descriptorCount = 64;
             }
@@ -85,7 +100,8 @@ DescriptorLayout::DescriptorLayout(Device& device, std::vector<Shader>& shaders)
         }
     }
 
-    for (auto& binding : bindingInfoMap) {
+    for (auto& binding : bindingInfoMap)
+    {
         layoutBindings.push_back(binding.second);
     }
 
@@ -96,23 +112,27 @@ DescriptorLayout::DescriptorLayout(Device& device, std::vector<Shader>& shaders)
     descSetLayoutInfo.flags                           = 0;
     VK_CHECK_RESULT(vkCreateDescriptorSetLayout(_deivce.getHandle(), &descSetLayoutInfo, nullptr, &_layout))
 }
-DescriptorLayout::DescriptorLayout(Device& device, uint32_t setIdx, const std::vector<ShaderResource>& resources) : _deivce(device), setIdx(setIdx), resources(resources) {
+DescriptorLayout::DescriptorLayout(Device& device, uint32_t setIdx, const std::vector<ShaderResource>& resources) : _deivce(device), setIdx(setIdx), resources(resources)
+{
     VkDescriptorSetLayoutCreateInfo       descSetLayoutInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     std::vector<VkDescriptorBindingFlags> bindingFlags;
 
     std::unordered_map<uint32_t, VkDescriptorSetLayoutBinding> bindingInfoMap{};
 
-    for (const auto& resource : resources) {
+    for (const auto& resource : resources)
+    {
         // Skip shader resources whitout a binding point
         if (resource.type == ShaderResourceType::Input ||
             resource.type == ShaderResourceType::Output ||
             resource.type == ShaderResourceType::PushConstant ||
-            resource.type == ShaderResourceType::SpecializationConstant) {
+            resource.type == ShaderResourceType::SpecializationConstant)
+        {
             continue;
         }
         auto binding   = resource.binding;
         auto desc_type = find_descriptor_type(resource.type, false);
-        if (bindingInfoMap.contains(binding)) {
+        if (bindingInfoMap.contains(binding))
+        {
             CHECK_RESULT(bindingInfoMap[binding].descriptorType == desc_type)
             bindingInfoMap[binding].stageFlags |= resource.stages;
             continue;
@@ -122,8 +142,8 @@ DescriptorLayout::DescriptorLayout(Device& device, uint32_t setIdx, const std::v
         bindingInfo.binding         = resource.binding;
         bindingInfo.descriptorCount = resource.arraySize;
 
-        
-        if (bindingInfo.descriptorCount == 0) {
+        if (bindingInfo.descriptorCount == 0)
+        {
 
             // VkDescriptorBindingFlags flags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
             // auto set_layout_bind_flags_ci = VkDescriptorSetLayoutBindingFlagsCreateInfo{};
@@ -131,7 +151,7 @@ DescriptorLayout::DescriptorLayout(Device& device, uint32_t setIdx, const std::v
             // set_layout_bind_flags_ci.bindingCount = 1;
             // set_layout_bind_flags_ci.pBindingFlags = &flags;
             // descSetLayoutInfo.pNext = &set_layout_bind_flags_ci;
-            
+
             LOGI("Descriptor count is 0 for {} set 64", resource.name);
             bindingInfo.descriptorCount = 64;
         }
@@ -143,12 +163,13 @@ DescriptorLayout::DescriptorLayout(Device& device, uint32_t setIdx, const std::v
         bindingLookUp.emplace(bindingInfo.binding, static_cast<uint32_t>(bindingInfoMap.size() - 1));
     }
 
-    for (auto& binding : bindingInfoMap) {
+    for (auto& binding : bindingInfoMap)
+    {
         layoutBindings.push_back(binding.second);
     }
-    descSetLayoutInfo.bindingCount                    = static_cast<uint32_t>(layoutBindings.size());
-    descSetLayoutInfo.pBindings                       = layoutBindings.data();
-    descSetLayoutInfo.flags                           = 0;
+    descSetLayoutInfo.bindingCount = static_cast<uint32_t>(layoutBindings.size());
+    descSetLayoutInfo.pBindings    = layoutBindings.data();
+    descSetLayoutInfo.flags        = 0;
     VK_CHECK_RESULT(vkCreateDescriptorSetLayout(_deivce.getHandle(), &descSetLayoutInfo, nullptr, &_layout))
     //LOGI("Descriptor layout created with {} bindings", layoutBindings.size());
 }
@@ -157,25 +178,28 @@ void DescriptorLayout::addBinding(VkShaderStageFlags       stageFlags,
                                   uint32_t                 bindingPoint,
                                   uint32_t                 descCount,
                                   VkDescriptorType         descType,
-                                  VkDescriptorBindingFlags bindingFlags) {
+                                  VkDescriptorBindingFlags bindingFlags)
+{
     VkDescriptorSetLayoutBinding bindingInfo{};
-    bindingInfo.stageFlags                   = stageFlags;
-    bindingInfo.binding                      = bindingPoint;
-    bindingInfo.descriptorCount              = descCount;
-    bindingInfo.descriptorType               = descType;
-    bindingInfo.pImmutableSamplers           = nullptr;
+    bindingInfo.stageFlags         = stageFlags;
+    bindingInfo.binding            = bindingPoint;
+    bindingInfo.descriptorCount    = descCount;
+    bindingInfo.descriptorType     = descType;
+    bindingInfo.pImmutableSamplers = nullptr;
 
     _descBindingInfos.emplace_back(std::move(bindingInfo), bindingFlags);
     bindingLookUp.emplace(bindingPoint, static_cast<uint32_t>(_descBindingInfos.size() - 1));
 }
 
-void DescriptorLayout::createLayout(VkDescriptorSetLayoutCreateFlags flags) {
+void DescriptorLayout::createLayout(VkDescriptorSetLayoutCreateFlags flags)
+{
     std::vector<VkDescriptorSetLayoutBinding> layoutBindings;
     std::vector<VkDescriptorBindingFlags>     bindingFlags;
     layoutBindings.reserve(_descBindingInfos.size());
     bindingFlags.reserve(_descBindingInfos.size());
 
-    for (const auto& info : _descBindingInfos) {
+    for (const auto& info : _descBindingInfos)
+    {
         layoutBindings.emplace_back(info.first);
         bindingFlags.emplace_back(info.second);
     }
@@ -197,28 +221,35 @@ void DescriptorLayout::createLayout(VkDescriptorSetLayoutCreateFlags flags) {
     VK_CHECK_RESULT(vkCreateDescriptorSetLayout(_deivce.getHandle(), &descSetLayoutInfo, nullptr, &_layout));
 }
 
-const VkDescriptorSetLayoutBinding& DescriptorLayout::getLayoutBindingInfo(uint32_t bindingIndex) const {
-    if (!bindingLookUp.contains(bindingIndex)) {
+const VkDescriptorSetLayoutBinding& DescriptorLayout::getLayoutBindingInfo(uint32_t bindingIndex) const
+{
+    if (!bindingLookUp.contains(bindingIndex))
+    {
         spdlog::error("No such binding {}", bindingIndex);
     }
     return {layoutBindings[bindingLookUp.at(bindingIndex)]};
 }
 
-const VkDescriptorSetLayoutBinding& DescriptorLayout::getLayoutBindingInfo(const std::string& name) const {
-    if (!resourceLookUp.contains(name)) {
+const VkDescriptorSetLayoutBinding& DescriptorLayout::getLayoutBindingInfo(const std::string& name) const
+{
+    if (!resourceLookUp.contains(name))
+    {
         spdlog::error("No such binding {}", name);
     }
     return {getLayoutBindingInfo(resourceLookUp.at(name))};
 }
 
-std::vector<VkDescriptorSetLayoutBinding> DescriptorLayout::getBindings() const {
+std::vector<VkDescriptorSetLayoutBinding> DescriptorLayout::getBindings() const
+{
     return layoutBindings;
 }
 
-bool DescriptorLayout::hasLayoutBinding(const std::string& name) const {
+bool DescriptorLayout::hasLayoutBinding(const std::string& name) const
+{
     return resourceLookUp.contains(name);
 }
 
-bool DescriptorLayout::hasLayoutBinding(int bindingIndex) const {
+bool DescriptorLayout::hasLayoutBinding(int bindingIndex) const
+{
     return bindingLookUp.contains(bindingIndex);
 }

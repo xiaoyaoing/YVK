@@ -24,20 +24,24 @@ constexpr uint32_t kUpdateRegionLevelOffsets[CLIP_MAP_LEVEL_COUNT]{
     1 << 0,
     1 << 0,
     1 << 0,
-    1 << 0
-};
+    1 << 0};
 
-struct ViewPortMatrix {
+struct ViewPortMatrix
+{
     mat4 uViewProj[3];
     mat4 uViewProjIt[3];
 };
 
-static std::pair<int, int> getFirstAndLastLevelTOUpdate(int frameIndex) {
+static std::pair<int, int> getFirstAndLastLevelTOUpdate(int frameIndex)
+{
     int firstLevel = -1;
     int lastLevel  = -1;
-    for (int i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
-        if (frameIndex % kUpdateRegionLevelOffsets[i] == 0) {
-            if (firstLevel == -1) {
+    for (int i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+    {
+        if (frameIndex % kUpdateRegionLevelOffsets[i] == 0)
+        {
+            if (firstLevel == -1)
+            {
                 firstLevel = i;
             }
             lastLevel = i;
@@ -46,14 +50,17 @@ static std::pair<int, int> getFirstAndLastLevelTOUpdate(int frameIndex) {
     return {firstLevel, lastLevel};
 }
 
-void LightInjectionPass::render(RenderGraph& rg) {
+void LightInjectionPass::render(RenderGraph& rg)
+{
 
     auto radiance = rg.importTexture("radiance", mLightInjectionImage.get());
 
     {
         auto& clipRegions = VxgiContext::getClipmapRegions();
-        for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
-            if (frameIndex % kUpdateRegionLevelOffsets[i] == 0 && injectLight[i]) {
+        for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+        {
+            if (frameIndex % kUpdateRegionLevelOffsets[i] == 0 && injectLight[i])
+            {
                 ClipMapCleaner::clearClipMapRegions(rg, clipRegions[i], radiance, i);
             }
         }
@@ -62,15 +69,18 @@ void LightInjectionPass::render(RenderGraph& rg) {
     auto [firstLevel, lastLevel] = getFirstAndLastLevelTOUpdate(frameIndex);
 
     rg.addGraphicPass(
-        "LightInjectionPass", [&](auto& builder, auto& settings) {
+        "LightInjectionPass", [&](auto& builder, auto& settings)
+        {
 
-        builder.writeTexture(radiance);   
+        builder.writeTexture(radiance);
 
         RenderGraphPassDescriptor desc{};
         desc.textures = {radiance};
         desc.extent2D = {VOXEL_RESOLUTION   * 1, VOXEL_RESOLUTION   * 1};
         desc.addSubpass({.inputAttachments =  {},.outputAttachments = {}});
-            builder.declare(desc); }, [this, firstLevel, lastLevel, &rg](RenderPassContext& context) {
+            builder.declare(desc); },
+        [this, firstLevel, lastLevel, &rg](RenderPassContext& context)
+        {
                 auto& recorder = context.recorder;
                 auto & commandBuffer = context.commandBuffer;
 
@@ -100,7 +110,8 @@ void LightInjectionPass::render(RenderGraph& rg) {
                 }
      frameIndex++; });
 }
-void LightInjectionPass::init() {
+void LightInjectionPass::init()
+{
     VkExtent3D imageResolution    = {VOXEL_RESOLUTION * 6,
                                      VOXEL_RESOLUTION * CLIP_MAP_LEVEL_COUNT,
                                      VOXEL_RESOLUTION};
@@ -112,12 +123,14 @@ void LightInjectionPass::init() {
 
     mVoxelParamBuffers.resize(CLIP_MAP_LEVEL_COUNT);
     mVoxelViewProjBuffer.resize(CLIP_MAP_LEVEL_COUNT);
-    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++) {
+    for (uint32_t i = 0; i < CLIP_MAP_LEVEL_COUNT; i++)
+    {
         mVoxelParamBuffers[i]   = std::make_unique<Buffer>(g_context->getDevice(), sizeof(VoxelizationParamater), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU);
         mVoxelViewProjBuffer[i] = std::make_unique<Buffer>(g_context->getDevice(), sizeof(ViewPortMatrix), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU);
     }
 }
-void LightInjectionPass::updateGui() {
+void LightInjectionPass::updateGui()
+{
     ImGui::Checkbox("L1", &injectLight[0]);
     ImGui::SameLine();
     ImGui::Checkbox("L2", &injectLight[1]);

@@ -29,9 +29,10 @@ class View;
 class CommandRecorder;
 class CommandPool;
 
-struct FrameResource {
+struct FrameResource
+{
     static constexpr uint32_t BUFFER_POOL_BLOCK_SIZE = 256;
-    static constexpr uint32_t MAX_TIMESTAMP_QUERIES = 512;
+    static constexpr uint32_t MAX_TIMESTAMP_QUERIES  = 512;
 
     const std::unordered_map<VkBufferUsageFlags, uint32_t> supported_usage_map = {
         {VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, 1},
@@ -45,7 +46,8 @@ struct FrameResource {
 
     void reset();
 
-    struct TimestampSample {
+    struct TimestampSample
+    {
         std::string    name;
         RenderPassType type{RenderPassType::UNDEFINED};
         uint32_t       beginQuery{0};
@@ -53,7 +55,8 @@ struct FrameResource {
         double         gpuMs{0.0};
     };
 
-    struct TimestampProfile {
+    struct TimestampProfile
+    {
         std::vector<TimestampSample> samples;
         double                       totalGpuMs{0.0};
         bool                         supported{false};
@@ -62,22 +65,23 @@ struct FrameResource {
     std::unordered_map<VkQueueFlags, std::unique_ptr<CommandPool>> commandPools{};
 
     std::unordered_map<VkBufferUsageFlags, std::unique_ptr<BufferPool>> bufferPools{};
-    std::unique_ptr<CommandBuffer> graphicCommandBuffer{nullptr};
+    std::unique_ptr<CommandBuffer>                                      graphicCommandBuffer{nullptr};
     // std::unique_ptr<CommandBuffer> computeComputeBuffer{nullptr};
     std::unordered_map<VkQueueFlags, std::vector<std::unique_ptr<CommandBuffer>>> secondaryCommandBuffers{};
     std::unordered_map<VkQueueFlags, size_t>                                      nextSecondaryCommandBuffer{};
-    Device*                                            device{nullptr};
-    VkSemaphore                                        presentFinishedSem{VK_NULL_HANDLE};
-    VkSemaphore                                        renderFinishedSem{VK_NULL_HANDLE};
-    VkQueryPool                                        timestampQueryPool{VK_NULL_HANDLE};
-    uint64_t                                           graphicsSubmitValue{0};
-    uint32_t                                           nextTimestampQuery{0};
-    std::vector<TimestampSample>                       pendingTimestampSamples{};
-    TimestampProfile                                   resolvedTimestampProfile{};
+    Device*                                                                       device{nullptr};
+    VkSemaphore                                                                   presentFinishedSem{VK_NULL_HANDLE};
+    VkSemaphore                                                                   renderFinishedSem{VK_NULL_HANDLE};
+    VkQueryPool                                                                   timestampQueryPool{VK_NULL_HANDLE};
+    uint64_t                                                                      graphicsSubmitValue{0};
+    uint32_t                                                                      nextTimestampQuery{0};
+    std::vector<TimestampSample>                                                  pendingTimestampSamples{};
+    TimestampProfile                                                              resolvedTimestampProfile{};
     // CommandBuffer commandBuffer;
 };
 
-struct alignas(16) GlobalUniform {
+struct alignas(16) GlobalUniform
+{
     glm::mat4 model;
     glm::mat4 view;
     glm::mat4 proj;
@@ -85,7 +89,8 @@ struct alignas(16) GlobalUniform {
     glm::mat4 mvp;
 };
 
-enum class UniformBindingPoints : uint8_t {
+enum class UniformBindingPoints : uint8_t
+{
     PER_VIEW                = 0,// uniforms updated per view
     PER_RENDERABLE          = 1,// uniforms updated per renderable
     PRIM_INFO               = 2,// bones data, per renderable
@@ -99,9 +104,12 @@ enum class UniformBindingPoints : uint8_t {
     // These are limited by CONFIG_BINDING_COUNT (currently 10)
 };
 
-enum class SamplerBinding {};
+enum class SamplerBinding
+{
+};
 
-enum class DescriptorSetPoints : uint32_t {
+enum class DescriptorSetPoints : uint32_t
+{
     UNIFORM      = 0,
     SAMPLER      = 1,
     INPUT        = 2,
@@ -109,14 +117,16 @@ enum class DescriptorSetPoints : uint32_t {
     COUNT        = 4
 };
 
-class RenderContext {
+class RenderContext
+{
 public:
-    struct RecordingState {
-        PipelineState                                       pipelineState;
-        std::unordered_map<uint32_t, DescriptorLayout*>     descriptorSetLayoutBindingState{};
-        std::unordered_map<uint32_t, ResourceSet>           resourceSets{};
-        bool                                                resourceSetsDirty{false};
-        std::vector<uint8_t>                                pushConstants{};
+    struct RecordingState
+    {
+        PipelineState                                   pipelineState;
+        std::unordered_map<uint32_t, DescriptorLayout*> descriptorSetLayoutBindingState{};
+        std::unordered_map<uint32_t, ResourceSet>       resourceSets{};
+        bool                                            resourceSetsDirty{false};
+        std::vector<uint8_t>                            pushConstants{};
     };
 
     // Resource Functions Begin
@@ -145,7 +155,7 @@ public:
     RenderContext& bindScene(CommandBuffer& commandBuffer, const Scene& scene);
     RenderContext& bindPrimitiveShading(CommandBuffer& commandBuffer, const Primitive& primitive);
     template<typename T>
-    RenderContext& bindLight(const std::vector<SgLight>& lights, uint32_t setId, uint32_t binding);
+    RenderContext&                                   bindLight(const std::vector<SgLight>& lights, uint32_t setId, uint32_t binding);
     const std::unordered_map<uint32_t, ResourceSet>& getResourceSets() const;
 
     VkPipelineBindPoint getPipelineBindPoint() const;
@@ -167,7 +177,7 @@ public:
     uint32_t getActiveFrameIndex() const;
 
     void submitAndPresent(CommandBuffer& commandBuffer, VkFence fence = VK_NULL_HANDLE);
-    void submit(CommandBuffer& commandBuffer, bool waiteFence = true,VkQueueFlagBits queueFlags = VK_QUEUE_GRAPHICS_BIT);
+    void submit(CommandBuffer& commandBuffer, bool waiteFence = true, VkQueueFlagBits queueFlags = VK_QUEUE_GRAPHICS_BIT);
 
     void setActiveFrameIdx(int idx);
 
@@ -183,7 +193,7 @@ public:
     void flushAndDraw(CommandBuffer& commandBuffer, uint32_t vertexCount, uint32_t instanceCount = 1, uint32_t firstVertex = 0, uint32_t firstInstance = 0);
 
     void flushAndDispatchMesh(CommandBuffer& commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
-    void flushAndDrawMeshTasks(CommandBuffer& commandBuffer,uint groupCountX, uint groupCountY, uint groupCountZ);
+    void flushAndDrawMeshTasks(CommandBuffer& commandBuffer, uint groupCountX, uint groupCountY, uint groupCountZ);
     void beginRenderPass(CommandBuffer& commandBuffer, RenderTarget& renderTarget, const std::vector<SubpassInfo>& subpassInfos);
 
     void nextSubpass(CommandBuffer& commandBuffer);
@@ -203,25 +213,25 @@ public:
     // Therefore, I recommend that the buffer resources in the pass be managed by the pass itself.
     BufferAllocation allocateBuffer(VkDeviceSize allocateSize, VkBufferUsageFlags usage);
 
-    CommandBuffer& getGraphicCommandBuffer();
-    CommandBuffer& getComputeCommandBuffer();
-    CommandBuffer& allocateSecondaryCommandBuffer(VkQueueFlags queueFlags = VK_QUEUE_GRAPHICS_BIT);
+    CommandBuffer&  getGraphicCommandBuffer();
+    CommandBuffer&  getComputeCommandBuffer();
+    CommandBuffer&  allocateSecondaryCommandBuffer(VkQueueFlags queueFlags = VK_QUEUE_GRAPHICS_BIT);
     CommandRecorder createRecorder(CommandBuffer& commandBuffer);
-    void pushRecordingState(RecordingState* state);
-    void popRecordingState();
-    Device&        getDevice();
+    void            pushRecordingState(RecordingState* state);
+    void            popRecordingState();
+    Device&         getDevice();
 
     void handleSurfaceChanges();
 
     void recrateSwapChain(VkExtent2D extent);
     bool resizeViewport(VkExtent2D extent);
 
-    void copyBuffer(const Buffer& src, Buffer& dst);
-    void setFlipViewport(bool flip);
-    bool getFlipViewport() const;
-    bool isTimestampProfilingSupported() const;
-    int beginPassTimestamp(CommandBuffer& commandBuffer, const std::string& name, RenderPassType type);
-    void endPassTimestamp(CommandBuffer& commandBuffer, int sampleIndex);
+    void                                   copyBuffer(const Buffer& src, Buffer& dst);
+    void                                   setFlipViewport(bool flip);
+    bool                                   getFlipViewport() const;
+    bool                                   isTimestampProfilingSupported() const;
+    int                                    beginPassTimestamp(CommandBuffer& commandBuffer, const std::string& name, RenderPassType type);
+    void                                   endPassTimestamp(CommandBuffer& commandBuffer, int sampleIndex);
     const FrameResource::TimestampProfile& getResolvedTimestampProfile() const;
 
 private:
@@ -229,15 +239,19 @@ private:
     const RecordingState& currentRecordingState() const;
 
     void resolveTimestampProfile(uint32_t frameIndex);
+    void resizeVirtualViewportSubmitValues();
+    void waitForGraphicsSubmitValue(uint64_t submitValue);
+    uint32_t getCurrentVirtualViewportImageIndex() const;
 
-    bool        frameActive = false;
-    bool        prepared{false};
-    uint32_t    currentFrameIndex{0};
-    uint32_t    swapchainImageIndex{0};
+    bool     frameActive = false;
+    bool     prepared{false};
+    uint32_t currentFrameIndex{0};
+    uint32_t swapchainImageIndex{0};
 
     Device&                          device;
     std::unique_ptr<SwapChain>       swapchain;
     std::unique_ptr<VirtualViewport> virtualViewport;
+    std::vector<uint64_t>            virtualViewportSubmitValues{};
 
     uint32_t swapChainCount{0};
 
@@ -266,7 +280,8 @@ extern RenderContext* g_context;
 using RenderDeviceContext = RenderContext;
 
 template<typename T>
-RenderContext& RenderContext::bindLight(const std::vector<SgLight>& lights, uint32_t setId, uint32_t binding) {
+RenderContext& RenderContext::bindLight(const std::vector<SgLight>& lights, uint32_t setId, uint32_t binding)
+{
 
     binding = static_cast<uint32_t>(UniformBindingPoints::LIGHTS);
 
@@ -274,9 +289,11 @@ RenderContext& RenderContext::bindLight(const std::vector<SgLight>& lights, uint
 
     std::vector<LightUib> directionalLights, pointLights, spotLights;
 
-    for (const auto& light : lights) {
+    for (const auto& light : lights)
+    {
         LightUib lightUBO{};
-        switch (light.type) {
+        switch (light.type)
+        {
             case LIGHT_TYPE::Point:
                 lightUBO = {
                     .color     = glm::vec4(light.lightProperties.color, light.lightProperties.intensity),

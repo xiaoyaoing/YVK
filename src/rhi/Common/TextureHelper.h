@@ -1,7 +1,8 @@
 #pragma once
 
 class SgImage;
-namespace TextureHelper {
+namespace TextureHelper
+{
     void           Initialize();
     void           Deinitialize();
     const SgImage* GetLogo();

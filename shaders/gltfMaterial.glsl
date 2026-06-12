@@ -13,7 +13,7 @@ struct GltfMaterial
     vec4  pbrBaseColorFactor;// 16
     int   pbrBaseColorTexture;// 20
     float pbrMetallicFactor;// 24
-    float pbrRoughnessFactor;// 28 
+    float pbrRoughnessFactor;// 28
     int   pbrMetallicRoughnessTexture;// 32
     int   emissiveTexture;// 36
     int   alphaMode;// 40
@@ -24,7 +24,7 @@ struct GltfMaterial
     float normalTextureScale;// 68
     int   occlusionTexture;// 72
     float occlusionTextureStrength;// 76
-    int padding;// 80 
+    int padding;// 80
 };
 
 #endif

@@ -6,9 +6,11 @@
 
 #include <string>
 
-class Transform {
+class Transform
+{
 public:
-    Transform() {
+    Transform()
+    {
         updateCache();
     }
 

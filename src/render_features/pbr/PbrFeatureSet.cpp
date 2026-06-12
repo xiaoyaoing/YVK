@@ -11,15 +11,23 @@
 #include "engine/Gui/Gui.h"
 #include "imgui.h"
 
-namespace {
-struct SkyBoxPushConstant {
-    vec4  _pad0;
-    float exposure;
-    float gamma;
-};
-}
+namespace
+{
+    struct SkyBoxPushConstant
+    {
+        vec4  _pad0;
+        float exposure;
+        float gamma;
+    };
 
-void PbrFeatureSet::initialize(Device& device) {
+    bool HasSkyLight(const View& view)
+    {
+        return view.getScene() && view.getScene()->getFirstLightByType(LIGHT_TYPE::Sky) != nullptr;
+    }
+}// namespace
+
+void PbrFeatureSet::initialize(Device& device)
+{
     GlslCompiler::setForceRecompile(false);
 
     mForwardRenderPasses.push_back(std::make_unique<ShadowMapPass>());
@@ -27,79 +35,94 @@ void PbrFeatureSet::initialize(Device& device) {
 
     mRenderPasses.push_back(std::make_unique<GBufferPass>());
     mRenderPasses.push_back(std::make_unique<ShadowMapPass>());
-    mRenderPasses.push_back(std::make_unique<IBLLightingPass>());
+    mRenderPasses.push_back(std::make_unique<RasterLightingPass>());
 
-    for (auto& pass : mRenderPasses) {
+    for (auto& pass : mRenderPasses)
+    {
         pass->init();
     }
-    for (auto& pass : mForwardRenderPasses) {
+    for (auto& pass : mForwardRenderPasses)
+    {
         pass->init();
     }
 
-    cube             = SceneLoaderInterface::loadSpecifyTypePrimitive(device, "cube");
-    environmentCube  = Texture::loadTextureFromFile(g_context->getDevice(), FileUtils::getResourcePath("pisa_cube.ktx"));
-    ibl              = std::make_unique<IBL>(device, environmentCube.get());
+    cube            = SceneLoaderInterface::loadSpecifyTypePrimitive(device, "cube");
+    environmentCube = Texture::loadTextureFromFile(g_context->getDevice(), FileUtils::getResourcePath("pisa_cube.ktx"));
+    ibl             = std::make_unique<IBL>(device, environmentCube.get());
 }
 
-void PbrFeatureSet::render(RenderGraph& rg, RenderContext& renderContext, Device& device, View& view, float exposure, float gamma) {
+void PbrFeatureSet::render(RenderGraph& rg, RenderContext& renderContext, Device& device, View& view, float exposure, float gamma)
+{
     rg.setCutUnUsedResources(false);
 
-    for (auto& pass : mRenderPasses) {
+    for (auto& pass : mRenderPasses)
+    {
         pass->setView(&view);
     }
-    for (auto& pass : mForwardRenderPasses) {
+    for (auto& pass : mForwardRenderPasses)
+    {
         pass->setView(&view);
     }
 
-    if (environmentCubeAsync) {
+    if (environmentCubeAsync)
+    {
         environmentCube = std::move(environmentCubeAsync);
         environmentCubeAsync.reset();
         ibl->setEnvironmentCube(environmentCube.get());
     }
 
-    ibl->importTexturesToRenderGraph(rg);
-    ibl->generate(rg);
+    if (HasSkyLight(view))
+    {
+        ibl->importTexturesToRenderGraph(rg);
+        ibl->generate(rg);
 
-    rg.addGraphicPass(
-        "Skybox",
-        [&](RenderGraph::Builder& builder, GraphicPassSettings& settings) {
-            auto swapchainImage = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
-            builder.writeTexture(swapchainImage);
-            RenderGraphPassDescriptor descriptor;
-            descriptor.textures = {swapchainImage};
-            descriptor.addSubpass({.outputAttachments = {swapchainImage}, .disableDepthTest = true});
-            builder.declare(descriptor);
-        },
-        [&](RenderPassContext& context) {
-            auto& recorder = context.recorder;
-            recorder.getPipelineState()
-                .setDepthStencilState({.depthTestEnable = false})
-                .setRasterizationState({.depthClampEnable = VK_FALSE, .cullMode = VK_CULL_MODE_NONE})
-                .setPipelineLayout(device.getResourceCache().requestPipelineLayout(ShaderPipelineKey{"skybox.vert", "skybox.frag"}));
-            view.bindViewBuffer();
+        rg.addGraphicPass(
+            "Skybox",
+            [&](RenderGraph::Builder& builder, GraphicPassSettings& settings)
+            {
+                auto swapchainImage = rg.getBlackBoard().getHandle(RENDER_VIEW_PORT_IMAGE_NAME);
+                builder.writeTexture(swapchainImage);
+                RenderGraphPassDescriptor descriptor;
+                descriptor.textures = {swapchainImage};
+                descriptor.addSubpass({.outputAttachments = {swapchainImage}, .disableDepthTest = true});
+                builder.declare(descriptor);
+            },
+            [&](RenderPassContext& context)
+            {
+                auto& recorder = context.recorder;
+                recorder.getPipelineState()
+                    .setDepthStencilState({.depthTestEnable = false})
+                    .setRasterizationState({.depthClampEnable = VK_FALSE, .cullMode = VK_CULL_MODE_NONE})
+                    .setPipelineLayout(device.getResourceCache().requestPipelineLayout(ShaderPipelineKey{"skybox.vert", "skybox.frag"}));
+                view.bindViewBuffer();
 
-            recorder.bindPrimitiveGeom(*cube)
-                .bindImageSampler(0, environmentCube->getImage().getVkImageView(), environmentCube->getSampler())
-                .bindPushConstants(SkyBoxPushConstant{.exposure = exposure, .gamma = gamma});
-            recorder.flushAndDrawIndexed(cube->indexCount, 1, 0, 0, 0);
-        });
+                recorder.bindPrimitiveGeom(*cube)
+                    .bindImageSampler(0, environmentCube->getImage().getVkImageView(), environmentCube->getSampler())
+                    .bindPushConstants(SkyBoxPushConstant{.exposure = exposure, .gamma = gamma});
+                recorder.flushAndDrawIndexed(cube->indexCount, 1, 0, 0, 0);
+            });
+    }
 
-    for (auto& pass : mRenderPasses) {
+    for (auto& pass : mRenderPasses)
+    {
         pass->render(rg);
     }
 }
 
-void PbrFeatureSet::updateGui(Gui& gui) {
-    for (auto& pass : mRenderPasses) {
+void PbrFeatureSet::updateGui(Gui& gui)
+{
+    for (auto& pass : mRenderPasses)
+    {
         pass->updateGui();
     }
 
     auto file = gui.showFileDialog("Select a cubemap", {".ktx"});
-    if (file != "no file selected") {
+    if (file != "no file selected")
+    {
         ctpl::thread_pool pool(1);
-        pool.push([this, file](size_t) {
+        pool.push([this, file](size_t)
+                  {
             LOGI("file selected: {}", file);
-            environmentCubeAsync = Texture::loadTextureFromFile(g_context->getDevice(), file);
-        });
+            environmentCubeAsync = Texture::loadTextureFromFile(g_context->getDevice(), file); });
     }
 }

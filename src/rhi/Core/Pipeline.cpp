@@ -6,18 +6,18 @@
 #include "RayTracing/SbtWarpper.h"
 #include <array>
 
-Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(device) {
+Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(device)
+{
     auto                                         type    = pipelineState.getPipelineType();
     auto&                                        shaders = pipelineState.getPipelineLayout().getShaders();
     std::vector<VkPipelineShaderStageCreateInfo> stageCreateInfos;
 
-    std::ranges::transform(shaders.begin(), shaders.end(), std::back_inserter(stageCreateInfos), [](const Shader * shader) {
-        return shader->PipelineShaderStageCreateInfo();
-    });
+    std::ranges::transform(shaders.begin(), shaders.end(), std::back_inserter(stageCreateInfos), [](const Shader* shader)
+                           { return shader->PipelineShaderStageCreateInfo(); });
 
+    if (type == PIPELINE_TYPE::E_GRAPHICS)
+    {
 
-    if (type == PIPELINE_TYPE::E_GRAPHICS) {
-        
         std::array<VkDynamicState, 9> dynamicStates{
             VK_DYNAMIC_STATE_VIEWPORT,
             VK_DYNAMIC_STATE_SCISSOR,
@@ -34,7 +34,7 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
 
         dynamicState.pDynamicStates    = dynamicStates.data();
         dynamicState.dynamicStateCount = toUint32(dynamicStates.size());
-        
+
         VkGraphicsPipelineCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
 
         createInfo.stageCount = toUint32(stageCreateInfos.size());
@@ -81,7 +81,8 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
         multisampleState.alphaToCoverageEnable = pipelineState.getMultisampleState().alphaToCoverageEnable;
         multisampleState.alphaToOneEnable      = pipelineState.getMultisampleState().alphaToOneEnable;
 
-        if (pipelineState.getMultisampleState().sampleMask) {
+        if (pipelineState.getMultisampleState().sampleMask)
+        {
             multisampleState.pSampleMask = &pipelineState.getMultisampleState().sampleMask;
         }
 
@@ -136,32 +137,39 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
         VK_CHECK_RESULT(vkCreateGraphicsPipelines(device.getHandle(), nullptr, 1, &createInfo, nullptr, &pipeline))
 
         //LOGI("Graphics pipeline created");
-    } else if (type == PIPELINE_TYPE::E_RAY_TRACING) {
+    }
+    else if (type == PIPELINE_TYPE::E_RAY_TRACING)
+    {
         auto settings = pipelineState.getrTPipelineSettings();
 
         std::vector<VkRayTracingShaderGroupCreateInfoKHR> groups;
 
         int stage_idx = 0;
-        for (const auto& shader : shaders) {
+        for (const auto& shader : shaders)
+        {
             VkRayTracingShaderGroupCreateInfoKHR group{VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR};
             group.anyHitShader       = VK_SHADER_UNUSED_KHR;
             group.closestHitShader   = VK_SHADER_UNUSED_KHR;
             group.generalShader      = VK_SHADER_UNUSED_KHR;
             group.intersectionShader = VK_SHADER_UNUSED_KHR;
 
-            switch (shader->getStage()) {
+            switch (shader->getStage())
+            {
                 case VK_SHADER_STAGE_RAYGEN_BIT_KHR:
-                case VK_SHADER_STAGE_MISS_BIT_KHR: {
+                case VK_SHADER_STAGE_MISS_BIT_KHR:
+                {
                     group.type          = VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR;
                     group.generalShader = stage_idx;
                     break;
                 }
-                case VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR: {
+                case VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR:
+                {
                     group.type             = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
                     group.closestHitShader = stage_idx;
                     break;
                 }
-                case VK_SHADER_STAGE_ANY_HIT_BIT_KHR: {
+                case VK_SHADER_STAGE_ANY_HIT_BIT_KHR:
+                {
                     group.type         = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
                     group.anyHitShader = stage_idx;
                     break;
@@ -186,14 +194,14 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
         }
 
         VkRayTracingPipelineCreateInfoKHR pipeline_CI = {VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_KHR};
-        pipeline_CI.pDynamicState                = nullptr;
-        pipeline_CI.stageCount                   = stageCreateInfos.size();
-        pipeline_CI.pStages                      = stageCreateInfos.data();
-        pipeline_CI.groupCount                   = static_cast<uint32_t>(groups.size());
-        pipeline_CI.pGroups                      = groups.data();
-        pipeline_CI.maxPipelineRayRecursionDepth = settings.maxDepth;
-        pipeline_CI.layout                       = pipelineState.getPipelineLayout().getHandle();
-        pipeline_CI.flags                        = 0;
+        pipeline_CI.pDynamicState                     = nullptr;
+        pipeline_CI.stageCount                        = stageCreateInfos.size();
+        pipeline_CI.pStages                           = stageCreateInfos.data();
+        pipeline_CI.groupCount                        = static_cast<uint32_t>(groups.size());
+        pipeline_CI.pGroups                           = groups.data();
+        pipeline_CI.maxPipelineRayRecursionDepth      = settings.maxDepth;
+        pipeline_CI.layout                            = pipelineState.getPipelineLayout().getHandle();
+        pipeline_CI.flags                             = 0;
         VK_CHECK_RESULT(vkCreateRayTracingPipelinesKHR(device.getHandle(), {}, {}, 1, &pipeline_CI, nullptr, &pipeline));
 
         // LOGI("Ray tracing pipeline created");
@@ -202,7 +210,8 @@ Pipeline::Pipeline(Device& device, const PipelineState& pipelineState) : device(
         mSbtWarpper->create(pipeline, pipeline_CI);
     }
 
-    else if (type == PIPELINE_TYPE::E_COMPUTE) {
+    else if (type == PIPELINE_TYPE::E_COMPUTE)
+    {
         VkComputePipelineCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
         createInfo.layout = pipelineState.getPipelineLayout().getHandle();
         createInfo.stage  = stageCreateInfos[0];

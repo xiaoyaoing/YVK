@@ -6,12 +6,15 @@
 template<spv::Decoration T>
 inline void readResourceDecoration(const spirv_cross::Compiler& /*compiler*/,
                                    const spirv_cross::Resource& /*resource*/,
-                                   ShaderResource& /*shaderResource*/) {
+                                   ShaderResource& /*shaderResource*/)
+{
     LOGE("Not implemented! Read resources decoration of type.");
 }
 
-static VkShaderStageFlagBits getShaderStage(spv::ExecutionModel executionModel) {
-    switch (executionModel) {
+static VkShaderStageFlagBits getShaderStage(spv::ExecutionModel executionModel)
+{
+    switch (executionModel)
+    {
         case spv::ExecutionModelVertex:
             return VK_SHADER_STAGE_VERTEX_BIT;
         case spv::ExecutionModelFragment:
@@ -41,48 +44,55 @@ static VkShaderStageFlagBits getShaderStage(spv::ExecutionModel executionModel) 
 template<>
 inline void readResourceDecoration<spv::DecorationBinding>(const spirv_cross::Compiler& compiler,
                                                            const spirv_cross::Resource& resource,
-                                                           ShaderResource&              shaderResource) {
+                                                           ShaderResource&              shaderResource)
+{
     shaderResource.binding = compiler.get_decoration(resource.id, spv::DecorationBinding);
 }
 
 template<>
 inline void readResourceDecoration<spv::DecorationLocation>(const spirv_cross::Compiler& compiler,
                                                             const spirv_cross::Resource& resource,
-                                                            ShaderResource&              shaderResource) {
+                                                            ShaderResource&              shaderResource)
+{
     shaderResource.location = compiler.get_decoration(resource.id, spv::DecorationLocation);
 }
 
 template<>
 inline void readResourceDecoration<spv::DecorationNonWritable>(const spirv_cross::Compiler& compiler,
                                                                const spirv_cross::Resource& resource,
-                                                               ShaderResource&              shader_resource) {
+                                                               ShaderResource&              shader_resource)
+{
     shader_resource.qualifiers |= ShaderResourceQualifiers::NonWritable;
 }
 
 template<>
 inline void readResourceDecoration<spv::DecorationNonReadable>(const spirv_cross::Compiler& compiler,
                                                                const spirv_cross::Resource& resource,
-                                                               ShaderResource&              shader_resource) {
+                                                               ShaderResource&              shader_resource)
+{
     shader_resource.qualifiers |= ShaderResourceQualifiers::NonReadable;
 }
 
 template<>
 inline void readResourceDecoration<spv::DecorationDescriptorSet>(const spirv_cross::Compiler& compiler,
                                                                  const spirv_cross::Resource& resource,
-                                                                 ShaderResource&              shaderResource) {
+                                                                 ShaderResource&              shaderResource)
+{
     shaderResource.set = compiler.get_decoration(resource.id, spv::DecorationDescriptorSet);
 }
 
 template<>
 inline void readResourceDecoration<spv::DecorationInputAttachmentIndex>(const spirv_cross::Compiler& compiler,
                                                                         const spirv_cross::Resource& resource,
-                                                                        ShaderResource&              shaderResource) {
+                                                                        ShaderResource&              shaderResource)
+{
     shaderResource.inputAttachmentIndex = compiler.get_decoration(resource.id, spv::DecorationInputAttachmentIndex);
 }
 
 inline void read_resource_vecSize(const spirv_cross::Compiler& compiler,
                                   const spirv_cross::Resource& resource,
-                                  ShaderResource&              shaderResource) {
+                                  ShaderResource&              shaderResource)
+{
     const auto& sprivType = compiler.get_type_from_variable(resource.id);
 
     // shaderResource.vecSize = sprivType.vecsize;
@@ -91,14 +101,16 @@ inline void read_resource_vecSize(const spirv_cross::Compiler& compiler,
 
 inline void readResourceArraySize(const spirv_cross::Compiler& compiler,
                                   const spirv_cross::Resource& resource,
-                                  ShaderResource&              shaderResource) {
-    const auto& sprivType = compiler.get_type_from_variable(resource.id);
+                                  ShaderResource&              shaderResource)
+{
+    const auto& sprivType    = compiler.get_type_from_variable(resource.id);
     shaderResource.arraySize = sprivType.array.size() ? sprivType.array[0] : 1;
 }
 
 inline void readResourceSize(const spirv_cross::Compiler& compiler,
                              const spirv_cross::Resource& resource,
-                             ShaderResource&              shaderResource) {
+                             ShaderResource&              shaderResource)
+{
     const auto& sprivType = compiler.get_type_from_variable(resource.id);
 
     shaderResource.size = (compiler.get_declared_struct_size(sprivType));
@@ -106,9 +118,11 @@ inline void readResourceSize(const spirv_cross::Compiler& compiler,
 
 inline void readShaderResourceInput(const spirv_cross::CompilerReflection& compiler,
                                     VkShaderStageFlagBits                  stage,
-                                    std::vector<ShaderResource>&           resources) {
+                                    std::vector<ShaderResource>&           resources)
+{
     auto inputResources = compiler.get_shader_resources().stage_inputs;
-    for (auto& spirvResource : inputResources) {
+    for (auto& spirvResource : inputResources)
+    {
         ShaderResource resource{};
         resource.type   = ShaderResourceType::Input;
         resource.stages = stage;
@@ -123,9 +137,11 @@ inline void readShaderResourceInput(const spirv_cross::CompilerReflection& compi
 
 inline void readShaderResourceUniformBuffer(const spirv_cross::CompilerReflection& compiler,
                                             VkShaderStageFlagBits                  stage,
-                                            std::vector<ShaderResource>&           resources) {
+                                            std::vector<ShaderResource>&           resources)
+{
     auto inputResources = compiler.get_shader_resources().uniform_buffers;
-    for (auto& spirvResource : inputResources) {
+    for (auto& spirvResource : inputResources)
+    {
         ShaderResource resource{};
         resource.type   = ShaderResourceType::BufferUniform;
         resource.stages = stage;
@@ -140,8 +156,10 @@ inline void readShaderResourceUniformBuffer(const spirv_cross::CompilerReflectio
     }
 }
 
-inline void readShaderResource(spirv_cross::CompilerReflection& compiler, VkShaderStageFlagBits stage, std::vector<ShaderResource>& resources, const spirv_cross::SmallVector<spirv_cross::Resource>& inputResources, ShaderResourceType type) {
-    for (auto& spirvResource : inputResources) {
+inline void readShaderResource(spirv_cross::CompilerReflection& compiler, VkShaderStageFlagBits stage, std::vector<ShaderResource>& resources, const spirv_cross::SmallVector<spirv_cross::Resource>& inputResources, ShaderResourceType type)
+{
+    for (auto& spirvResource : inputResources)
+    {
         ShaderResource resource{};
         //resource.type =
         resource.type   = type;
@@ -157,9 +175,11 @@ inline void readShaderResource(spirv_cross::CompilerReflection& compiler, VkShad
 
 inline void readShaderResourceImageSampler(const spirv_cross::CompilerReflection& compiler,
                                            VkShaderStageFlagBits                  stage,
-                                           std::vector<ShaderResource>&           resources) {
+                                           std::vector<ShaderResource>&           resources)
+{
     auto inputResources = compiler.get_shader_resources().sampled_images;
-    for (auto& spirvResource : inputResources) {
+    for (auto& spirvResource : inputResources)
+    {
         ShaderResource resource{};
         resource.type   = ShaderResourceType::ImageSampler;
         resource.stages = stage;
@@ -176,10 +196,12 @@ inline void readShaderResourceImageSampler(const spirv_cross::CompilerReflection
 
 inline void readShaderResourceInputAttachment(const spirv_cross::CompilerReflection& compiler,
                                               VkShaderStageFlagBits                  stage,
-                                              std::vector<ShaderResource>&           resources) {
+                                              std::vector<ShaderResource>&           resources)
+{
     auto subpass_resources = compiler.get_shader_resources().subpass_inputs;
 
-    for (auto& resource : subpass_resources) {
+    for (auto& resource : subpass_resources)
+    {
         ShaderResource shader_resource{};
         shader_resource.type   = ShaderResourceType::InputAttachment;
         shader_resource.stages = VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -196,10 +218,12 @@ inline void readShaderResourceInputAttachment(const spirv_cross::CompilerReflect
 
 inline void readShaderResourceInputResources(const spirv_cross::CompilerReflection& compiler,
                                              VkShaderStageFlagBits                  stage,
-                                             std::vector<ShaderResource>&           resources) {
+                                             std::vector<ShaderResource>&           resources)
+{
     auto subpass_resources = compiler.get_shader_resources().stage_inputs;
 
-    for (auto& resource : subpass_resources) {
+    for (auto& resource : subpass_resources)
+    {
         ShaderResource shader_resource{};
         shader_resource.type   = ShaderResourceType::Input;
         shader_resource.stages = VK_SHADER_STAGE_VERTEX_BIT;
@@ -214,15 +238,18 @@ inline void readShaderResourceInputResources(const spirv_cross::CompilerReflecti
 
 inline void readShaderResourcePushConstants(const spirv_cross::CompilerReflection& compiler,
                                             VkShaderStageFlagBits                  stage,
-                                            std::vector<ShaderResource>&           resources) {
+                                            std::vector<ShaderResource>&           resources)
+{
     auto shader_resources = compiler.get_shader_resources();
 
-    for (auto& resource : shader_resources.push_constant_buffers) {
+    for (auto& resource : shader_resources.push_constant_buffers)
+    {
         const auto& spivr_type = compiler.get_type_from_variable(resource.id);
 
         std::uint32_t offset = std::numeric_limits<std::uint32_t>::max();
 
-        for (auto i = 0U; i < spivr_type.member_types.size(); ++i) {
+        for (auto i = 0U; i < spivr_type.member_types.size(); ++i)
+        {
             auto mem_offset = compiler.get_member_decoration(spivr_type.self, i, spv::DecorationOffset);
 
             offset = std::min(offset, mem_offset);
@@ -243,10 +270,12 @@ inline void readShaderResourcePushConstants(const spirv_cross::CompilerReflectio
 
 inline void readShaderResourceAccelerationStructure(const spirv_cross::CompilerReflection& compiler,
                                                     VkShaderStageFlagBits                  stage,
-                                                    std::vector<ShaderResource>&           resources) {
+                                                    std::vector<ShaderResource>&           resources)
+{
     const auto& acceleration_resources = compiler.get_shader_resources().acceleration_structures;
 
-    for (auto& resource : acceleration_resources) {
+    for (auto& resource : acceleration_resources)
+    {
         ShaderResource shader_resource{};
         shader_resource.type   = ShaderResourceType::AccelerationStructure;
         shader_resource.stages = stage;
@@ -262,9 +291,11 @@ inline void readShaderResourceAccelerationStructure(const spirv_cross::CompilerR
 
 inline void readShaderResourceOutput(const spirv_cross::CompilerReflection& compiler,
                                      VkShaderStageFlagBits                  stage,
-                                     std::vector<ShaderResource>&           resources) {
+                                     std::vector<ShaderResource>&           resources)
+{
     const auto& outputResources = compiler.get_shader_resources().stage_outputs;
-    for (auto& spirvResource : outputResources) {
+    for (auto& spirvResource : outputResources)
+    {
         ShaderResource resource{};
         resource.type   = ShaderResourceType::Output;
         resource.stages = stage;
@@ -278,10 +309,12 @@ inline void readShaderResourceOutput(const spirv_cross::CompilerReflection& comp
 }
 inline void readShaderResourceImage(const spirv_cross::CompilerReflection& compiler,
                                     VkShaderStageFlagBits                  stage,
-                                    std::vector<ShaderResource>&           resources) {
+                                    std::vector<ShaderResource>&           resources)
+{
     auto image_resources = compiler.get_shader_resources().separate_images;
 
-    for (auto& resource : image_resources) {
+    for (auto& resource : image_resources)
+    {
         ShaderResource shader_resource{};
         shader_resource.type   = ShaderResourceType::Image;
         shader_resource.stages = stage;
@@ -297,10 +330,12 @@ inline void readShaderResourceImage(const spirv_cross::CompilerReflection& compi
 
 inline void readShaderResourceImageStorge(const spirv_cross::CompilerReflection& compiler,
                                           VkShaderStageFlagBits                  stage,
-                                          std::vector<ShaderResource>&           resources) {
+                                          std::vector<ShaderResource>&           resources)
+{
     auto storage_resources = compiler.get_shader_resources().storage_images;
 
-    for (auto& resource : storage_resources) {
+    for (auto& resource : storage_resources)
+    {
         ShaderResource shader_resource{};
         shader_resource.type   = ShaderResourceType::ImageStorage;
         shader_resource.stages = stage;
@@ -317,10 +352,12 @@ inline void readShaderResourceImageStorge(const spirv_cross::CompilerReflection&
 }
 inline void readShaderResourceStorgeBuffer(const spirv_cross::CompilerReflection& compiler,
                                            VkShaderStageFlagBits                  stage,
-                                           std::vector<ShaderResource>&           resources) {
+                                           std::vector<ShaderResource>&           resources)
+{
     auto storage_resources = compiler.get_shader_resources().storage_buffers;
 
-    for (auto& resource : storage_resources) {
+    for (auto& resource : storage_resources)
+    {
         ShaderResource shader_resource;
         shader_resource.type   = ShaderResourceType::BufferStorage;
         shader_resource.stages = stage;
@@ -339,10 +376,12 @@ inline void readShaderResourceStorgeBuffer(const spirv_cross::CompilerReflection
 
 inline void readShaderResourceSampler(const spirv_cross::CompilerReflection& compiler,
                                       VkShaderStageFlagBits                  stage,
-                                      std::vector<ShaderResource>&           resources) {
+                                      std::vector<ShaderResource>&           resources)
+{
     auto sampler_resources = compiler.get_shader_resources().separate_samplers;
 
-    for (auto& resource : sampler_resources) {
+    for (auto& resource : sampler_resources)
+    {
         ShaderResource shader_resource{};
         shader_resource.type   = ShaderResourceType::Sampler;
         shader_resource.stages = stage;
@@ -357,7 +396,8 @@ inline void readShaderResourceSampler(const spirv_cross::CompilerReflection& com
 }
 bool SpirvShaderReflection::reflectShaderResources(const std::vector<uint32_t>  sprivSource,
                                                    VkShaderStageFlagBits&       stage,
-                                                   std::vector<ShaderResource>& shaderResources) {
+                                                   std::vector<ShaderResource>& shaderResources)
+{
     spirv_cross::CompilerReflection compiler(sprivSource);
 
     // stage = getShaderStage(compiler.get_execution_model());

@@ -2,8 +2,8 @@
 Language: Cpp
 # BasedOnStyle: LLVM
 AccessModifierOffset: -4
-AlignAfterOpenBracket: Align 
-AlignConsecutiveAssignments: true 
+AlignAfterOpenBracket: Align
+AlignConsecutiveAssignments: true
 AlignConsecutiveDeclarations: true
 AlignEscapedNewlines: Left
 AlignOperands: Align
@@ -42,6 +42,7 @@ BraceWrapping:
   AfterExternBlock: false
   AfterStruct: false
 BreakBeforeBinaryOperators: None
+BreakBeforeBraces: Allman
 BreakBeforeTernaryOperators: false
 BreakBeforeConceptDeclarations: true
 BreakBeforeInheritanceComma: false
@@ -86,4 +87,3 @@ SpacesInConditionalStatement: false
 SortUsingDeclarations: true
 Standard: c++20
 ...
-

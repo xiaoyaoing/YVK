@@ -30,7 +30,7 @@
 //
 //             mMoveSpeed += deltaTime;
 //             float moveDistance = deltaTime * mMoveSpeed;
-//            
+//
 //
 //             if (keys.up) {
 //                 walk(moveDistance);
@@ -289,7 +289,7 @@
 //     frustum.nearBottomRight = glm::vec3(nearBottomRight / nearBottomRight.w);
 //     frustum.nearTopLeft     = glm::vec3(nearTopLeft / nearTopLeft.w);
 //     frustum.nearTopRight    = glm::vec3(nearTopRight / nearTopRight.w);
-//                                         
+//
 //     frustum.farBottomLeft   = glm::vec3(farBottomLeft / farBottomLeft.w);
 //     frustum.farBottomRight	= glm::vec3(farBottomRight / farBottomRight.w);
 //     frustum.farTopLeft		= glm::vec3(farTopLeft / farTopLeft.w);

@@ -14,25 +14,29 @@ struct Accel;
 class PipelineLayout;
 class RenderGraph;
 
-
 template<>
-struct EnableBitMaskOperators<RenderPassType> : std::true_type {};
+struct EnableBitMaskOperators<RenderPassType> : std::true_type
+{
+};
 
-struct GraphicPassSettings {
+struct GraphicPassSettings
+{
     RenderPassType type = RenderPassType::GRAPHICS;
 };
 
-struct ComputePassSettings {
-    RenderPassType type = RenderPassType::COMPUTE;
-    PipelineLayout *       pipelineLayout{nullptr};
+struct ComputePassSettings
+{
+    RenderPassType  type = RenderPassType::COMPUTE;
+    PipelineLayout* pipelineLayout{nullptr};
 };
 
-struct RaytracingPassSettings {
-    RTPipelineSettings     rTPipelineSettings;
-    RenderPassType type = RenderPassType::RAYTRACING;
-    Accel*                 accel{nullptr};
-    PipelineLayout*        pipelineLayout{nullptr};
-    ShaderPipelineKey shaderPaths;
+struct RaytracingPassSettings
+{
+    RTPipelineSettings rTPipelineSettings;
+    RenderPassType     type = RenderPassType::RAYTRACING;
+    Accel*             accel{nullptr};
+    PipelineLayout*    pipelineLayout{nullptr};
+    ShaderPipelineKey  shaderPaths;
 
     std::vector<RenderGraphHandle> inBuffer;
     std::vector<RenderGraphHandle> outBuffer;
@@ -40,17 +44,19 @@ struct RaytracingPassSettings {
     std::vector<RenderGraphHandle> outTextures;
 };
 
-struct RenderPassContext {
-    CommandBuffer& commandBuffer;
+struct RenderPassContext
+{
+    CommandBuffer&   commandBuffer;
     CommandRecorder& recorder;
-    RenderGraph&   renderGraph;
+    RenderGraph&     renderGraph;
 };
 
 using GraphicsExecute   = std::function<void(RenderPassContext& context)>;
 using ComputeExecute    = std::function<void(RenderPassContext& context)>;
 using RaytracingExecute = std::function<void(RenderPassContext& context)>;
 
-class RenderGraphPassBase {
+class RenderGraphPassBase
+{
 public:
     virtual void execute(RenderPassContext& context) = 0;
 
@@ -58,16 +64,19 @@ public:
 };
 
 template<typename Data, typename Execute>
-class RenderGraphPass : public RenderGraphPassBase {
+class RenderGraphPass : public RenderGraphPassBase
+{
     Data    data;
     Execute mExecute;
 
 public:
     explicit RenderGraphPass(Execute&& execute) noexcept
-        : mExecute(std::move(execute)) {
+        : mExecute(std::move(execute))
+    {
     }
 
-    void execute(RenderPassContext& context) override {
+    void execute(RenderPassContext& context) override
+    {
         mExecute(context);
     }
 

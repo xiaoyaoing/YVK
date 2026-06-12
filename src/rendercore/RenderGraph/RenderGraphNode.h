@@ -4,7 +4,8 @@
 class PassNode;
 class CommandBuffer;
 
-class RenderGraphNode {
+class RenderGraphNode
+{
 public:
     uint32_t refCount{0};
 

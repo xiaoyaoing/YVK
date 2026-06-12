@@ -12,14 +12,17 @@
 
 static constexpr uint32_t ClusterSize = 128;
 
-struct BuildCluster {
+struct BuildCluster
+{
 };
 
-struct AdjVertex {
+struct AdjVertex
+{
     std::unordered_set<uint32_t> adjVertices;
 };
 
-static __forceinline uint32_t MurmurFinalize32(uint32_t Hash) {
+static __forceinline uint32_t MurmurFinalize32(uint32_t Hash)
+{
     Hash ^= Hash >> 16;
     Hash *= 0x85ebca6b;
     Hash ^= Hash >> 13;
@@ -28,9 +31,11 @@ static __forceinline uint32_t MurmurFinalize32(uint32_t Hash) {
     return Hash;
 }
 
-static __forceinline uint32_t Murmur32(std::initializer_list<uint32_t> InitList) {
+static __forceinline uint32_t Murmur32(std::initializer_list<uint32_t> InitList)
+{
     uint32_t Hash = 0;
-    for (auto Element : InitList) {
+    for (auto Element : InitList)
+    {
         Element *= 0xcc9e2d51;
         Element = (Element << 15) | (Element >> (32 - 15));
         Element *= 0x1b873593;
@@ -43,13 +48,16 @@ static __forceinline uint32_t Murmur32(std::initializer_list<uint32_t> InitList)
     return MurmurFinalize32(Hash);
 }
 
-size_t HashCombine(uint32_t hash0, uint32_t hash1) {
+size_t HashCombine(uint32_t hash0, uint32_t hash1)
+{
     return size_t(hash0) | (size_t(hash1) << 32);
 }
 
-void SaveMeshInputDataToObj(const MeshInputData& meshData, const std::string& filePath) {
+void SaveMeshInputDataToObj(const MeshInputData& meshData, const std::string& filePath)
+{
     std::ofstream file(filePath);
-    if (!file.is_open()) {
+    if (!file.is_open())
+    {
         LOGE("Failed to open file for writing: {}", filePath.c_str());
         return;
     }
@@ -60,29 +68,34 @@ void SaveMeshInputDataToObj(const MeshInputData& meshData, const std::string& fi
     file << "# Triangles: " << meshData.TriangleIndices.size() / 3 << "\n\n";
 
     // Write vertices
-    for (const auto& pos : meshData.Vertices.Positions) {
+    for (const auto& pos : meshData.Vertices.Positions)
+    {
         file << "v " << pos.x << " " << pos.y << " " << pos.z << "\n";
     }
 
     // Write texture coordinates
-    for (const auto& uv : meshData.Vertices.UVs) {
+    for (const auto& uv : meshData.Vertices.UVs)
+    {
         file << "vt " << uv.x << " " << uv.y << "\n";
     }
 
     // Write normals
-    for (const auto& normal : meshData.Vertices.Normals) {
+    for (const auto& normal : meshData.Vertices.Normals)
+    {
         file << "vn " << normal.x << " " << normal.y << " " << normal.z << "\n";
     }
 
     // Write faces
     // OBJ format is 1-based indexing, so we need to add 1 to all indices
     uint32_t baseTriangle = 0;
-    for (uint32_t meshIndex = 0; meshIndex < meshData.TriangleCounts.size(); meshIndex++) {
+    for (uint32_t meshIndex = 0; meshIndex < meshData.TriangleCounts.size(); meshIndex++)
+    {
         file << "\n# Mesh " << meshIndex << " (Material Index: "
              << (meshIndex < meshData.MaterialIndices.size() ? std::to_string(meshData.MaterialIndices[meshIndex]) : "N/A")
              << ")\n";
 
-        for (uint32_t i = 0; i < meshData.TriangleCounts[meshIndex]; i++) {
+        for (uint32_t i = 0; i < meshData.TriangleCounts[meshIndex]; i++)
+        {
             uint32_t idx0 = meshData.TriangleIndices[baseTriangle + i * 3 + 0] + 1;
             uint32_t idx1 = meshData.TriangleIndices[baseTriangle + i * 3 + 1] + 1;
             uint32_t idx2 = meshData.TriangleIndices[baseTriangle + i * 3 + 2] + 1;
@@ -100,7 +113,8 @@ void SaveMeshInputDataToObj(const MeshInputData& meshData, const std::string& fi
     LOGI("Successfully saved mesh to: {}", filePath.c_str());
 }
 
-void saveSignleClusterToObj(Cluster& cluster, const std::string& filename) {
+void saveSignleClusterToObj(Cluster& cluster, const std::string& filename)
+{
     MeshInputData inputData;
     inputData.Vertices.Positions = cluster.m_positions;
     inputData.Vertices.Normals   = cluster.m_normals;
@@ -110,16 +124,20 @@ void saveSignleClusterToObj(Cluster& cluster, const std::string& filename) {
     SaveMeshInputDataToObj(inputData, filename);
 }
 
-uint32_t HashPosition(const glm::vec3& Position) {
-    union {
+uint32_t HashPosition(const glm::vec3& Position)
+{
+    union
+    {
         float    f;
         uint32_t i;
     } x;
-    union {
+    union
+    {
         float    f;
         uint32_t i;
     } y;
-    union {
+    union
+    {
         float    f;
         uint32_t i;
     } z;
@@ -133,17 +151,20 @@ uint32_t HashPosition(const glm::vec3& Position) {
                      Position.z == 0.0f ? 0u : z.i});
 }
 
-inline uint32_t cycle3(uint32_t Value) {
+inline uint32_t cycle3(uint32_t Value)
+{
     uint32_t ValueMod3  = Value % 3;
     uint32_t Value1Mod3 = (1 << ValueMod3) & 3;
     return Value - ValueMod3 + Value1Mod3;
 }
 
-struct PointHash {
+struct PointHash
+{
     std::unordered_map<size_t, std::vector<uint32_t>>                                    hashTable1;
     std::unordered_map<size_t, std::vector<std::tuple<glm::vec3, glm::vec3, glm::vec3>>> debugPositionTable;
     template<typename GerPosition, typename Function>
-    void ForAllMatching(uint32_t index, bool bAdd, GerPosition&& getPosition, Function&& callback) {
+    void ForAllMatching(uint32_t index, bool bAdd, GerPosition&& getPosition, Function&& callback)
+    {
 
         vec3 position0 = getPosition(index);
         vec3 position1 = getPosition(cycle3(index));
@@ -152,17 +173,23 @@ struct PointHash {
         uint32 hash1 = HashPosition(position1);
         auto   hash  = HashCombine(hash0, hash1);
 
-        if (hashTable1.contains(hash)) {
-            for (auto& anotherEdge : hashTable1[hash]) {
+        if (hashTable1.contains(hash))
+        {
+            for (auto& anotherEdge : hashTable1[hash])
+            {
                 callback(index, anotherEdge);
             }
-        } else {
+        }
+        else
+        {
         }
 
         hash = HashCombine(hash1, hash0);
 
-        if (bAdd) {
-            if (!hashTable1.contains(hash)) {
+        if (bAdd)
+        {
+            if (!hashTable1.contains(hash))
+            {
                 hashTable1[hash] = std::vector<uint32_t>();
             }
             hashTable1[hash].push_back(index);
@@ -177,27 +204,36 @@ struct PointHash {
     }
 
     template<typename GerPosition, typename Function>
-    void ForAllMatchingPoint(uint32_t index, bool bAdd, GerPosition&& getPosition, Function&& callback) {
+    void ForAllMatchingPoint(uint32_t index, bool bAdd, GerPosition&& getPosition, Function&& callback)
+    {
         vec3 position0 = getPosition(index);
         auto hash0     = HashPosition(position0);
-        if (hashTable1.contains(hash0)) {
-            for (auto& anotherEdge : hashTable1[hash0]) {
+        if (hashTable1.contains(hash0))
+        {
+            for (auto& anotherEdge : hashTable1[hash0])
+            {
                 callback(index, anotherEdge);
             }
         }
-        if (bAdd) {
-            if (!hashTable1.contains(hash0)) {
+        if (bAdd)
+        {
+            if (!hashTable1.contains(hash0))
+            {
                 hashTable1[hash0] = std::vector<uint32_t>();
             }
             hashTable1[hash0].push_back(index);
 
             auto position1 = getPosition(cycle3(index));
             auto position2 = getPosition(cycle3(cycle3(index)));
-            if (debugPositionTable.contains(hash0)) {
+            if (debugPositionTable.contains(hash0))
+            {
                 debugPositionTable[hash0].push_back({position0, position1, position2});
-            } else {
-               
-                if(position0 == position1 && position1 == position2) {
+            }
+            else
+            {
+
+                if (position0 == position1 && position1 == position2)
+                {
                     int k = 1;
                 }
                 debugPositionTable[hash0] = std::vector<std::tuple<glm::vec3, glm::vec3, glm::vec3>>();
@@ -207,22 +243,30 @@ struct PointHash {
     }
 };
 
-uint32_t getTriangleIndexByVertexIndex(uint32_t vertexIndex) {
+uint32_t getTriangleIndexByVertexIndex(uint32_t vertexIndex)
+{
     return vertexIndex / 3;
 }
 
 template<typename GerPosition>
-GraphAdjancy buildAdjancy(std::span<uint32_t> indexes, GerPosition&& getPosition) {
+GraphAdjancy buildAdjancy(std::span<uint32_t> indexes, GerPosition&& getPosition)
+{
     GraphAdjancy graphData(indexes.size());
     PointHash    hash;
-    for (uint32_t i = 0; i < indexes.size(); i += 3) {
-        for (int k = 0; k < 3; k++) {
-            hash.ForAllMatching(i + k, true, [&](uint32_t index) { return getPosition(index); }, [&](uint32_t edgeIndex, uint32_t otherEdgeIndex) { graphData.addEdge(edgeIndex, otherEdgeIndex); });
+    for (uint32_t i = 0; i < indexes.size(); i += 3)
+    {
+        for (int k = 0; k < 3; k++)
+        {
+            hash.ForAllMatching(i + k, true, [&](uint32_t index)
+                                { return getPosition(index); },
+                                [&](uint32_t edgeIndex, uint32_t otherEdgeIndex)
+                                { graphData.addEdge(edgeIndex, otherEdgeIndex); });
         }
     }
     std::vector<uint32_t> adjOffsets;
     uint32_t              offset = 0;
-    for (uint32_t i = 0; i < graphData.adjVertices.size(); i++) {
+    for (uint32_t i = 0; i < graphData.adjVertices.size(); i++)
+    {
         adjOffsets.push_back(offset);
         offset += graphData.adjVertices[i].adjVertices.size();
     }
@@ -299,18 +343,24 @@ GraphAdjancy buildAdjancy(std::span<uint32_t> indexes, GerPosition&& getPosition
 //     return graphData;
 // }
 
-struct Triangle {
+struct Triangle
+{
     vec3 position[3];
 };
 
-void PrintTriangle(const Triangle& tri) {
+void PrintTriangle(const Triangle& tri)
+{
 }
 
-bool isTriangleAdjancy(const Triangle& tri0, const Triangle& tri1) {
+bool isTriangleAdjancy(const Triangle& tri0, const Triangle& tri1)
+{
     uint32_t count = 0;
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
-            if (tri0.position[i] == tri1.position[j]) {
+    for (int i = 0; i < 3; i++)
+    {
+        for (int j = 0; j < 3; j++)
+        {
+            if (tri0.position[i] == tri1.position[j])
+            {
                 count++;
             }
         }
@@ -319,28 +369,34 @@ bool isTriangleAdjancy(const Triangle& tri0, const Triangle& tri1) {
 }
 
 template<typename GerPosition>
-void checkTriangleAdjancy(const GraphPartitioner::FGraphData& graph, const std::vector<uint32_t>& indexes, GerPosition&& getPosition) {
-    for (int i = 0; i < graph.AdjacencyOffset.size() - 1; i++) {
+void checkTriangleAdjancy(const GraphPartitioner::FGraphData& graph, const std::vector<uint32_t>& indexes, GerPosition&& getPosition)
+{
+    for (int i = 0; i < graph.AdjacencyOffset.size() - 1; i++)
+    {
         Triangle tri;
         tri.position[0] = getPosition(i * 3);
         tri.position[1] = getPosition(i * 3 + 1);
         tri.position[2] = getPosition(i * 3 + 2);
-        for (int j = graph.AdjacencyOffset[i]; j < graph.AdjacencyOffset[i + 1]; j++) {
+        for (int j = graph.AdjacencyOffset[i]; j < graph.AdjacencyOffset[i + 1]; j++)
+        {
             auto     adjIndex = graph.Adjacency[j];
             Triangle adjTri;
             adjTri.position[0] = getPosition(adjIndex * 3);
             adjTri.position[1] = getPosition(adjIndex * 3 + 1);
             adjTri.position[2] = getPosition(adjIndex * 3 + 2);
             bool isAdj         = isTriangleAdjancy(tri, adjTri);
-            if (!isAdj) {
+            if (!isAdj)
+            {
                 LOGE("Triangle {} and {} is not adjancy", i, adjIndex);
             }
         }
     }
 }
 
-void clusterTriangles2(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles) {
-    if (numTriangles == 0) {
+void clusterTriangles2(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles)
+{
+    if (numTriangles == 0)
+    {
         LOGE("No triangles to cluster");
         return;
     }
@@ -350,7 +406,8 @@ void clusterTriangles2(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     GraphPartitioner partitioner(numTriangles, targetClusterCount);
     auto             graph = partitioner.NewGraph(numTriangles * 6);
 
-    if (!graph) {
+    if (!graph)
+    {
         LOGE("Failed to create graph");
         return;
     }
@@ -359,12 +416,14 @@ void clusterTriangles2(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
 
     std::vector<std::vector<uint32_t>> triangleAdjacency(numTriangles);
 
-    for (uint32_t i = 0; i < numTriangles; i++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
         uint32_t i0 = InputMeshData.TriangleIndices[baseTriangle + i * 3 + 0];
         uint32_t i1 = InputMeshData.TriangleIndices[baseTriangle + i * 3 + 1];
         uint32_t i2 = InputMeshData.TriangleIndices[baseTriangle + i * 3 + 2];
 
-        for (uint32_t j = 0; j < numTriangles; j++) {
+        for (uint32_t j = 0; j < numTriangles; j++)
+        {
             if (i == j) continue;
 
             uint32_t j0 = InputMeshData.TriangleIndices[baseTriangle + j * 3 + 0];
@@ -376,18 +435,21 @@ void clusterTriangles2(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
             isAdjacent |= (i1 == j1 && i2 == j2) || (i1 == j2 && i2 == j1);
             isAdjacent |= (i2 == j2 && i0 == j0) || (i2 == j0 && i0 == j2);
 
-            if (isAdjacent) {
+            if (isAdjacent)
+            {
                 triangleAdjacency[i].push_back(j);
             }
         }
     }
 
-    for (uint32_t i = 0; i < numTriangles; i++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
         const auto& adjacentTris = triangleAdjacency[i];
 
         graph->AdjacencyOffset[i + 1] = graph->AdjacencyOffset[i] + adjacentTris.size();
 
-        for (uint32_t adjTri : adjacentTris) {
+        for (uint32_t adjTri : adjacentTris)
+        {
             float weight = 1.0f;
 
             graph->Adjacency.push_back(adjTri);
@@ -396,15 +458,18 @@ void clusterTriangles2(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     }
 
     bool isValid = true;
-    for (uint32_t i = 0; i < numTriangles; i++) {
-        if (graph->AdjacencyOffset[i] > graph->AdjacencyOffset[i + 1]) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
+        if (graph->AdjacencyOffset[i] > graph->AdjacencyOffset[i + 1])
+        {
             LOGE("Invalid adjacency offset at {}", i);
             isValid = false;
             break;
         }
     }
 
-    if (!isValid) {
+    if (!isValid)
+    {
         delete graph;
         return;
     }
@@ -421,11 +486,14 @@ void clusterTriangles2(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     delete graph;
 }
 
-Cluster InitClusterFromMeshInputData(MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles) {
+Cluster InitClusterFromMeshInputData(MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles)
+{
     Cluster cluster;
 
-    for (uint32_t i = 0; i < numTriangles; i++) {
-        for (int k = 0; k < 3; k++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
+        for (int k = 0; k < 3; k++)
+        {
             uint32_t globalIndex = InputMeshData.TriangleIndices[baseTriangle + i * 3 + k];
 
             // if (std::find(cluster.m_indexes.begin(), cluster.m_indexes.end(), globalIndex) == cluster.m_indexes.end()) {
@@ -441,7 +509,8 @@ Cluster InitClusterFromMeshInputData(MeshInputData& InputMeshData, uint32_t base
     cluster.m_min_pos      = glm::vec3(1e30f);
     cluster.m_max_pos      = glm::vec3(-1e30f);
     cluster.m_mip_level    = InputMeshData.mipLevel;
-    for (const auto& pos : cluster.m_positions) {
+    for (const auto& pos : cluster.m_positions)
+    {
         cluster.m_bounding_box.unite(pos);
         cluster.m_min_pos = glm::min(cluster.m_min_pos, pos);
         cluster.m_max_pos = glm::max(cluster.m_max_pos, pos);
@@ -449,7 +518,8 @@ Cluster InitClusterFromMeshInputData(MeshInputData& InputMeshData, uint32_t base
     return cluster;
 }
 
-void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles) {
+void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles)
+{
     const size_t                 max_vertices  = 64;
     const size_t                 max_triangles = 124;
     auto                         max_meshlets  = meshopt_buildMeshletsBound(numTriangles * 3, max_vertices, max_triangles);
@@ -476,12 +546,14 @@ void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& In
 
     size_t initialClusterCount = clusters.size();// Store the initial count of clusters
 
-    for (size_t i = 0; i < meshlet_count; ++i) {
+    for (size_t i = 0; i < meshlet_count; ++i)
+    {
         Cluster                cluster;
         const meshopt_Meshlet& meshlet = meshlets[i];
 
         // Collect vertex positions, normals, and UVs for the current meshlet
-        for (size_t j = 0; j < meshlet.vertex_count; ++j) {
+        for (size_t j = 0; j < meshlet.vertex_count; ++j)
+        {
             uint32_t vertexIndex = meshlet_vertices[meshlet.vertex_offset + j];
             cluster.m_positions.push_back(InputMeshData.Vertices.Positions[vertexIndex]);
             cluster.m_normals.push_back(InputMeshData.Vertices.Normals[vertexIndex]);
@@ -489,33 +561,34 @@ void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& In
         }
 
         // Collect triangle indices for the current meshlet
-        for (size_t j = 0; j < meshlet.triangle_count; ++j) {
-            for (int k = 0; k < 3; k++) {
+        for (size_t j = 0; j < meshlet.triangle_count; ++j)
+        {
+            for (int k = 0; k < 3; k++)
+            {
                 uint32_t triangleIndex = meshlet_triangles[meshlet.triangle_offset + j * 3 + k];
                 cluster.m_indexes.push_back(triangleIndex);
             }
             cluster.origin_indexes.push_back(meshlet_vertices[meshlet.vertex_offset + meshlet_triangles[meshlet.triangle_offset + j * 3 + 0]]);
 
-            auto pos = cluster.m_positions[cluster.m_indexes[j * 3 + 0]];
+            auto pos        = cluster.m_positions[cluster.m_indexes[j * 3 + 0]];
             auto origin_pos = InputMeshData.Vertices.Positions[cluster.origin_indexes.back()];
-            
-            
+
             cluster.origin_indexes.push_back(meshlet_vertices[meshlet.vertex_offset + meshlet_triangles[meshlet.triangle_offset + j * 3 + 1]]);
             cluster.origin_indexes.push_back(meshlet_vertices[meshlet.vertex_offset + meshlet_triangles[meshlet.triangle_offset + j * 3 + 2]]);
         }
 
-       
-
         // Calculate bounding box for the cluster
         cluster.m_bounding_box = BBox();
-        for (const auto& pos : cluster.m_positions) {
+        for (const auto& pos : cluster.m_positions)
+        {
             cluster.m_bounding_box.unite(pos);
         }
 
         // Set min and max positions
         cluster.m_min_pos = glm::vec3(1e30f);
         cluster.m_max_pos = glm::vec3(-1e30f);
-        for (const auto& pos : cluster.m_positions) {
+        for (const auto& pos : cluster.m_positions)
+        {
             cluster.m_min_pos = glm::min(cluster.m_min_pos, pos);
             cluster.m_max_pos = glm::max(cluster.m_max_pos, pos);
         }
@@ -530,13 +603,17 @@ void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& In
     std::span<Cluster> clusterSpan(clusters.data() + initialClusterCount, clusters.size() - initialClusterCount);
     //Build cluster adjancy
 
-    auto sum_triangle = std::accumulate(clusterSpan.begin(), clusterSpan.end(), 0, [](int sum, const Cluster& cluster) { return sum + cluster.getTriangleCount(); });
+    auto sum_triangle = std::accumulate(clusterSpan.begin(), clusterSpan.end(), 0, [](int sum, const Cluster& cluster)
+                                        { return sum + cluster.getTriangleCount(); });
 
     std::unordered_map<uint32_t, uint32_t> faceToCluster;
     size_t                                 globalFaceOffset = 0;
-    for (size_t i = 0; i < clusterSpan.size(); i++) {
-        for (size_t j = 0; j < clusterSpan[i].getTriangleCount(); j++) {
-            if(globalFaceOffset + j == 835 / 3 ) {
+    for (size_t i = 0; i < clusterSpan.size(); i++)
+    {
+        for (size_t j = 0; j < clusterSpan[i].getTriangleCount(); j++)
+        {
+            if (globalFaceOffset + j == 835 / 3)
+            {
                 int k = 1;
             }
             faceToCluster[globalFaceOffset + j] = i + initialClusterCount;
@@ -545,30 +622,39 @@ void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& In
         clusterSpan[i].triangle_offset = globalFaceOffset;
         globalFaceOffset += clusterSpan[i].getTriangleCount();
     }
-    if(false)
+    if (false)
     {
         GraphAdjancy adjancy(sum_triangle * 3);
         PointHash    hash;
 
-        
-
         globalFaceOffset = 0;
-        for (auto& meshlet : clusterSpan) {
-            for (size_t j = 0; j < meshlet.getTriangleCount(); ++j) {
+        for (auto& meshlet : clusterSpan)
+        {
+            for (size_t j = 0; j < meshlet.getTriangleCount(); ++j)
+            {
                 uint indexOffset = globalFaceOffset + j * 3;
-                hash.ForAllMatchingPoint(indexOffset + 0, true, [&](uint32_t index) { return meshlet.m_positions[meshlet.m_indexes[index - globalFaceOffset]]; }, [&](uint32_t edgeIndex, uint32_t otherEdgeIndex) {
+                hash.ForAllMatchingPoint(indexOffset + 0, true, [&](uint32_t index)
+                                         { return meshlet.m_positions[meshlet.m_indexes[index - globalFaceOffset]]; },
+                                         [&](uint32_t edgeIndex, uint32_t otherEdgeIndex)
+                                         {
                     auto face0 = edgeIndex / 3;
                     auto face1 = otherEdgeIndex / 3;
                     if (faceToCluster[face0] != faceToCluster[face1]) {
                         adjancy.addEdge(edgeIndex, otherEdgeIndex);
                     } });
-                hash.ForAllMatchingPoint(indexOffset + 1, true, [&](uint32_t index) { return meshlet.m_positions[meshlet.m_indexes[index - globalFaceOffset]]; }, [&](uint32_t edgeIndex, uint32_t otherEdgeIndex) {
+                hash.ForAllMatchingPoint(indexOffset + 1, true, [&](uint32_t index)
+                                         { return meshlet.m_positions[meshlet.m_indexes[index - globalFaceOffset]]; },
+                                         [&](uint32_t edgeIndex, uint32_t otherEdgeIndex)
+                                         {
                     auto face0 = edgeIndex / 3;
                     auto face1 = otherEdgeIndex / 3;
                     if (faceToCluster[face0] != faceToCluster[face1]) {
                         adjancy.addEdge(edgeIndex, otherEdgeIndex);
                     } });
-                hash.ForAllMatchingPoint(indexOffset + 2, true, [&](uint32_t index) { return meshlet.m_positions[meshlet.m_indexes[index - globalFaceOffset]]; }, [&](uint32_t edgeIndex, uint32_t otherEdgeIndex) {
+                hash.ForAllMatchingPoint(indexOffset + 2, true, [&](uint32_t index)
+                                         { return meshlet.m_positions[meshlet.m_indexes[index - globalFaceOffset]]; },
+                                         [&](uint32_t edgeIndex, uint32_t otherEdgeIndex)
+                                         {
                     auto face0 = edgeIndex / 3;
                     auto face1 = otherEdgeIndex / 3;
                     if (faceToCluster[face0] != faceToCluster[face1]) {
@@ -578,39 +664,45 @@ void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& In
             globalFaceOffset += meshlet.getTriangleCount() * 3;
         }
         int index = 0;
-        int count  = 0;
-        for (auto& adj : adjancy.adjVertices) {
-            auto face         = index / 3;
-            auto clusterIndex = faceToCluster[face];
+        int count = 0;
+        for (auto& adj : adjancy.adjVertices)
+        {
+            auto     face         = index / 3;
+            auto     clusterIndex = faceToCluster[face];
             Triangle tri;
-            tri.position[0] = clusterSpan[clusterIndex].m_positions[clusterSpan[clusterIndex].m_indexes[index/3 * 3 -  clusterSpan[clusterIndex].triangle_offset *3 ]];
-            tri.position[1] = clusterSpan[clusterIndex].m_positions[clusterSpan[clusterIndex].m_indexes[index /3 * 3-   clusterSpan[clusterIndex].triangle_offset *3 + 1]];
-            tri.position[2] = clusterSpan[clusterIndex].m_positions[clusterSpan[clusterIndex].m_indexes[index/3 * 3 -   clusterSpan[clusterIndex].triangle_offset *3+ 2]];
+            tri.position[0] = clusterSpan[clusterIndex].m_positions[clusterSpan[clusterIndex].m_indexes[index / 3 * 3 - clusterSpan[clusterIndex].triangle_offset * 3]];
+            tri.position[1] = clusterSpan[clusterIndex].m_positions[clusterSpan[clusterIndex].m_indexes[index / 3 * 3 - clusterSpan[clusterIndex].triangle_offset * 3 + 1]];
+            tri.position[2] = clusterSpan[clusterIndex].m_positions[clusterSpan[clusterIndex].m_indexes[index / 3 * 3 - clusterSpan[clusterIndex].triangle_offset * 3 + 2]];
 
             int index_ = 0;
-            for (auto& adjIndex : adj.adjVertices) {
+            for (auto& adjIndex : adj.adjVertices)
+            {
                 index_++;
-                auto anotherFace         = adjIndex / 3;
-                auto anotherClusterIndex = faceToCluster[anotherFace];
+                auto     anotherFace         = adjIndex / 3;
+                auto     anotherClusterIndex = faceToCluster[anotherFace];
                 Triangle anotherTri;
-                anotherTri.position[0] = clusterSpan[anotherClusterIndex].m_positions[clusterSpan[anotherClusterIndex].m_indexes[adjIndex/3 * 3 -  clusterSpan[anotherClusterIndex].triangle_offset*3]];
-                anotherTri.position[1] = clusterSpan[anotherClusterIndex].m_positions[clusterSpan[anotherClusterIndex].m_indexes[adjIndex/3 * 3 -  clusterSpan[anotherClusterIndex].triangle_offset*3 + 1]];
-                anotherTri.position[2] = clusterSpan[anotherClusterIndex].m_positions[clusterSpan[anotherClusterIndex].m_indexes[adjIndex /3 * 3 - clusterSpan[anotherClusterIndex].triangle_offset*3 + 2]];
+                anotherTri.position[0] = clusterSpan[anotherClusterIndex].m_positions[clusterSpan[anotherClusterIndex].m_indexes[adjIndex / 3 * 3 - clusterSpan[anotherClusterIndex].triangle_offset * 3]];
+                anotherTri.position[1] = clusterSpan[anotherClusterIndex].m_positions[clusterSpan[anotherClusterIndex].m_indexes[adjIndex / 3 * 3 - clusterSpan[anotherClusterIndex].triangle_offset * 3 + 1]];
+                anotherTri.position[2] = clusterSpan[anotherClusterIndex].m_positions[clusterSpan[anotherClusterIndex].m_indexes[adjIndex / 3 * 3 - clusterSpan[anotherClusterIndex].triangle_offset * 3 + 2]];
 
-                auto hash_ = HashPosition(tri.position[index % 3]);
-                auto & adj1 = hash.debugPositionTable[hash_];
-            
+                auto  hash_ = HashPosition(tri.position[index % 3]);
+                auto& adj1  = hash.debugPositionTable[hash_];
+
                 bool c = isTriangleAdjancy(tri, anotherTri);
-                if (!c) {
+                if (!c)
+                {
                     LOGE("Triangle {} and {} is not adjancy", face, anotherFace);
                 }
-            
-                if (clusterIndex != anotherClusterIndex) {
+
+                if (clusterIndex != anotherClusterIndex)
+                {
                     clusters[clusterIndex].m_linked_cluster.insert(anotherClusterIndex);
-                    if(clusters[clusterIndex].m_linked_cluster_cost.contains(anotherClusterIndex)) {
+                    if (clusters[clusterIndex].m_linked_cluster_cost.contains(anotherClusterIndex))
+                    {
                         clusters[clusterIndex].m_linked_cluster_cost[anotherClusterIndex] += 1;
                     }
-                    else {
+                    else
+                    {
                         clusters[clusterIndex].m_linked_cluster_cost[anotherClusterIndex] = 1;
                     }
                     clusters[clusterIndex].m_linked_cluster_vec.push_back(anotherClusterIndex);
@@ -620,7 +712,8 @@ void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& In
             index++;
         }
 
-        for(auto & cluster : clusters) {
+        for (auto& cluster : clusters)
+        {
             LOGI("Cluster {} has {} linked clusters", cluster.guid, cluster.m_linked_cluster.size());
         }
         LOGI("Total adjancy count: {}", count);
@@ -629,97 +722,116 @@ void clusterTrianglesByMeshOpt(std::vector<Cluster>& clusters, MeshInputData& In
     {
         GraphAdjancy adjancy(sum_triangle * 3);
         adjancy.init(InputMeshData.TriangleIndices.size());
-        for(auto& cluster : clusters) {
-            for(auto i = 0;i<cluster.getTriangleCount();i++) {
-                uint face_id = cluster.triangle_offset + i;
-                glm::uvec3 tri = {cluster.origin_indexes[i * 3], cluster.origin_indexes[i * 3 + 1], cluster.origin_indexes[i * 3 + 2]};
-                adjancy.add_edge(tri.x, tri.y,face_id);
-                adjancy.add_edge(tri.y, tri.z,face_id);
-                adjancy.add_edge(tri.z, tri.x,face_id);
+        for (auto& cluster : clusters)
+        {
+            for (auto i = 0; i < cluster.getTriangleCount(); i++)
+            {
+                uint       face_id = cluster.triangle_offset + i;
+                glm::uvec3 tri     = {cluster.origin_indexes[i * 3], cluster.origin_indexes[i * 3 + 1], cluster.origin_indexes[i * 3 + 2]};
+                adjancy.add_edge(tri.x, tri.y, face_id);
+                adjancy.add_edge(tri.y, tri.z, face_id);
+                adjancy.add_edge(tri.z, tri.x, face_id);
             }
         }
 
-        for (auto& edge : adjancy.adj_list) {
+        for (auto& edge : adjancy.adj_list)
+        {
             auto from = &edge - adjancy.adj_list.data();
-            for (auto [to, face0] : edge) {
+            for (auto [to, face0] : edge)
+            {
                 auto reverse_edge = adjancy.adj_list[to];
-                if (reverse_edge.find(from) != reverse_edge.end()) {
+                if (reverse_edge.find(from) != reverse_edge.end())
+                {
                     uint face1 = reverse_edge[from];
-                    auto mid1 = faceToCluster.find(face0)->second;
-                    auto mid2 = faceToCluster.find(face1)->second;
-                    if (mid1 != mid2) {
+                    auto mid1  = faceToCluster.find(face0)->second;
+                    auto mid2  = faceToCluster.find(face1)->second;
+                    if (mid1 != mid2)
+                    {
                         clusters[mid1].m_linked_cluster.insert(mid2);
-                        if(clusters[mid1].m_linked_cluster_cost.contains(mid2)) {
+                        if (clusters[mid1].m_linked_cluster_cost.contains(mid2))
+                        {
                             clusters[mid1].m_linked_cluster_cost[mid2] += 1;
                         }
-                        else {
+                        else
+                        {
                             clusters[mid1].m_linked_cluster_cost[mid2] = 1;
                         }
                         clusters[mid1].m_linked_cluster_vec.push_back(mid2);
 
                         clusters[mid2].m_linked_cluster.insert(mid1);
-                        if(clusters[mid2].m_linked_cluster_cost.contains(mid1)) {
+                        if (clusters[mid2].m_linked_cluster_cost.contains(mid1))
+                        {
                             clusters[mid2].m_linked_cluster_cost[mid1] += 1;
                         }
-                        else {
+                        else
+                        {
                             clusters[mid2].m_linked_cluster_cost[mid1] = 1;
                         }
                     }
                 }
-		
             }
         }
     }
 }
 
-void clusterTriangles1(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles) {
+void clusterTriangles1(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles)
+{
 
-    GraphAdjancy graphData          = buildAdjancy(std::span<uint32_t>(InputMeshData.TriangleIndices.data() + baseTriangle, numTriangles * 3), [&](uint32_t index) {
-        return InputMeshData.Vertices.Positions[InputMeshData.TriangleIndices[index]];
-    });
+    GraphAdjancy graphData          = buildAdjancy(std::span<uint32_t>(InputMeshData.TriangleIndices.data() + baseTriangle, numTriangles * 3), [&](uint32_t index)
+                                          { return InputMeshData.Vertices.Positions[InputMeshData.TriangleIndices[index]]; });
     uint32_t     targetClusterCount = numTriangles / ClusterSize;
 
-    if (targetClusterCount == 1) {
+    if (targetClusterCount == 1)
+    {
         clusters.push_back(InitClusterFromMeshInputData(InputMeshData, baseTriangle, numTriangles));
         return;
     }
 
     GraphPartitioner partitioner(numTriangles, targetClusterCount);
     auto             graph = partitioner.NewGraph(numTriangles * 3);
-    for (uint32_t i = 0; i < numTriangles; i++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
         graph->AdjacencyOffset[i] = graph->Adjacency.size();
-        for (int k = 0; k < 3; k++) {
-            graphData.forAll(3 * i + k, [&](uint32_t edgeIndex0, uint32_t edgeIndex1) {
-                partitioner.addAdjacency(graph, edgeIndex1 / 3, 4 * 65);
-            });
+        for (int k = 0; k < 3; k++)
+        {
+            graphData.forAll(3 * i + k, [&](uint32_t edgeIndex0, uint32_t edgeIndex1)
+                             { partitioner.addAdjacency(graph, edgeIndex1 / 3, 4 * 65); });
         }
     }
     graph->AdjacencyOffset[numTriangles] = graph->Adjacency.size();
 
-    checkTriangleAdjancy(*graph, InputMeshData.TriangleIndices, [&](uint32_t index) { return InputMeshData.Vertices.Positions[InputMeshData.TriangleIndices[index]]; });
+    checkTriangleAdjancy(*graph, InputMeshData.TriangleIndices, [&](uint32_t index)
+                         { return InputMeshData.Vertices.Positions[InputMeshData.TriangleIndices[index]]; });
 
     SaveMeshInputDataToObj(InputMeshData, FileUtils::getFilePath("mesh", "obj"));
 
     partitioner.partition(*graph);
 
-    struct ClusterAdjacency {
-        std::unordered_map<uint32_t, std::unordered_set<uint32_t>> adj_clusters;
+    struct ClusterAdjacency
+    {
+        std::unordered_map<uint32_t, std::unordered_set<uint32_t>>           adj_clusters;
         std::unordered_map<uint32_t, std::unordered_map<uint32_t, uint32_t>> adj_clusters_cost;
 
-        void addEdge(uint32_t cluster1, uint32_t cluster2) {
-            if (cluster1 != cluster2) {
+        void addEdge(uint32_t cluster1, uint32_t cluster2)
+        {
+            if (cluster1 != cluster2)
+            {
                 adj_clusters[cluster1].insert(cluster2);
                 adj_clusters[cluster2].insert(cluster1);
-                if(adj_clusters_cost[cluster1].contains(cluster2)) {
+                if (adj_clusters_cost[cluster1].contains(cluster2))
+                {
                     adj_clusters_cost[cluster1][cluster2] += 1;
                 }
-                else {
+                else
+                {
                     adj_clusters_cost[cluster1][cluster2] = 1;
                 }
-                if(adj_clusters_cost[cluster2].contains(cluster1)) {
+                if (adj_clusters_cost[cluster2].contains(cluster1))
+                {
                     adj_clusters_cost[cluster2][cluster1] += 1;
                 }
-                else {
+                else
+                {
                     adj_clusters_cost[cluster2][cluster1] = 1;
                 }
             }
@@ -730,12 +842,14 @@ void clusterTriangles1(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     const uint32_t                                      oldClusterCount = clusters.size();
     clusters.resize(clusters.size() + targetClusterCount);
 
-    for (uint32_t i = 0; i < numTriangles; i++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
         int   partId           = partitioner.partitionIDs[i];
         auto  clusterId        = oldClusterCount + partId;
         auto& oldToNewIndexMap = oldToNewIndexMaps[partId];
 
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 3; k++)
+        {
             uint32_t globalIndex = InputMeshData.TriangleIndices[baseTriangle + i * 3 + k];
 
             // if (oldToNewIndexMap.find(globalIndex) == oldToNewIndexMap.end()) {
@@ -756,30 +870,36 @@ void clusterTriangles1(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     //     }
     // }
 
-    for (uint32_t i = 0; i < numTriangles * 3; i++) {
+    for (uint32_t i = 0; i < numTriangles * 3; i++)
+    {
         uint32_t currentCluster = partitioner.partitionIDs[i / 3] + oldClusterCount;
 
-        graphData.forAll(i, [&](uint32_t edgeIndex0, uint32_t edgeIndex1) {
+        graphData.forAll(i, [&](uint32_t edgeIndex0, uint32_t edgeIndex1)
+                         {
             uint32_t neighborCluster = partitioner.partitionIDs[edgeIndex1 / 3] + oldClusterCount;
             if (currentCluster != neighborCluster) {
                 clusterAdj.addEdge(currentCluster, neighborCluster);
-            }
-        });
+            } });
     }
 
-    for (const auto& [clusterId, adjClusters] : clusterAdj.adj_clusters) {
-        auto& cluster            = clusters[clusterId];
-        cluster.m_linked_cluster = adjClusters;
+    for (const auto& [clusterId, adjClusters] : clusterAdj.adj_clusters)
+    {
+        auto& cluster                 = clusters[clusterId];
+        cluster.m_linked_cluster      = adjClusters;
         cluster.m_linked_cluster_cost = clusterAdj.adj_clusters_cost[clusterId];
 
-        for (auto adjClusterId : adjClusters) {
+        for (auto adjClusterId : adjClusters)
+        {
             const auto& adjCluster = clusters[adjClusterId];
 
-            for (uint32_t i = 0; i < cluster.m_positions.size(); i++) {
+            for (uint32_t i = 0; i < cluster.m_positions.size(); i++)
+            {
                 const auto& pos = cluster.m_positions[i];
 
-                for (uint32_t j = 0; j < adjCluster.m_positions.size(); j++) {
-                    if (pos == adjCluster.m_positions[j]) {
+                for (uint32_t j = 0; j < adjCluster.m_positions.size(); j++)
+                {
+                    if (pos == adjCluster.m_positions[j])
+                    {
                         ClusterExternEdge edge;
                         edge.v0           = i;
                         edge.v1           = j;
@@ -792,7 +912,8 @@ void clusterTriangles1(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
         }
     }
 
-    for (uint32_t i = oldClusterCount; i < clusters.size(); i++) {
+    for (uint32_t i = oldClusterCount; i < clusters.size(); i++)
+    {
         auto& cluster = clusters[i];
         cluster.guid  = i;
 
@@ -801,7 +922,8 @@ void clusterTriangles1(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
         cluster.m_max_pos      = glm::vec3(-1e30f);
         cluster.m_mip_level    = InputMeshData.mipLevel;
 
-        for (const auto& pos : cluster.m_positions) {
+        for (const auto& pos : cluster.m_positions)
+        {
             cluster.m_bounding_box.unite(pos);
             cluster.m_min_pos = glm::min(cluster.m_min_pos, pos);
             cluster.m_max_pos = glm::max(cluster.m_max_pos, pos);
@@ -811,28 +933,34 @@ void clusterTriangles1(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     delete graph;
 }
 
-void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles) {
+void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles)
+{
     if (numTriangles == 0) return;
 
     uint32_t         targetClusterCount = std::max(1u, (numTriangles + ClusterSize - 1) / ClusterSize);
     GraphPartitioner partitioner(numTriangles, targetClusterCount);
     auto             graph = partitioner.NewGraph(numTriangles * 6);
 
-    struct Edge {
+    struct Edge
+    {
         uint32_t v0, v1;
 
-        Edge(uint32_t a, uint32_t b) {
+        Edge(uint32_t a, uint32_t b)
+        {
             v0 = std::min(a, b);
             v1 = std::max(a, b);
         }
 
-        bool operator==(const Edge& other) const {
+        bool operator==(const Edge& other) const
+        {
             return (v0 == other.v0 && v1 == other.v1);
         }
     };
 
-    struct EdgeHash {
-        size_t operator()(const Edge& edge) const {
+    struct EdgeHash
+    {
+        size_t operator()(const Edge& edge) const
+        {
             return (static_cast<size_t>(edge.v0) << 32) | edge.v1;
         }
     };
@@ -840,7 +968,8 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     std::unordered_map<Edge, std::vector<uint32_t>, EdgeHash> edgeToTriangles;
     edgeToTriangles.reserve(numTriangles * 3);
 
-    for (uint32_t triIdx = 0; triIdx < numTriangles; triIdx++) {
+    for (uint32_t triIdx = 0; triIdx < numTriangles; triIdx++)
+    {
         uint32_t idx = baseTriangle + triIdx * 3;
         uint32_t i0  = InputMeshData.TriangleIndices[idx + 0];
         uint32_t i1  = InputMeshData.TriangleIndices[idx + 1];
@@ -853,10 +982,13 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
 
     std::vector<std::vector<std::pair<uint32_t, float>>> triangleAdjacency(numTriangles);
 
-    for (const auto& pair : edgeToTriangles) {
+    for (const auto& pair : edgeToTriangles)
+    {
         const auto& triangles = pair.second;
-        for (size_t i = 0; i < triangles.size(); ++i) {
-            for (size_t j = i + 1; j < triangles.size(); ++j) {
+        for (size_t i = 0; i < triangles.size(); ++i)
+        {
+            for (size_t j = i + 1; j < triangles.size(); ++j)
+            {
                 triangleAdjacency[triangles[i]].push_back(std::make_pair(triangles[j], 1.0f));
                 triangleAdjacency[triangles[j]].push_back(std::make_pair(triangles[i], 1.0f));
             }
@@ -866,10 +998,12 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     uint32_t currentOffset    = 0;
     graph->AdjacencyOffset[0] = 0;
 
-    for (uint32_t i = 0; i < numTriangles; i++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
         const auto& adjacentTris = triangleAdjacency[i];
 
-        for (const auto& [adjTri, weight] : adjacentTris) {
+        for (const auto& [adjTri, weight] : adjacentTris)
+        {
             graph->Adjacency.push_back(adjTri);
             graph->AdjacencyCost.push_back(weight);
             currentOffset++;
@@ -884,14 +1018,17 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     clusters.resize(oldClusterCount + targetClusterCount);
     std::vector<std::unordered_map<uint32_t, uint32_t>> oldToNewIndexMaps(targetClusterCount);
 
-    for (uint32_t i = 0; i < numTriangles; i++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
         int   partId   = partitioner.partitionIDs[i];
         auto& cluster  = clusters[oldClusterCount + partId];
         auto& indexMap = oldToNewIndexMaps[partId];
 
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 3; k++)
+        {
             uint32_t globalIndex = InputMeshData.TriangleIndices[baseTriangle + i * 3 + k];
-            if (indexMap.find(globalIndex) == indexMap.end()) {
+            if (indexMap.find(globalIndex) == indexMap.end())
+            {
                 indexMap[globalIndex] = cluster.m_positions.size();
                 cluster.m_positions.push_back(InputMeshData.Vertices.Positions[globalIndex]);
                 cluster.m_normals.push_back(InputMeshData.Vertices.Normals[globalIndex]);
@@ -904,36 +1041,43 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
         }
     }
 
-    for (uint32_t i = 0; i < numTriangles; i++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
         int   partId   = partitioner.partitionIDs[i];
         auto& cluster  = clusters[oldClusterCount + partId];
         auto& indexMap = oldToNewIndexMaps[partId];
 
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 3; k++)
+        {
             uint32_t globalIndex = InputMeshData.TriangleIndices[baseTriangle + i * 3 + k];
             cluster.m_indexes.push_back(indexMap[globalIndex]);
         }
     }
 
-    struct ClusterEdge {
+    struct ClusterEdge
+    {
         uint32_t v0, v1;
         ClusterEdge(uint32_t a, uint32_t b) : v0(std::min(a, b)),
                                               v1(std::max(a, b)) {}
 
-        bool operator==(const ClusterEdge& other) const {
+        bool operator==(const ClusterEdge& other) const
+        {
             return v0 == other.v0 && v1 == other.v1;
         }
     };
 
-    struct ClusterEdgeHash {
-        size_t operator()(const ClusterEdge& edge) const {
+    struct ClusterEdgeHash
+    {
+        size_t operator()(const ClusterEdge& edge) const
+        {
             return (static_cast<size_t>(edge.v0) << 32) | edge.v1;
         }
     };
 
     std::unordered_map<ClusterEdge, std::vector<uint32_t>, ClusterEdgeHash> clusterEdges;
 
-    for (uint32_t i = 0; i < numTriangles; i++) {
+    for (uint32_t i = 0; i < numTriangles; i++)
+    {
         int      partId    = partitioner.partitionIDs[i];
         uint32_t clusterId = oldClusterCount + partId;
         auto&    cluster   = clusters[clusterId];
@@ -948,9 +1092,12 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
         clusterEdges[ClusterEdge(i2, i0)].push_back(clusterId);
     }
 
-    for (const auto& [edge, clusterIds] : clusterEdges) {
-        if (clusterIds.size() > 1) {
-            for (size_t i = 0; i < clusterIds.size(); ++i) {
+    for (const auto& [edge, clusterIds] : clusterEdges)
+    {
+        if (clusterIds.size() > 1)
+        {
+            for (size_t i = 0; i < clusterIds.size(); ++i)
+            {
                 uint32_t clusterId = clusterIds[i];
                 auto&    cluster   = clusters[clusterId];
                 auto&    indexMap  = oldToNewIndexMaps[clusterId - oldClusterCount];
@@ -958,8 +1105,10 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
                 uint32_t localV0 = indexMap[edge.v0];
                 uint32_t localV1 = indexMap[edge.v1];
 
-                for (size_t j = 0; j < clusterIds.size(); ++j) {
-                    if (i != j) {
+                for (size_t j = 0; j < clusterIds.size(); ++j)
+                {
+                    if (i != j)
+                    {
                         cluster.m_external_edges.push_back({localV0,
                                                             localV1,
                                                             clusterIds[j]});
@@ -969,10 +1118,12 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
         }
     }
 
-    for (uint32_t i = oldClusterCount; i < clusters.size(); ++i) {
+    for (uint32_t i = oldClusterCount; i < clusters.size(); ++i)
+    {
         auto& cluster = clusters[i];
 
-        for (const auto& pos : cluster.m_positions) {
+        for (const auto& pos : cluster.m_positions)
+        {
             cluster.m_min_pos = glm::min(cluster.m_min_pos, pos);
             cluster.m_max_pos = glm::max(cluster.m_max_pos, pos);
             cluster.m_bounding_box.unite(pos);
@@ -980,7 +1131,8 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
 
         cluster.guid = i;
 
-        for (const auto& edge : cluster.m_external_edges) {
+        for (const auto& edge : cluster.m_external_edges)
+        {
             cluster.m_linked_cluster.insert(edge.clusterIndex);
         }
     }
@@ -988,13 +1140,15 @@ void clusterTriangles3(std::vector<Cluster>& clusters, MeshInputData& InputMeshD
     delete graph;
 }
 
-inline float calculateEdgeWeight(const glm::vec3& pos1, const glm::vec3& pos2, const glm::vec3& normal1, const glm::vec3& normal2) {
+inline float calculateEdgeWeight(const glm::vec3& pos1, const glm::vec3& pos2, const glm::vec3& normal1, const glm::vec3& normal2)
+{
     float distWeight   = glm::length2(pos1 - pos2);
     float normalWeight = 1.0f - glm::dot(normal1, normal2);
     return distWeight * (1.0f + normalWeight * 2.0f);
 }
 
-void clusterTriangles(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles) {
+void clusterTriangles(std::vector<Cluster>& clusters, MeshInputData& InputMeshData, uint32_t baseTriangle, uint32_t numTriangles)
+{
 }
 
 // void BuildDAG(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters, uint32_t ClusterStart, uint32_t clusterRangeNum, uint32_t MeshIndex, BBox MeshBounds) {
@@ -1069,7 +1223,8 @@ void clusterTriangles(std::vector<Cluster>& clusters, MeshInputData& InputMeshDa
 static uint32_t MaxClusterGroupSize = 32;
 static uint32_t MinClusterGroupSize = 8;
 
-Cluster::Cluster(std::vector<Cluster*>& clusters) {
+Cluster::Cluster(std::vector<Cluster*>& clusters)
+{
     const uint32_t NumTrisGuess = clusters.size() * 128;
     m_positions.reserve(NumTrisGuess * 3);
     m_normals.reserve(NumTrisGuess * 3);
@@ -1077,8 +1232,10 @@ Cluster::Cluster(std::vector<Cluster*>& clusters) {
     m_indexes.reserve(NumTrisGuess * 3);
     m_external_edges.clear();
 
-    for (Cluster* cluster : clusters) {
-        for (uint32_t i = 0; i < cluster->m_positions.size(); i++) {
+    for (Cluster* cluster : clusters)
+    {
+        for (uint32_t i = 0; i < cluster->m_positions.size(); i++)
+        {
             m_positions.push_back(cluster->m_positions[i]);
             m_normals.push_back(cluster->m_normals[i]);
             m_uvs.push_back(cluster->m_uvs[i]);
@@ -1093,22 +1250,25 @@ Cluster::Cluster(std::vector<Cluster*>& clusters) {
 
     uint32_t minIndex = 0;
     uint32_t maxIndex = clusters[0]->m_external_edges.size();
-    for (auto edgeIndex = 0; edgeIndex < m_external_edges.size(); edgeIndex++) {
-        if (edgeIndex >= maxIndex) {
+    for (auto edgeIndex = 0; edgeIndex < m_external_edges.size(); edgeIndex++)
+    {
+        if (edgeIndex >= maxIndex)
+        {
             minIndex = maxIndex;
             maxIndex += clusters[edgeIndex]->m_external_edges.size();
         }
         auto adjCount = m_external_edges[edgeIndex].adjCount;
-        adjancy.forAll(edgeIndex, [&](uint32_t edgeIndex, uint32_t adjIndex) {
+        adjancy.forAll(edgeIndex, [&](uint32_t edgeIndex, uint32_t adjIndex)
+                       {
             if (adjIndex < minIndex || adjIndex >= maxIndex) {
                 adjCount++;
-            }
-        });
+            } });
         adjCount                             = std::max(adjCount, 0u);
         m_external_edges[edgeIndex].adjCount = adjCount;
     }
 }
-Cluster::Cluster(Cluster* source, uint32_t start, uint32_t end, std::vector<uint32_t>& indexes, GraphAdjancy& adjancy) {
+Cluster::Cluster(Cluster* source, uint32_t start, uint32_t end, std::vector<uint32_t>& indexes, GraphAdjancy& adjancy)
+{
     m_positions.resize((end - start) * 3);
     m_normals.resize((end - start) * 3);
     m_uvs.resize((end - start) * 3);
@@ -1117,7 +1277,8 @@ Cluster::Cluster(Cluster* source, uint32_t start, uint32_t end, std::vector<uint
     m_bounding_box = BBox();
     m_min_pos      = glm::vec3(1e30f, 1e30f, 1e30f);
     m_max_pos      = glm::vec3(-1e30f, -1e30f, -1e30f);
-    for (uint32_t i = start; i < end; i++) {
+    for (uint32_t i = start; i < end; i++)
+    {
         uint32_t index         = indexes[i];
         m_positions[i - start] = source->m_positions[index];
         m_normals[i - start]   = source->m_normals[index];
@@ -1127,20 +1288,25 @@ Cluster::Cluster(Cluster* source, uint32_t start, uint32_t end, std::vector<uint
         m_min_pos              = glm::min(m_min_pos, m_positions[i - start]);
         m_max_pos              = glm::max(m_max_pos, m_positions[i - start]);
     }
-    for (uint32_t i = 0; i < m_indexes.size(); i++) {
+    for (uint32_t i = 0; i < m_indexes.size(); i++)
+    {
         uint32_t index = m_indexes[i];
-        for (uint32_t adjIndex : adjancy.adjVertices[index].adjVertices) {
-            if (adjIndex < start || adjIndex >= end) {
+        for (uint32_t adjIndex : adjancy.adjVertices[index].adjVertices)
+        {
+            if (adjIndex < start || adjIndex >= end)
+            {
             }
         }
     }
 }
-GraphAdjancy Cluster::buildAdjacency() {
+GraphAdjancy Cluster::buildAdjacency()
+{
     return GraphAdjancy();
 }
 
 // ClusterGroup 结构体定义
-struct ClusterGroup {
+struct ClusterGroup
+{
     // uint32_t startIndex; // 在clusters数组中的起始索引
     // uint32_t count;      // 包含的cluster数量
     std::vector<uint32_t> clusterIndexes{};
@@ -1151,8 +1317,10 @@ struct ClusterGroup {
         : boundingBox(), errorMetric(0.0f) {}
 };
 
-float simplifyMeshData1(MeshInputData& inputData, uint32_t targetNumTris) {
-    if (inputData.TriangleIndices.empty() || targetNumTris >= inputData.TriangleIndices.size() / 3) {
+float simplifyMeshData1(MeshInputData& inputData, uint32_t targetNumTris)
+{
+    if (inputData.TriangleIndices.empty() || targetNumTris >= inputData.TriangleIndices.size() / 3)
+    {
         return 0.0f;
     }
     // SaveMeshInputDataToObj(inputData, "before.obj");
@@ -1161,7 +1329,8 @@ float simplifyMeshData1(MeshInputData& inputData, uint32_t targetNumTris) {
     size_t             vertexCount = inputData.Vertices.Positions.size();
     std::vector<float> vertex_positions;
     vertex_positions.reserve(vertexCount * 3);
-    for (const auto& pos : inputData.Vertices.Positions) {
+    for (const auto& pos : inputData.Vertices.Positions)
+    {
         vertex_positions.push_back(pos.x);
         vertex_positions.push_back(pos.y);
         vertex_positions.push_back(pos.z);
@@ -1170,7 +1339,8 @@ float simplifyMeshData1(MeshInputData& inputData, uint32_t targetNumTris) {
     // 准备顶点属性数据 (normals + uvs)
     std::vector<float> vertex_attributes;
     vertex_attributes.reserve(vertexCount * (3 + 2));// 3 for normal, 2 for uv
-    for (size_t i = 0; i < vertexCount; ++i) {
+    for (size_t i = 0; i < vertexCount; ++i)
+    {
         // Add normal
         vertex_attributes.push_back(inputData.Vertices.Normals[i].x);
         vertex_attributes.push_back(inputData.Vertices.Normals[i].y);
@@ -1218,7 +1388,8 @@ float simplifyMeshData1(MeshInputData& inputData, uint32_t targetNumTris) {
         iteration++;
     } while (float(simplified_index_count) > float(targetNumTris * 3) * 1.1f && iteration < max_iter);
 
-    if (iteration >= max_iter) {
+    if (iteration >= max_iter)
+    {
         LOGE("simplify iteration exceed max iteration {}", max_iter);
         return 0.0f;
     }
@@ -1233,7 +1404,8 @@ float simplifyMeshData1(MeshInputData& inputData, uint32_t targetNumTris) {
         vertexCount,
         sizeof(float) * 3);
 
-    if (unique_vertex_count == 0) {
+    if (unique_vertex_count == 0)
+    {
         LOGE("meshopt_generateVertexRemap failed");
         return 0.0f;
     }
@@ -1258,7 +1430,8 @@ float simplifyMeshData1(MeshInputData& inputData, uint32_t targetNumTris) {
     meshopt_remapVertexBuffer(remapped_attributes.data(), vertex_attributes.data(), vertexCount, sizeof(float) * 5, remap.data());
 
     // 转换回glm类型
-    for (size_t i = 0; i < unique_vertex_count; ++i) {
+    for (size_t i = 0; i < unique_vertex_count; ++i)
+    {
         new_positions.push_back(glm::vec3(
             remapped_vertices[i * 3 + 0],
             remapped_vertices[i * 3 + 1],
@@ -1288,25 +1461,30 @@ float simplifyMeshData1(MeshInputData& inputData, uint32_t targetNumTris) {
 }
 
 // 在适当位置添加以下函数实现
-uint32_t CreateBVHNode(std::vector<BVHNode>& nodes) {
+uint32_t CreateBVHNode(std::vector<BVHNode>& nodes)
+{
     nodes.push_back(BVHNode());
     return nodes.size() - 1;
 }
 
-BBox CalculateClusterBounds(const Cluster& cluster) {
+BBox CalculateClusterBounds(const Cluster& cluster)
+{
     BBox bounds;
-    for (const auto& pos : cluster.m_positions) {
+    for (const auto& pos : cluster.m_positions)
+    {
         bounds = bounds + pos;
     }
     return bounds;
 }
 
 // 计算BVH成本的辅助函数
-float BVH_Cost(const std::vector<BVHNode>& nodes, std::span<const uint32_t> nodeIndices) {
+float BVH_Cost(const std::vector<BVHNode>& nodes, std::span<const uint32_t> nodeIndices)
+{
     if (nodeIndices.empty()) return 0.0f;
 
     BBox bound = nodes[nodeIndices[0]].bounds;
-    for (size_t i = 1; i < nodeIndices.size(); ++i) {
+    for (size_t i = 1; i < nodeIndices.size(); ++i)
+    {
         bound = bound + nodes[nodeIndices[i]].bounds;
     }
 
@@ -1314,19 +1492,23 @@ float BVH_Cost(const std::vector<BVHNode>& nodes, std::span<const uint32_t> node
     return extent.x + extent.y + extent.z;
 }
 
-void BVH_SortNodes(const std::vector<BVHNode>& Nodes, std::span<uint32_t> NodeIndices, const std::vector<uint32_t>& ChildSizes) {
+void BVH_SortNodes(const std::vector<BVHNode>& Nodes, std::span<uint32_t> NodeIndices, const std::vector<uint32_t>& ChildSizes)
+{
     // 执行NANITE_MAX_BVH_NODE_FANOUT_BITS次二分分割
-    for (uint32_t Level = 0; Level < NANITE_MAX_BVH_NODE_FANOUT_BITS; Level++) {
+    for (uint32_t Level = 0; Level < NANITE_MAX_BVH_NODE_FANOUT_BITS; Level++)
+    {
         const uint32_t NumBuckets               = 1 << Level;
         const uint32_t NumChildrenPerBucket     = NANITE_MAX_BVH_NODE_FANOUT >> Level;
         const uint32_t NumChildrenPerBucketHalf = NumChildrenPerBucket >> 1;
 
         uint32_t BucketStartIndex = 0;
-        for (uint32_t BucketIndex = 0; BucketIndex < NumBuckets; BucketIndex++) {
+        for (uint32_t BucketIndex = 0; BucketIndex < NumBuckets; BucketIndex++)
+        {
             const uint32_t FirstChild = NumChildrenPerBucket * BucketIndex;
 
             uint32_t Sizes[2] = {0, 0};
-            for (uint32_t i = 0; i < NumChildrenPerBucketHalf; i++) {
+            for (uint32_t i = 0; i < NumChildrenPerBucketHalf; i++)
+            {
                 Sizes[0] += ChildSizes[FirstChild + i];
                 Sizes[1] += ChildSizes[FirstChild + i + NumChildrenPerBucketHalf];
             }
@@ -1337,8 +1519,10 @@ void BVH_SortNodes(const std::vector<BVHNode>& Nodes, std::span<uint32_t> NodeIn
 
             BucketStartIndex += Sizes[0] + Sizes[1];
 
-            auto SortByAxis = [&](uint32_t AxisIndex) {
-                auto compareFunc = [&Nodes, AxisIndex](uint32_t A, uint32_t B) {
+            auto SortByAxis = [&](uint32_t AxisIndex)
+            {
+                auto compareFunc = [&Nodes, AxisIndex](uint32_t A, uint32_t B)
+                {
                     glm::vec3 centerA = (Nodes[A].bounds.min() + Nodes[A].bounds.max()) * 0.5f;
                     glm::vec3 centerB = (Nodes[B].bounds.min() + Nodes[B].bounds.max()) * 0.5f;
                     return centerA[AxisIndex] < centerB[AxisIndex];
@@ -1352,40 +1536,47 @@ void BVH_SortNodes(const std::vector<BVHNode>& Nodes, std::span<uint32_t> NodeIn
 
             // 尝试沿不同轴排序并选择最佳的
             const uint32_t NumAxes = 3;
-            for (uint32_t AxisIndex = 0; AxisIndex < NumAxes; AxisIndex++) {
+            for (uint32_t AxisIndex = 0; AxisIndex < NumAxes; AxisIndex++)
+            {
                 SortByAxis(AxisIndex);
 
                 float Cost = BVH_Cost(Nodes, NodeIndices0) + BVH_Cost(Nodes, NodeIndices1);
-                if (Cost < BestCost) {
+                if (Cost < BestCost)
+                {
                     BestCost      = Cost;
                     BestAxisIndex = AxisIndex;
                 }
             }
 
             // 如果最佳轴不是最后一个，则重新排序
-            if (BestAxisIndex != NumAxes - 1) {
+            if (BestAxisIndex != NumAxes - 1)
+            {
                 SortByAxis(BestAxisIndex);
             }
         }
     }
 }
 
-uint32_t BuildBVHTopDown(std::vector<BVHNode>& nodes, std::span<uint32_t> indices, bool bSort) {
+uint32_t BuildBVHTopDown(std::vector<BVHNode>& nodes, std::span<uint32_t> indices, bool bSort)
+{
     const uint32_t numNode = indices.size();
-    if (numNode == 1) {
+    if (numNode == 1)
+    {
         return indices[0];
     }
 
     auto&    node      = nodes.emplace_back();
     uint32_t nodeIndex = nodes.size() - 1;
 
-    if (indices.size() <= 4) {
+    if (indices.size() <= 4)
+    {
         node.children = std::vector<uint32_t>(indices.begin(), indices.end());
         return nodeIndex;
     }
 
     uint32_t TopSize = NANITE_MAX_BVH_NODE_FANOUT;
-    while (TopSize * NANITE_MAX_BVH_NODE_FANOUT <= numNode) {
+    while (TopSize * NANITE_MAX_BVH_NODE_FANOUT <= numNode)
+    {
         TopSize *= NANITE_MAX_BVH_NODE_FANOUT;
     }
 
@@ -1396,22 +1587,26 @@ uint32_t BuildBVHTopDown(std::vector<BVHNode>& nodes, std::span<uint32_t> indice
     std::vector<uint32_t> ChildSizes(NANITE_MAX_BVH_NODE_FANOUT);
 
     uint32_t Excess = numNode - TopSize;
-    for (int32_t i = NANITE_MAX_BVH_NODE_FANOUT - 1; i >= 0; i--) {
+    for (int32_t i = NANITE_MAX_BVH_NODE_FANOUT - 1; i >= 0; i--)
+    {
         const uint32_t ChildExcess = std::min(Excess, MaxExcessPerChild);
         ChildSizes[i]              = SmallChildSize + ChildExcess;
-        if (ChildSizes[i] == 3722304989) {
+        if (ChildSizes[i] == 3722304989)
+        {
             LOGE("error");
         }
         Excess -= ChildExcess;
     }
     assert(Excess == 0);
 
-    if (bSort) {
+    if (bSort)
+    {
         BVH_SortNodes(nodes, indices, ChildSizes);
     }
 
     uint32_t Offset = 0;
-    for (uint32_t i = 0; i < NANITE_MAX_BVH_NODE_FANOUT; i++) {
+    for (uint32_t i = 0; i < NANITE_MAX_BVH_NODE_FANOUT; i++)
+    {
         uint32_t ChildSize = ChildSizes[i];
         uint32_t NodeIndex = BuildBVHTopDown(nodes, indices.subspan(Offset, ChildSize), bSort);
         nodes[nodeIndex].children.push_back(NodeIndex);
@@ -1421,7 +1616,8 @@ uint32_t BuildBVHTopDown(std::vector<BVHNode>& nodes, std::span<uint32_t> indice
     return nodeIndex;
 }
 
-SphereBox CalculateSphereBox(const std::vector<SphereBox>& boxes) {
+SphereBox CalculateSphereBox(const std::vector<SphereBox>& boxes)
+{
     return boxes[0];
     // SphereBox result;
     // for (const auto& box : boxes) {
@@ -1430,23 +1626,29 @@ SphereBox CalculateSphereBox(const std::vector<SphereBox>& boxes) {
     // return result;
 }
 
-uint32_t BuildBVHRecursive(std::vector<BVHNode>& nodes, std::vector<TNode>& tnodes, const std::vector<ClusterGroup> groups, uint32_t rootIndex, uint32_t depth) {
+uint32_t BuildBVHRecursive(std::vector<BVHNode>& nodes, std::vector<TNode>& tnodes, const std::vector<ClusterGroup> groups, uint32_t rootIndex, uint32_t depth)
+{
     auto childNum = nodes[rootIndex].children.size();
 
     uint32 TNodeIndex = tnodes.size();
     auto&  tnode      = tnodes.emplace_back();
-    for (uint32_t i = 0; i < childNum; i++) {
+    for (uint32_t i = 0; i < childNum; i++)
+    {
         uint32_t childIndex = nodes[rootIndex].children[i];
-        if (nodes[childIndex].isLeaf) {
+        if (nodes[childIndex].isLeaf)
+        {
             tnode.ClusterGroupPartIndex[childIndex] = nodes[childIndex].groupIndex;
-        } else {
+        }
+        else
+        {
             auto                   childTNodeIndex = BuildBVHRecursive(nodes, tnodes, groups, childIndex, depth + 1);
             auto                   childTNode      = tnodes[childTNodeIndex];
             std::vector<SphereBox> sphereBoxes;
             BBox                   box;
             float                  minLodError = FLT_MAX;
             float                  maxLodError = 0.0f;
-            for (uint32 grandChildIndex : childTNode.ClusterGroupPartIndex) {
+            for (uint32 grandChildIndex : childTNode.ClusterGroupPartIndex)
+            {
                 auto& group = groups[grandChildIndex];
                 box         = box + group.boundingBox;
                 sphereBoxes.push_back(childTNode.LODBounds[grandChildIndex]);
@@ -1464,7 +1666,8 @@ uint32_t BuildBVHRecursive(std::vector<BVHNode>& nodes, std::vector<TNode>& tnod
     return TNodeIndex;
 }
 
-NaniteBVH BuildBVH(const std::vector<Cluster>& clusters, const std::vector<ClusterGroup>& groups) {
+NaniteBVH BuildBVH(const std::vector<Cluster>& clusters, const std::vector<ClusterGroup>& groups)
+{
     NaniteBVH bvh;
 
     // 按LOD级别对clusters进行分组
@@ -1478,7 +1681,8 @@ NaniteBVH BuildBVH(const std::vector<Cluster>& clusters, const std::vector<Clust
 
     std::vector<BVHNode> nodes(groups.size());
     uint                 maxMipLevel = 0;
-    for (uint32_t i = 0; i < groups.size(); i++) {
+    for (uint32_t i = 0; i < groups.size(); i++)
+    {
         nodes[i].groupIndex = i;
         nodes[i].bounds     = groups[i].boundingBox;
         nodes[i].isLeaf     = true;
@@ -1487,7 +1691,8 @@ NaniteBVH BuildBVH(const std::vector<Cluster>& clusters, const std::vector<Clust
     }
     std::vector<std::vector<uint32_t>> nodesByMip(maxMipLevel + 1);
 
-    for (uint32_t i = 0; i < groups.size(); i++) {
+    for (uint32_t i = 0; i < groups.size(); i++)
+    {
         nodesByMip[groups[i].lodLevel].push_back(i);
     }
     // for (const auto& [lodLevel, clusterIndices] : lodClusters) {
@@ -1495,8 +1700,10 @@ NaniteBVH BuildBVH(const std::vector<Cluster>& clusters, const std::vector<Clust
     // }
 
     std::vector<uint32_t> levelRoots;
-    for (int i = 0; i <= maxMipLevel; i++) {
-        if (nodesByMip[i].empty()) {
+    for (int i = 0; i <= maxMipLevel; i++)
+    {
+        if (nodesByMip[i].empty())
+        {
             continue;
         }
         auto nodeIndex = BuildBVHTopDown(nodes, nodesByMip[i], true);
@@ -1513,7 +1720,8 @@ NaniteBVH BuildBVH(const std::vector<Cluster>& clusters, const std::vector<Clust
     return bvh;
 }
 
-MeshInputData mergeClusterToMeshInputData(std::vector<Cluster>& clusters, std::span<uint32_t> children) {
+MeshInputData mergeClusterToMeshInputData(std::vector<Cluster>& clusters, std::span<uint32_t> children)
+{
     MeshInputData mergedInputData;
 
     // 创建顶点重映射表
@@ -1521,9 +1729,11 @@ MeshInputData mergeClusterToMeshInputData(std::vector<Cluster>& clusters, std::s
     uint32_t                               nextVertexIndex = 0;
 
     // 第遍：收集所有唯一顶点并建立重映射
-    for (uint32_t childId : children) {
+    for (uint32_t childId : children)
+    {
         const auto& cluster = clusters[childId];
-        for (uint32_t i = 0; i < cluster.m_positions.size(); i++) {
+        for (uint32_t i = 0; i < cluster.m_positions.size(); i++)
+        {
             const auto& pos    = cluster.m_positions[i];
             const auto& normal = cluster.m_normals[i];
             const auto& uv     = cluster.m_uvs[i];
@@ -1531,7 +1741,8 @@ MeshInputData mergeClusterToMeshInputData(std::vector<Cluster>& clusters, std::s
             // 使用位置作为唯一标识符
             uint64_t hash = HashPosition(pos);
 
-            if (vertexRemap.find(hash) == vertexRemap.end()) {
+            if (vertexRemap.find(hash) == vertexRemap.end())
+            {
                 vertexRemap[hash] = nextVertexIndex++;
                 mergedInputData.Vertices.Positions.push_back(pos);
                 mergedInputData.Vertices.Normals.push_back(normal);
@@ -1541,9 +1752,11 @@ MeshInputData mergeClusterToMeshInputData(std::vector<Cluster>& clusters, std::s
     }
 
     // 第二遍：重建三角形索引
-    for (uint32_t childId : children) {
+    for (uint32_t childId : children)
+    {
         const auto& cluster = clusters[childId];
-        for (uint32_t i = 0; i < cluster.m_indexes.size(); i += 3) {
+        for (uint32_t i = 0; i < cluster.m_indexes.size(); i += 3)
+        {
             uint32_t idx0 = cluster.m_indexes[i];
             uint32_t idx1 = cluster.m_indexes[i + 1];
             uint32_t idx2 = cluster.m_indexes[i + 2];
@@ -1569,7 +1782,8 @@ MeshInputData mergeClusterToMeshInputData(std::vector<Cluster>& clusters, std::s
 }
 
 // DAGReduce 函数定义
-void DAGReduce(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters, std::atomic<uint32_t>& numClusters, std::span<uint32_t> children, uint32_t maxParents, uint32_t groupIndex, uint32_t MeshIndex) {
+void DAGReduce(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters, std::atomic<uint32_t>& numClusters, std::span<uint32_t> children, uint32_t maxParents, uint32_t groupIndex, uint32_t MeshIndex)
+{
     auto     mergedInputData = mergeClusterToMeshInputData(clusters, children);
     uint32_t targetNumTris   = maxParents * ClusterSize;
     float    error           = simplifyMeshData1(mergedInputData, targetNumTris);
@@ -1589,48 +1803,59 @@ void DAGReduce(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters
     groups[groupIndex]      = std::move(newGroup);
 }
 
-void BuildDAG(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters, uint32_t ClusterStart, uint32_t clusterRangeNum, uint32_t MeshIndex, BBox MeshBounds) {
+void BuildDAG(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters, uint32_t ClusterStart, uint32_t clusterRangeNum, uint32_t MeshIndex, BBox MeshBounds)
+{
     bool                  bFirstLevel = true;
     std::atomic<uint32_t> numClusters = 0;
     uint32_t              levelOffset = ClusterStart;
 
     bool buildRoot = true;
-    while (true) {
+    while (true)
+    {
         numClusters = clusters.size();
         std::span<Cluster> levelClusters(&clusters[levelOffset], bFirstLevel ? clusterRangeNum : clusters.size() - levelOffset);
         bFirstLevel = false;
 
-        if (levelClusters.size() < 2) {
+        if (levelClusters.size() < 2)
+        {
             break;
         }
 
-        if (levelClusters.size() <= MaxClusterGroupSize) {
+        if (levelClusters.size() <= MaxClusterGroupSize)
+        {
             std::vector<uint32_t> children;
             uint32_t              numGroupElements = 0;
-            for (uint32_t i = 0; i < levelClusters.size(); i++) {
+            for (uint32_t i = 0; i < levelClusters.size(); i++)
+            {
                 children.push_back(levelOffset + i);
                 numGroupElements += levelClusters[i].m_indexes.size() / 3;
             }
             uint32_t maxParents = numGroupElements / (ClusterSize * 2);
             DAGReduce(groups, clusters, numClusters, children, maxParents, groups.size() - 1, MeshIndex);
-        } else {
+        }
+        else
+        {
             // GraphAdjancy adjancy = buildClusterGroupAdjancy1(levelClusters, levelOffset);
 
             uint32_t         targetGroupCount = (levelClusters.size() + MinClusterGroupSize - 1) / MinClusterGroupSize;
             GraphPartitioner partitioner(levelClusters.size(), targetGroupCount);
 
             auto graph = partitioner.NewGraph(levelClusters.size() * 6);
-            if (!graph) {
+            if (!graph)
+            {
                 LOGE("Failed to create graph for cluster grouping");
                 return;
             }
 
-            for (uint32_t i = 0; i < levelClusters.size(); i++) {
+            for (uint32_t i = 0; i < levelClusters.size(); i++)
+            {
                 graph->AdjacencyOffset[i] = graph->Adjacency.size();
-                for (const auto& adjClusterId : levelClusters[i].m_linked_cluster) {
-                    if (adjClusterId >= levelOffset && adjClusterId < levelOffset + levelClusters.size()) {
-                       float weight = levelClusters[i].m_linked_cluster_cost[adjClusterId - levelOffset];
-                       // float weight = 1.0f;
+                for (const auto& adjClusterId : levelClusters[i].m_linked_cluster)
+                {
+                    if (adjClusterId >= levelOffset && adjClusterId < levelOffset + levelClusters.size())
+                    {
+                        float weight = levelClusters[i].m_linked_cluster_cost[adjClusterId - levelOffset];
+                        // float weight = 1.0f;
                         partitioner.addAdjacency(graph, adjClusterId - levelOffset, weight);
                     }
                 }
@@ -1644,7 +1869,8 @@ void BuildDAG(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters,
             std::unordered_map<int, std::vector<uint32_t>> partitionGroups;
 
             // 将clusters按照partition ID分组
-            for (uint32_t i = 0; i < levelClusters.size(); i++) {
+            for (uint32_t i = 0; i < levelClusters.size(); i++)
+            {
                 int partitionId = partitioner.partitionIDs[i];
                 partitionGroups[partitionId].push_back(levelOffset + i);
             }
@@ -1656,9 +1882,11 @@ void BuildDAG(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters,
             // 处理每个partition组
             uint32_t groupIndex = 0;
 
-            for (auto& [partitionId, children] : partitionGroups) {
+            for (auto& [partitionId, children] : partitionGroups)
+            {
                 // 遍历每个集群
-                for (size_t clusterIndex = 0; clusterIndex < children.size(); ++clusterIndex) {
+                for (size_t clusterIndex = 0; clusterIndex < children.size(); ++clusterIndex)
+                {
                     // 获取当前集群的索引
                     const auto& clusterChildren = children[clusterIndex];
 
@@ -1680,14 +1908,17 @@ void BuildDAG(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters,
 
             exit(-1);
 
-            for (auto& [partitionId, children] : partitionGroups) {
+            for (auto& [partitionId, children] : partitionGroups)
+            {
                 // 计算组内所有元素数量
                 uint32_t numGroupElements = 0;
-                for (uint32_t clusterId : children) {
+                for (uint32_t clusterId : children)
+                {
                     numGroupElements += clusters[clusterId].m_indexes.size() / 3;
                 }
 
-                if (buildRoot) {
+                if (buildRoot)
+                {
                 }
                 // 计算最大父节点数量
                 uint32_t maxParents = numGroupElements / (ClusterSize * 2);
@@ -1703,7 +1934,8 @@ void BuildDAG(std::vector<ClusterGroup>& groups, std::vector<Cluster>& clusters,
     }
 }
 
-uint jenkinsHash(uint a) {
+uint jenkinsHash(uint a)
+{
     a = (a + 0x7ed55d16) + (a << 12);
     a = (a ^ 0xc761c23cu) ^ (a >> 19);
     a = (a + 0x165667b1) + (a << 5);
@@ -1713,12 +1945,14 @@ uint jenkinsHash(uint a) {
     return a;
 }
 
-vec3 pseudocolor(uint value) {
+vec3 pseudocolor(uint value)
+{
     uint h = jenkinsHash(value);
     return glm::vec3(glm::uvec3(h, h >> 8, h >> 16) & 0xffu) / 255.f;
 }
 
-GraphPartitioner::FGraphData* GraphPartitioner::NewGraph(uint32_t maxEdges) const {
+GraphPartitioner::FGraphData* GraphPartitioner::NewGraph(uint32_t maxEdges) const
+{
     auto graph = new FGraphData();
 
     graph->AdjacencyOffset.resize(numElements + 1, 0);
@@ -1728,8 +1962,10 @@ GraphPartitioner::FGraphData* GraphPartitioner::NewGraph(uint32_t maxEdges) cons
     return graph;
 }
 
-void GraphPartitioner::addAdjacency(FGraphData* graph, uint32_t toVertex, float weight) {
-    if (!graph || toVertex >= numElements) {
+void GraphPartitioner::addAdjacency(FGraphData* graph, uint32_t toVertex, float weight)
+{
+    if (!graph || toVertex >= numElements)
+    {
         LOGE("Invalid parameters in addAdjacency");
         return;
     }
@@ -1737,31 +1973,36 @@ void GraphPartitioner::addAdjacency(FGraphData* graph, uint32_t toVertex, float 
     graph->Adjacency.push_back(toVertex);
     graph->AdjacencyCost.push_back(weight);
 }
-void NaniteBuilder::Build(MeshInputData& InputMeshData, MeshOutputData* OutFallbackMeshData, const MeshNaniteSettings& Settings) {
+void NaniteBuilder::Build(MeshInputData& InputMeshData, MeshOutputData* OutFallbackMeshData, const MeshNaniteSettings& Settings)
+{
     LOGI("NaniteBuilder::Build Vertex Count: {}", InputMeshData.Vertices.Positions.size());
 
     std::vector<Cluster>  clusters;
     std::vector<uint32_t> clusterPerMesh;
     {
         uint32_t baseTriangle = 0;
-        for (uint32_t numTriangles : InputMeshData.TriangleCounts) {
+        for (uint32_t numTriangles : InputMeshData.TriangleCounts)
+        {
             uint32_t clusterOffset = clusters.size();
             clusterTrianglesByMeshOpt(clusters, InputMeshData, baseTriangle, numTriangles);
             clusterPerMesh.push_back(clusters.size() - clusterOffset);
             baseTriangle += numTriangles;
         }
-    }           
+    }
 
     int index = 0;
-    for (auto& cluster : clusters) {
-        if(index == 315) {
+    for (auto& cluster : clusters)
+    {
+        if (index == 315)
+        {
             int k = 1;
         }
         saveSignleClusterToObj(cluster, FileUtils::getFilePath("cluster_" + std::to_string(index++), "obj", true));
     }
-    
+
     std::vector<uint32_t> children;
-    for (uint32_t i = 0; i < clusters.size(); i++) {
+    for (uint32_t i = 0; i < clusters.size(); i++)
+    {
         children.push_back(i);
     }
     auto mesh_input_data = mergeClusterToMeshInputData(clusters, children);
@@ -1777,12 +2018,14 @@ void NaniteBuilder::Build(MeshInputData& InputMeshData, MeshOutputData* OutFallb
 }
 
 template<typename T1, typename T2>
-void ConvertData(std::vector<T1>& data, std::vector<T2>& outData) {
+void ConvertData(std::vector<T1>& data, std::vector<T2>& outData)
+{
     outData.resize(data.size() * sizeof(T1) / sizeof(T2));
     std::memcpy(outData.data(), data.data(), data.size() * sizeof(T1));
 }
 
-std::unique_ptr<MeshInputData> NaniteBuilder::createNaniteExampleMeshInputData() {
+std::unique_ptr<MeshInputData> NaniteBuilder::createNaniteExampleMeshInputData()
+{
     auto primData      = PrimitiveLoader::loadPrimitive(FileUtils::getResourcePath("tiny_nanite/jinx-combined.obj"));
     auto meshInputData = std::make_unique<MeshInputData>();
     ConvertData(primData->buffers[POSITION_ATTRIBUTE_NAME], meshInputData->Vertices.Positions);
@@ -1794,7 +2037,8 @@ std::unique_ptr<MeshInputData> NaniteBuilder::createNaniteExampleMeshInputData()
     return meshInputData;
 }
 
-glm::vec3 getClusterColor(idx_t clusterId) {
+glm::vec3 getClusterColor(idx_t clusterId)
+{
     const float goldenRatio = 0.618033988749895f;
     const float saturation  = 0.6f;
     const float value       = 0.95f;
@@ -1824,7 +2068,8 @@ glm::vec3 getClusterColor(idx_t clusterId) {
     return rgb + glm::vec3(m);
 }
 
-glm::vec4 getClusterColorPalette(uint32_t clusterId) {
+glm::vec4 getClusterColorPalette(uint32_t clusterId)
+{
     static const glm::vec4 palette[] = {
         {0.957f, 0.263f, 0.212f, 1.0f},// Red
         {0.133f, 0.545f, 0.133f, 1.0f},// Green
@@ -1844,7 +2089,8 @@ glm::vec4 getClusterColorPalette(uint32_t clusterId) {
     return palette[clusterId % paletteSize];
 }
 
-glm::vec3 getClusterColorCombined(uint32_t clusterId) {
+glm::vec3 getClusterColorCombined(uint32_t clusterId)
+{
     // 使用预定义调色板的基础颜色
     glm::vec4 baseColor = getClusterColorPalette(clusterId / 12);
 
@@ -1857,12 +2103,18 @@ glm::vec3 getClusterColorCombined(uint32_t clusterId) {
     float delta  = maxVal - minVal;
 
     float hue = 0.0f;
-    if (delta > 0.0f) {
-        if (maxVal == baseColor.r) {
+    if (delta > 0.0f)
+    {
+        if (maxVal == baseColor.r)
+        {
             hue = fmod((baseColor.g - baseColor.b) / delta + 6.0f, 6.0f) / 6.0f;
-        } else if (maxVal == baseColor.g) {
+        }
+        else if (maxVal == baseColor.g)
+        {
             hue = ((baseColor.b - baseColor.r) / delta + 2.0f) / 6.0f;
-        } else {
+        }
+        else
+        {
             hue = ((baseColor.r - baseColor.g) / delta + 4.0f) / 6.0f;
         }
     }
@@ -1893,7 +2145,8 @@ glm::vec3 getClusterColorCombined(uint32_t clusterId) {
     return rgb + glm::vec3(m);
 }
 
-std::unique_ptr<Primitive> NaniteBuilder::createNaniteExamplePrimitive() {
+std::unique_ptr<Primitive> NaniteBuilder::createNaniteExamplePrimitive()
+{
     auto primData      = PrimitiveLoader::loadPrimitive(FileUtils::getResourcePath("tiny_nanite/bunny.obj"));
     auto meshInputData = std::make_unique<MeshInputData>();
     ConvertData(primData->buffers[POSITION_ATTRIBUTE_NAME], meshInputData->Vertices.Positions);
@@ -1906,16 +2159,19 @@ std::unique_ptr<Primitive> NaniteBuilder::createNaniteExamplePrimitive() {
     clusterTriangles1(clusters, *meshInputData, 0, meshInputData->TriangleIndices.size() / 3);
 
     std::unordered_map<uint32_t, glm::vec3> idToColors;
-    for (int i = 0; i < meshInputData->TriangleIndices.size(); i++) {
+    for (int i = 0; i < meshInputData->TriangleIndices.size(); i++)
+    {
         auto index = meshInputData->TriangleIndices[i];
         auto part  = 0;
-        if (idToColors.find(index) == idToColors.end()) {
+        if (idToColors.find(index) == idToColors.end())
+        {
             idToColors[index] = getClusterColor(part);
         }
     }
 
     std::vector<glm::vec3> colors(idToColors.size());
-    for (auto& [id, color] : idToColors) {
+    for (auto& [id, color] : idToColors)
+    {
         colors[id] = color;
     }
     // for (int i = 0; i < meshInputData->TriangleIndices.size() / 3; i++) {
@@ -1930,19 +2186,23 @@ std::unique_ptr<Primitive> NaniteBuilder::createNaniteExamplePrimitive() {
     return SceneLoaderInterface::loadPrimitiveFromPritiveData(g_context->getDevice(), primData.get());
 }
 
-float Cluster::simplify(uint32_t targetNumTris) {
+float Cluster::simplify(uint32_t targetNumTris)
+{
     return 0.f;
 }
-GraphPartitioner::GraphPartitioner(uint32_t elementsNum, uint32_t targetPart) {
+GraphPartitioner::GraphPartitioner(uint32_t elementsNum, uint32_t targetPart)
+{
     this->targetPart = targetPart;
     numElements      = elementsNum;
     indexes.resize(numElements);
-    for (uint32_t i = 0; i < numElements; i++) {
+    for (uint32_t i = 0; i < numElements; i++)
+    {
         indexes[i] = i;
     }
     partitionIDs.resize(numElements);
 }
-void GraphPartitioner::partition(FGraphData& graph) {
+void GraphPartitioner::partition(FGraphData& graph)
+{
     idx_t NumConstraints = 1;
     int   NumParts       = targetPart;
     partitionIDs.resize(numElements);
@@ -1957,29 +2217,33 @@ void GraphPartitioner::partition(FGraphData& graph) {
     idx_t options[METIS_NOPTIONS];
     METIS_SetDefaultOptions(options);
     options[METIS_OPTION_NUMBERING] = 0;
-    options[METIS_OPTION_OBJTYPE] = METIS_OBJTYPE_CUT;
-    options[METIS_OPTION_SEED] = 14;
+    options[METIS_OPTION_OBJTYPE]   = METIS_OBJTYPE_CUT;
+    options[METIS_OPTION_SEED]      = 14;
     // 权重数组
     std::vector<idx_t> vwgt(nvtxs, 1);// 顶点权重，默认为1
     std::vector<idx_t> adjwgt;        // 边权重
 
     // 转换边权重为idx_t类型
-    if (!graph.AdjacencyCost.empty()) {
+    if (!graph.AdjacencyCost.empty())
+    {
         adjwgt.resize(graph.AdjacencyCost.size());
-        for (size_t i = 0; i < graph.AdjacencyCost.size(); i++) {
+        for (size_t i = 0; i < graph.AdjacencyCost.size(); i++)
+        {
             adjwgt[i] = static_cast<idx_t>(graph.AdjacencyCost[i]);
         }
     }
 
     // 转换偏移数组为idx_t类型
     std::vector<idx_t> xadj(graph.AdjacencyOffset.size());
-    for (size_t i = 0; i < graph.AdjacencyOffset.size(); i++) {
+    for (size_t i = 0; i < graph.AdjacencyOffset.size(); i++)
+    {
         xadj[i] = static_cast<idx_t>(graph.AdjacencyOffset[i]);
     }
 
     // 转换邻接数组为idx_t类型
     std::vector<idx_t> adjncy(graph.Adjacency.size());
-    for (size_t i = 0; i < graph.Adjacency.size(); i++) {
+    for (size_t i = 0; i < graph.Adjacency.size(); i++)
+    {
         adjncy[i] = static_cast<idx_t>(graph.Adjacency[i]);
     }
 
@@ -1993,17 +2257,17 @@ void GraphPartitioner::partition(FGraphData& graph) {
          graph.Adjacency.size());
 
     // 查数据有效性
-    if (nvtxs < nparts) {
+    if (nvtxs < nparts)
+    {
         LOGE("Number of vertices ({}) less than number of parts ({})", nvtxs, nparts);
         return;
     }
 
     // nvtxs = 0;
-    int objval = 0;
+    int                objval = 0;
     std::vector<float> tpwgts;
     tpwgts.resize(nparts, 1.0f / nparts);
 
-    
     // 调用METIS
     int result = METIS_PartGraphRecursive(
         &nvtxs,                                  // 顶点数量
@@ -2011,14 +2275,14 @@ void GraphPartitioner::partition(FGraphData& graph) {
         xadj.data(),                             // 偏移数组
         adjncy.data(),                           // 邻接数组
         nullptr,                                 // 顶点权重 (nullptr表示所有权重为1)
-        nullptr,            // 顶点大小 (nullptr表示所有大小为1)
-        adjwgt.empty() ? nullptr : adjwgt.data(),  // 边权重
-        &nparts,            // 分区数量
-        nullptr,            // 目标分区大小
-        nullptr,            // 分区权重
-        options,            // 选项数组
-        &objval,          // 输出：边切割数量
-        part.data()         // 输出：分区结果
+        nullptr,                                 // 顶点大小 (nullptr表示所有大小为1)
+        adjwgt.empty() ? nullptr : adjwgt.data(),// 边权重
+        &nparts,                                 // 分区数量
+        nullptr,                                 // 目标分区大小
+        nullptr,                                 // 分区权重
+        options,                                 // 选项数组
+        &objval,                                 // 输出：边切割数量
+        part.data()                              // 输出：分区结果
     );
 
     partitionIDs = part;

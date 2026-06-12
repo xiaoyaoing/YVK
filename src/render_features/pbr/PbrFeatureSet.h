@@ -11,7 +11,8 @@ class RenderGraph;
 class Texture;
 class View;
 
-class PbrFeatureSet {
+class PbrFeatureSet
+{
 public:
     void initialize(Device& device);
     void render(RenderGraph& rg, RenderContext& renderContext, Device& device, View& view, float exposure, float gamma);

@@ -5,17 +5,20 @@
 
 class Device;
 
-class ImageView {
+class ImageView
+{
 public:
     static bool wasDestroyed(VkImageView handle);
 
-    inline VkImageView getHandle() const {
+    inline VkImageView getHandle() const
+    {
         return _view;
     }
 
     ~ImageView();
 
-    inline Image& getImage() const {
+    inline Image& getImage() const
+    {
         return image;
     }
 
@@ -31,7 +34,8 @@ public:
 
     const VkImageSubresourceRange& getSubResourceRange() const;
 
-    static VkImageViewCreateInfo getDefaultImageViewInfo() {
+    static VkImageViewCreateInfo getDefaultImageViewInfo()
+    {
         VkImageViewCreateInfo depthViewInfo           = {};
         depthViewInfo.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
         depthViewInfo.pNext                           = nullptr;

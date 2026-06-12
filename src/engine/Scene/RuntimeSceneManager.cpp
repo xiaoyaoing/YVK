@@ -9,8 +9,10 @@
 #include <iterator>
 #include <algorithm>
 
-uint32_t getIndexStride(VkIndexType indexType) {
-    switch (indexType) {
+uint32_t getIndexStride(VkIndexType indexType)
+{
+    switch (indexType)
+    {
         case VK_INDEX_TYPE_UINT16:
             return 2;
         case VK_INDEX_TYPE_UINT32:
@@ -20,11 +22,13 @@ uint32_t getIndexStride(VkIndexType indexType) {
     }
 }
 
-void RuntimeSceneManager::addPrimitives(Scene& scene, std::vector<std::unique_ptr<Primitive>>&& primitives) {
+void RuntimeSceneManager::addPrimitives(Scene& scene, std::vector<std::unique_ptr<Primitive>>&& primitives)
+{
     auto&    device                    = g_context->getDevice();
     uint32_t vertexBufferRequiredCount = scene.getVertexBuffer(POSITION_ATTRIBUTE_NAME).getSize() / scene.vertexAttributes.at(POSITION_ATTRIBUTE_NAME).stride;
     uint32_t indexBufferRequiredSize   = scene.getIndexBuffer().getSize();
-    for (auto& prim : primitives) {
+    for (auto& prim : primitives)
+    {
         prim->firstIndex += indexBufferRequiredSize / getIndexStride(scene.getIndexType());
         prim->firstVertex += vertexBufferRequiredCount;
 
@@ -37,7 +41,8 @@ void RuntimeSceneManager::addPrimitives(Scene& scene, std::vector<std::unique_pt
     std::unique_ptr<Buffer>                                  newIndexBuffer;
 
     CommandBuffer commandBuffer = device.createCommandBuffer(VK_COMMAND_BUFFER_LEVEL_PRIMARY, true);
-    for (auto& buffer : scene.sceneVertexBuffer) {
+    for (auto& buffer : scene.sceneVertexBuffer)
+    {
         //newVertexBuffers.emplace(buffer.first, std::make_unique<Buffer>(buffer.second->getDevice(), vertexBufferRequiredSize, buffer.second->getUsageFlags(), buffer.second->getMemoryUsage()));
         newVertexBuffers.emplace(buffer.first, Buffer::FromBuffer(device, commandBuffer, *buffer.second, buffer.second->getUsageFlags(), 0, vertexBufferRequiredCount * scene.vertexAttributes.at(buffer.first).stride));
     }
@@ -45,11 +50,13 @@ void RuntimeSceneManager::addPrimitives(Scene& scene, std::vector<std::unique_pt
 
     auto vertexCount = scene.getVertexBuffer(POSITION_ATTRIBUTE_NAME).getSize() / scene.vertexAttributes.at(POSITION_ATTRIBUTE_NAME).stride;
     auto indexCount  = scene.getIndexBuffer().getSize() / getIndexStride(scene.getIndexType());
-    for (auto& prim : primitives) {
+    for (auto& prim : primitives)
+    {
         prim->firstIndex  = indexCount;
         prim->firstVertex = vertexCount;
         {
-            for (auto& attr : scene.vertexAttributes) {
+            for (auto& attr : scene.vertexAttributes)
+            {
                 VkBufferCopy2 bufferCopy = {.srcOffset = 0, .dstOffset = vertexCount * attr.second.stride, .size = prim->getVertexBuffer(attr.first).getSize()};
                 bufferCopy.sType         = VK_STRUCTURE_TYPE_BUFFER_COPY_2_KHR;
                 VkCopyBufferInfo2 copyInfo{VK_STRUCTURE_TYPE_COPY_BUFFER_INFO_2_KHR};
@@ -79,17 +86,20 @@ void RuntimeSceneManager::addPrimitives(Scene& scene, std::vector<std::unique_pt
     scene.sceneVertexBuffer = std::move(newVertexBuffers);
     scene.updateSceneUniformBuffer();
 }
-void RuntimeSceneManager::addPrimitive(Scene& scene, std::unique_ptr<Primitive>&& primitive) {
+void RuntimeSceneManager::addPrimitive(Scene& scene, std::unique_ptr<Primitive>&& primitive)
+{
     auto primitives = std::vector<std::unique_ptr<Primitive>>();
     primitives.push_back(std::move(primitive));
     addPrimitives(scene, std::move(primitives));
 }
-void RuntimeSceneManager::addGltfMaterialsToScene(Scene& scene, std::vector<GltfMaterial>&& materials) {
+void RuntimeSceneManager::addGltfMaterialsToScene(Scene& scene, std::vector<GltfMaterial>&& materials)
+{
     scene.materials.resize(scene.materials.size() + materials.size());
     std::copy(materials.begin(), materials.end(), scene.materials.end() - materials.size());
     // scene.material
 }
-void RuntimeSceneManager::addSponzaRestirLight(Scene& scene) {
+void RuntimeSceneManager::addSponzaRestirLight(Scene& scene)
+{
     // Magic numbers used to offset lights in the Sponza scene
     auto light_pos   = glm::vec3(0.0f, 128.0f, -225.0f);
     auto light_color = glm::vec3(1.0, 1.0, 1.0);
@@ -110,14 +120,17 @@ void RuntimeSceneManager::addSponzaRestirLight(Scene& scene) {
     // }
 
     uint32_t idx = 0;
-    for (int i = -4; i < 4; ++i) {
-        for (int j = 0; j < 2; ++j) {
+    for (int i = -4; i < 4; ++i)
+    {
+        for (int j = 0; j < 2; ++j)
+        {
             glm::vec3 pos = light_pos;
             pos.x += i * 400;
             pos.z += j * (225 + 140);
             pos.y = 8;
 
-            for (int k = 0; k < 3; ++k) {
+            for (int k = 0; k < 3; ++k)
+            {
                 pos.y = pos.y + (k * 100);
 
                 light_color.x = static_cast<float>(rand()) / (RAND_MAX);
@@ -146,26 +159,31 @@ void RuntimeSceneManager::addSponzaRestirLight(Scene& scene) {
 
     scene.updateSceneUniformBuffer();
 }
-void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
+void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene)
+{
     bool hasExistingRestirGrid = false;
-    for (auto& light : scene.getLights()) {
-        if (light.name.rfind("RestirGridLight_", 0) == 0 || light.name == "DebugSinglePointLight") {
+    for (auto& light : scene.getLights())
+    {
+        if (light.name.rfind("RestirGridLight_", 0) == 0 || light.name == "DebugSinglePointLight")
+        {
             light.visibility = LightVisibility::RayTracing;
         }
-        if (light.name.rfind("RestirGridLight_", 0) == 0) {
+        if (light.name.rfind("RestirGridLight_", 0) == 0)
+        {
             hasExistingRestirGrid = true;
         }
     }
-    if (hasExistingRestirGrid) {
+    if (hasExistingRestirGrid)
+    {
         return;
     }
 
-    const BBox sceneBBox = scene.getSceneBBox();
-    const glm::vec3 bmin = sceneBBox.min();
-    const glm::vec3 bmax = sceneBBox.max();
-    const int gridX = 10;
-    const int gridY = 10;
-    const int gridZ = 10;
+    const BBox      sceneBBox = scene.getSceneBBox();
+    const glm::vec3 bmin      = sceneBBox.min();
+    const glm::vec3 bmax      = sceneBBox.max();
+    const int       gridX     = 10;
+    const int       gridY     = 10;
+    const int       gridZ     = 10;
 
     const float minX = bmin.x;
     const float maxX = bmax.x;
@@ -174,27 +192,29 @@ void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
     const float minZ = bmin.z;
     const float maxZ = bmax.z;
 
-    const float stepX = (gridX > 1) ? (maxX - minX) / float(gridX - 1) : 0.0f;
-    const float stepY = (gridY > 1) ? (maxY - minY) / float(gridY - 1) : 0.0f;
-    const float stepZ = (gridZ > 1) ? (maxZ - minZ) / float(gridZ - 1) : 0.0f;
+    const float     stepX      = (gridX > 1) ? (maxX - minX) / float(gridX - 1) : 0.0f;
+    const float     stepY      = (gridY > 1) ? (maxY - minY) / float(gridY - 1) : 0.0f;
+    const float     stepZ      = (gridZ > 1) ? (maxZ - minZ) / float(gridZ - 1) : 0.0f;
     const glm::vec3 kPalette[] = {
         glm::vec3(1.00f, 0.25f, 0.25f),
         glm::vec3(1.00f, 0.75f, 0.20f),
         glm::vec3(0.35f, 1.00f, 0.35f),
         glm::vec3(0.35f, 0.85f, 1.00f),
-        glm::vec3(0.70f, 0.45f, 1.00f)
-    };
+        glm::vec3(0.70f, 0.45f, 1.00f)};
 
-    for (int ix = 0; ix < gridX; ++ix) {
-        for (int iy = 0; iy < gridY; ++iy) {
-            for (int iz = 0; iz < gridZ; ++iz) {
+    for (int ix = 0; ix < gridX; ++ix)
+    {
+        for (int iy = 0; iy < gridY; ++iy)
+        {
+            for (int iz = 0; iz < gridZ; ++iz)
+            {
                 glm::vec3 pos = glm::vec3(
                     minX + stepX * float(ix),
                     minY + stepY * float(iy),
                     minZ + stepZ * float(iz));
 
-                int palette_idx = (ix + iy + iz) % static_cast<int>(std::size(kPalette));
-                float strength  = (6.0f + 2.0f * float((ix + iy + iz) % 3)) * 0.1f;
+                int   palette_idx = (ix + iy + iz) % static_cast<int>(std::size(kPalette));
+                float strength    = (6.0f + 2.0f * float((ix + iy + iz) % 3)) * 0.1f;
 
                 LightProperties props;
                 props.color      = kPalette[palette_idx] * strength;
@@ -205,34 +225,37 @@ void RuntimeSceneManager::addSponzaRestirPointLight(Scene& scene) {
                     .name            = "RestirGridLight_" + std::to_string(ix) + "_" + std::to_string(iy) + "_" + std::to_string(iz),
                     .type            = LIGHT_TYPE::Point,
                     .lightProperties = props,
-                    .visibility      = LightVisibility::RayTracing
-                });
+                    .visibility      = LightVisibility::RayTracing});
             }
         }
     }
 }
 
-void RuntimeSceneManager::removeRestirComparisonPointLights(Scene& scene) {
-    auto& lights = scene.getLights();
+void RuntimeSceneManager::removeRestirComparisonPointLights(Scene& scene)
+{
+    auto&      lights   = scene.getLights();
     const auto oldCount = lights.size();
 
-    std::erase_if(lights, [](const SgLight& light) {
+    std::erase_if(lights, [](const SgLight& light)
+                  {
         if (light.type != LIGHT_TYPE::Point) {
             return false;
         }
         return light.name.rfind("RestirGridLight_", 0) == 0 ||
-               light.name == "DebugSinglePointLight";
-    });
+               light.name == "DebugSinglePointLight"; });
 
     const auto removed = oldCount - lights.size();
-    if (removed > 0) {
+    if (removed > 0)
+    {
         LOGI("Removed {} ReSTIR comparison point lights for current renderer.", removed);
     }
 }
 
-void RuntimeSceneManager::addDebugSinglePointLight(Scene& scene) {
+void RuntimeSceneManager::addDebugSinglePointLight(Scene& scene)
+{
     auto& cameras = scene.getCameras();
-    if (cameras.empty() || !cameras[0]) {
+    if (cameras.empty() || !cameras[0])
+    {
         LOGW("addDebugSinglePointLight skipped: scene has no valid camera.");
         return;
     }
@@ -254,20 +277,22 @@ void RuntimeSceneManager::addDebugSinglePointLight(Scene& scene) {
     });
 }
 
-void RuntimeSceneManager::setDebugSinglePointLightOnly(Scene& scene) {
+void RuntimeSceneManager::setDebugSinglePointLightOnly(Scene& scene)
+{
     auto& lights = scene.getLights();
     lights.clear();
     addDebugSinglePointLight(scene);
 }
 
-void RuntimeSceneManager::addPlane(Scene& scene) {
+void RuntimeSceneManager::addPlane(Scene& scene)
+{
     auto quad = SceneLoaderInterface::loadSpecifyTypePrimitive(g_context->getDevice(), "quad");
     quad->transform.setLocalScale(glm::vec3(10.f));
     GltfMaterial material       = InitGltfMaterial();
     material.pbrBaseColorFactor = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
     material.pbrRoughnessFactor = 1.0;
-    material.pbrMetallicFactor = 0.0;
-    
+    material.pbrMetallicFactor  = 0.0;
+
     RuntimeSceneManager::addPrimitive(scene, std::move(quad));
     scene.materials.push_back(material);
     scene.primitives[scene.primitives.size() - 1]->materialIndex = scene.materials.size() - 1;

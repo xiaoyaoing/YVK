@@ -22,17 +22,19 @@ class PassNode;
  * Texture used in RenderGraph.
  * Real hardware texture only created when required.
  */
-class RenderGraphTexture : public ResourceNode {
-    SgImage* mHwTexture{nullptr};
+class RenderGraphTexture : public ResourceNode
+{
+    SgImage*                           mHwTexture{nullptr};
     ResourceCache::PooledSgImageEntry* mPooledEntry{nullptr};
 
 public:
     using Usage = TextureAccess;
 
-    struct Descriptor {
-        VkExtent2D extent{};
+    struct Descriptor
+    {
+        VkExtent2D   extent{};
         TextureUsage useage;
-        VkFormat  format = VK_FORMAT_UNDEFINED;
+        VkFormat     format = VK_FORMAT_UNDEFINED;
     };
 
     static constexpr Usage DEFAULT_R_USAGE       = Usage::READ_ONLY;
@@ -53,7 +55,6 @@ public:
     SgImage* getHwTexture() const;
 
     // const HwTexture& getHandle() const;
-    
 
     void devirtualize() override;
 
@@ -61,9 +62,9 @@ public:
 
     RenderResourceType getType() const override;
 
-    void             resloveUsage(ResourceBarrierInfo& barrierInfo, uint16_t lastUsage, uint16_t nextUsage, RenderPassType lastPassType, RenderPassType nextPassType) override;
-    uint16_t         getDefaultUsage(uint16_t nextUsage) override;
-    
+    void     resloveUsage(ResourceBarrierInfo& barrierInfo, uint16_t lastUsage, uint16_t nextUsage, RenderPassType lastPassType, RenderPassType nextPassType) override;
+    uint16_t getDefaultUsage(uint16_t nextUsage) override;
+
     bool             imported{false};
     const Descriptor mDescriptor;
 

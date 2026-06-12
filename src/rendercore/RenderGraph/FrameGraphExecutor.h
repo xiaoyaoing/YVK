@@ -3,8 +3,8 @@
 class RenderGraph;
 class CommandBuffer;
 
-class FrameGraphExecutor {
+class FrameGraphExecutor
+{
 public:
     static void execute(RenderGraph& graph, CommandBuffer& commandBuffer);
 };
-

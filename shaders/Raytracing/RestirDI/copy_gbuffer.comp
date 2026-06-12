@@ -31,4 +31,3 @@ void main() {
     }
     dst[pc.dst_offset + idx] = src[idx];
 }
-

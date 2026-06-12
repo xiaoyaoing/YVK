@@ -6,7 +6,8 @@
 
 class Device;
 
-class DescriptorLayout {
+class DescriptorLayout
+{
 public:
     DescriptorLayout(Device& device);
 
@@ -16,7 +17,8 @@ public:
 
     DescriptorLayout(Device& device, uint32_t setIdx, const std::vector<ShaderResource>& resources);
 
-    inline VkDescriptorSetLayout getHandle() const {
+    inline VkDescriptorSetLayout getHandle() const
+    {
         return _layout;
     }
 

@@ -120,8 +120,3 @@ if (TARGET nsight_aftermath)
     target_link_libraries(yvk_rhi PUBLIC nsight_aftermath)
 endif()
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${YVK_RHI_SOURCES})
-
-
-
-
-
