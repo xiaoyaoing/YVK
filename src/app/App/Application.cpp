@@ -861,12 +861,12 @@ void Application::inputEvent(const InputEvent& inputEvent)
             return;
         }
 
-        handleMouseMove(mouseEvent.getPosX(), mouseEvent.getPosY());
         auto action = mouseEvent.getAction();
         auto button = mouseEvent.getButton();
         switch (action)
         {
             case MouseAction::Down:
+                mousePos = glm::vec2(mouseEvent.getPosX(), mouseEvent.getPosY());
                 switch (button)
                 {
                     case MouseButton::Left:
@@ -899,6 +899,7 @@ void Application::inputEvent(const InputEvent& inputEvent)
                 }
                 break;
             case MouseAction::Move:
+                handleMouseMove(mouseEvent.getPosX(), mouseEvent.getPosY());
                 break;
             case MouseAction::Unknown:
                 break;
@@ -1118,10 +1119,10 @@ void Application::updateDirectionalLightCameras()
 
 void Application::handleMouseMove(float x, float y)
 {
-    float dx = static_cast<int32_t>(mousePos.x) - x;
-    float dy = static_cast<int32_t>(mousePos.y) - y;
+    float dx = mousePos.x - x;
+    float dy = mousePos.y - y;
     onMouseMove();
-    if (camera->mouseButtons.right)
+    if (camera->mouseButtons.left || camera->mouseButtons.right)
     {
         rotation.x += dy * 1.25f * rotationSpeed;
         rotation.y -= dx * 1.25f * rotationSpeed;
